@@ -75,6 +75,13 @@ const LogViewerPage = () => import('@/pages/developer/log-viewer/log-viewer-page
 
 const SetupWizardPage = () => import('@/pages/wizards/setup-wizard.vue')
 
+const SecurityMenuPage = () => import(/* webpackChunkName: "admin-security" */ '@/pages/security/security-menu.vue')
+const UsersListPage = () => import(/* webpackChunkName: "admin-security" */ '@/pages/security/users/users-list.vue')
+const UserAddPage = () => import(/* webpackChunkName: "admin-security" */ '@/pages/security/users/user-add.vue')
+const UserDetailPage = () => import(/* webpackChunkName: "admin-security" */ '@/pages/security/users/user-detail.vue')
+const SessionsListPage = () => import(/* webpackChunkName: "admin-security" */ '@/pages/security/sessions/sessions-list.vue')
+const TokensListPage = () => import(/* webpackChunkName: "admin-security" */ '@/pages/security/tokens/tokens-list.vue')
+
 const checkDirtyBeforeLeave = async function ({ router, to, from, resolve, reject }) {
   // Check if not navigating to a sub-path of current path
   if (to.path.startsWith(from.path)) {
@@ -571,6 +578,40 @@ export default [
         path: ':section/:addonId',
         beforeEnter: [enforceAdminForRoute],
         async: loadAsync(AddonDetailsPage)
+      }
+    ]
+  },
+  {
+    path: '/security/',
+    beforeEnter: [enforceAdminForRoute],
+    async: loadAsync(SecurityMenuPage),
+    routes: [
+      {
+        path: 'users/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(UsersListPage),
+        routes: [
+          {
+            path: 'add',
+            beforeEnter: [enforceAdminForRoute],
+            async: loadAsync(UserAddPage)
+          },
+          {
+            path: ':userId',
+            beforeEnter: [enforceAdminForRoute],
+            async: loadAsync(UserDetailPage)
+          }
+        ]
+      },
+      {
+        path: 'sessions/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(SessionsListPage)
+      },
+      {
+        path: 'tokens/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(TokensListPage)
       }
     ]
   },

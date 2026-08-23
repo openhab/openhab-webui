@@ -1,0 +1,419 @@
+<template>
+  <f7-page class="user-detail-page" @page:beforein="loadUserData">
+    <f7-navbar no-shadow no-hairline class="user-detail-navbar">
+      <oh-nav-content :title="t('users.title')" back-link="Users" back-link-url="/security/users/" :f7router />
+      <f7-subnavbar sliding class="user-detail-header">
+        <div class="user-detail-icon">
+          <f7-icon
+            size="60"
+            ios="f7:person_alt_circle_fill"
+            aurora="f7:person_alt_circle_fill"
+            md="f7:person_alt_circle_fill"
+            color="gray" />
+        </div>
+        <h2>{{ userId }}</h2>
+        <h5>
+          <small>{{ user ? user.roles.join(', ') : '' }}</small>
+        </h5>
+      </f7-subnavbar>
+    </f7-navbar>
+
+    <f7-block v-if="loading" class="block-narrow text-align-center after-user-detail-header">
+      <f7-preloader />
+    </f7-block>
+
+    <template v-if="!loading && user">
+      <!-- Roles -->
+      <f7-block class="block-narrow after-user-detail-header">
+        <f7-row>
+          <f7-col>
+            <f7-block-title>{{ t('users.roles') }}</f7-block-title>
+            <f7-list no-hairlines-md>
+              <f7-list-item
+                checkbox
+                :title="t('users.roleUser')"
+                :checked="true"
+                :disabled="true" />
+              <f7-list-item
+                checkbox
+                :title="t('users.roleAdmin')"
+                :checked="editRoles.includes('administrator')"
+                @change="toggleRole($event)" />
+            </f7-list>
+            <f7-list>
+              <f7-list-button color="blue" @click="saveRoles">
+                {{ t('users.saveRoles') }}
+              </f7-list-button>
+            </f7-list>
+          </f7-col>
+        </f7-row>
+      </f7-block>
+
+      <!-- Change Password -->
+      <f7-block class="block-narrow">
+        <f7-row>
+          <f7-col>
+            <f7-block-title>{{ t('users.changePassword') }}</f7-block-title>
+            <f7-list no-hairlines-md>
+              <f7-list-input
+                :label="t('users.newPassword')"
+                type="password"
+                :placeholder="t('users.newPassword')"
+                :value="passwordForm.newPassword"
+                @input="passwordForm.newPassword = $event.target.value"
+                autocomplete="new-password" />
+              <f7-list-input
+                :label="t('users.confirmNewPassword')"
+                type="password"
+                :placeholder="t('users.confirmNewPassword')"
+                :value="passwordForm.confirmPassword"
+                @input="passwordForm.confirmPassword = $event.target.value"
+                autocomplete="new-password" />
+            </f7-list>
+            <f7-list>
+              <f7-list-button color="blue" @click="changePassword">
+                {{ t('users.changePassword') }}
+              </f7-list-button>
+            </f7-list>
+          </f7-col>
+        </f7-row>
+      </f7-block>
+
+      <!-- Sessions -->
+      <f7-block class="block-narrow">
+        <f7-row>
+          <f7-col>
+            <f7-block-title>{{ t('userDetail.sessions') }}</f7-block-title>
+            <f7-card v-if="sessions.length > 0">
+              <f7-list media-list swipeout>
+                <f7-list-item
+                  v-for="session in sessions"
+                  media-item
+                  swipeout
+                  :key="session.sessionId"
+                  :title="session.clientId"
+                  :subtitle="t('sessions.sort.created') + ': ' + formatDate(session.createdTime)"
+                  :text="t('sessions.sort.lastRefresh') + ': ' + formatDate(session.lastRefreshTime)">
+                  <template #media>
+                    <f7-link
+                      icon-color="red"
+                      icon-aurora="f7:minus_circle_filled"
+                      icon-ios="f7:minus_circle_filled"
+                      icon-md="material:remove_circle_outline"
+                      @click="showSwipeout($event)" />
+                  </template>
+                  <f7-swipeout-actions right>
+                    <f7-swipeout-button
+                      @click="revokeSession($event, session)"
+                      style="background-color: var(--f7-swipeout-delete-button-bg-color)">
+                      {{ t('dialogs.delete') }}
+                    </f7-swipeout-button>
+                  </f7-swipeout-actions>
+                </f7-list-item>
+              </f7-list>
+            </f7-card>
+            <f7-block-footer v-else class="padding-horizontal">
+              {{ t('userDetail.sessions.empty') }}
+            </f7-block-footer>
+          </f7-col>
+        </f7-row>
+      </f7-block>
+
+      <!-- API Tokens -->
+      <f7-block class="block-narrow">
+        <f7-row>
+          <f7-col>
+            <f7-block-title>{{ t('userDetail.tokens') }}</f7-block-title>
+            <f7-card v-if="tokens.length > 0">
+              <f7-list media-list swipeout>
+                <f7-list-item
+                  v-for="token in tokens"
+                  media-item
+                  swipeout
+                  :key="token.name"
+                  :title="token.name"
+                  :subtitle="t('sessions.sort.created') + ': ' + formatDate(token.createdTime)"
+                  :text="'Scope: ' + (token.scope || '(all)')">
+                  <template #media>
+                    <f7-link
+                      icon-color="red"
+                      icon-aurora="f7:minus_circle_filled"
+                      icon-ios="f7:minus_circle_filled"
+                      icon-md="material:remove_circle_outline"
+                      @click="showSwipeout($event)" />
+                  </template>
+                  <f7-swipeout-actions right>
+                    <f7-swipeout-button
+                      @click="revokeToken($event, token)"
+                      style="background-color: var(--f7-swipeout-delete-button-bg-color)">
+                      {{ t('dialogs.delete') }}
+                    </f7-swipeout-button>
+                  </f7-swipeout-actions>
+                </f7-list-item>
+              </f7-list>
+            </f7-card>
+            <f7-block-footer v-else class="padding-horizontal">
+              {{ t('userDetail.tokens.empty') }}
+            </f7-block-footer>
+          </f7-col>
+        </f7-row>
+      </f7-block>
+
+      <!-- Delete User -->
+      <f7-block class="block-narrow margin-bottom padding-bottom">
+        <f7-row>
+          <f7-col>
+            <f7-list>
+              <f7-list-button color="red" @click="deleteUser">
+                {{ t('users.deleteUser') }}
+              </f7-list-button>
+            </f7-list>
+          </f7-col>
+        </f7-row>
+      </f7-block>
+    </template>
+  </f7-page>
+</template>
+
+<style lang="stylus">
+.user-detail-header.subnavbar
+  height auto !important
+  .subnavbar-inner
+    flex-direction column !important
+    .user-detail-icon
+      height 60px
+      width 60px
+      padding 10px
+      border-radius 40px
+      background white
+      span
+        width 100%
+        display block
+        text-align center
+        color #c0c0c0
+        font-size 40px
+        font-weight thin
+    h2
+      white-space nowrap
+      text-overflow ellipsis
+      overflow-x hidden
+      width 95%
+      font-weight normal
+      text-align center
+      margin 0
+    h4
+      font-weight normal
+      text-align center
+      margin 0
+    h5
+      font-weight normal
+      text-align center
+      margin-top 0
+.after-user-detail-header
+  margin-top 10rem !important
+</style>
+
+<script setup lang="ts">
+// --- Constants/Store/Types ---
+import { reactive, ref } from 'vue'
+import type { Router } from 'framework7'
+import { f7 } from 'framework7-vue'
+import { useI18n } from 'vue-i18n'
+import { loadLocaleMessages } from '@/js/i18n'
+import { client } from '@/api/client.gen'
+import { showToast, showConfirmDialog } from '@/js/dialog-promises'
+import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+
+interface UserDTO {
+  name: string
+  roles: string[]
+}
+
+interface UserSessionDTO {
+  sessionId: string
+  createdTime: string
+  lastRefreshTime: string
+  clientId: string
+  scope: string
+}
+
+interface UserTokenDTO {
+  name: string
+  createdTime: string
+  scope: string
+}
+
+// --- Defines ---
+const props = defineProps<{
+  f7router: Router.Router
+  userId: string
+}>()
+
+// --- Composables ---
+const { t, mergeLocaleMessage } = useI18n({ useScope: 'local' })
+loadLocaleMessages('security', mergeLocaleMessage)
+
+const runtimeStore = useRuntimeStore()
+
+// --- State/Data ---
+const loading = ref(false)
+const user = ref<UserDTO | null>(null)
+const editRoles = ref<string[]>([])
+const sessions = ref<UserSessionDTO[]>([])
+const tokens = ref<UserTokenDTO[]>([])
+const passwordForm = reactive({
+  newPassword: '',
+  confirmPassword: ''
+})
+
+// --- Methods ---
+function formatDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleString(runtimeStore.locale || 'default')
+}
+
+async function loadUserData() {
+  loading.value = true
+  try {
+    const [userRes, sessionsRes, tokensRes] = await Promise.allSettled([
+      client.get({ url: '/auth/users/{userId}', path: { userId: props.userId } }),
+      client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } }),
+      client.get({ url: '/auth/users/{userId}/apitokens', path: { userId: props.userId } })
+    ])
+
+    if (userRes.status === 'fulfilled' && userRes.value.data) {
+      user.value = userRes.value.data as UserDTO
+      editRoles.value = [...user.value.roles]
+    } else {
+      showToast(t('users.error.notFound'))
+      props.f7router.back()
+      return
+    }
+
+    sessions.value = sessionsRes.status === 'fulfilled' ? ((sessionsRes.value.data as UserSessionDTO[]) || []) : []
+    tokens.value = tokensRes.status === 'fulfilled' ? ((tokensRes.value.data as UserTokenDTO[]) || []) : []
+  } catch (error) {
+    console.error('Failed to load user data:', error)
+    showToast(t('users.error.generic'))
+  } finally {
+    loading.value = false
+  }
+}
+
+function toggleRole(event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+  if (checked) {
+    if (!editRoles.value.includes('administrator')) {
+      editRoles.value.push('administrator')
+    }
+  } else {
+    editRoles.value = editRoles.value.filter((r) => r !== 'administrator')
+  }
+}
+
+async function saveRoles() {
+  try {
+    await client.put({
+      url: '/auth/users/{userId}/roles',
+      path: { userId: props.userId },
+      body: editRoles.value
+    })
+    if (user.value) user.value.roles = [...editRoles.value]
+    showToast(t('users.roles.success'))
+  } catch {
+    showToast(t('users.error.generic'))
+  }
+}
+
+async function changePassword() {
+  if (!passwordForm.newPassword) {
+    showToast(t('users.validation.passwordRequired'))
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    showToast(t('users.password.mismatch'))
+    return
+  }
+
+  try {
+    await client.put({
+      url: '/auth/users/{userId}/password',
+      path: { userId: props.userId },
+      body: { newPassword: passwordForm.newPassword }
+    })
+    showToast(t('users.password.success'))
+    passwordForm.newPassword = ''
+    passwordForm.confirmPassword = ''
+  } catch {
+    showToast(t('users.error.generic'))
+  }
+}
+
+function showSwipeout(ev: Event) {
+  let swipeoutElement = ev.target as HTMLElement
+  ev.cancelBubble = true
+  while (swipeoutElement && !swipeoutElement.classList.contains('swipeout')) {
+    swipeoutElement = swipeoutElement.parentElement as HTMLElement
+  }
+  if (swipeoutElement) {
+    f7.swipeout.open(swipeoutElement)
+  }
+}
+
+function revokeSession(ev: Event, session: UserSessionDTO) {
+  let swipeoutElement = ev.target as HTMLElement
+  ev.cancelBubble = true
+  while (swipeoutElement && !swipeoutElement.classList.contains('swipeout')) {
+    swipeoutElement = swipeoutElement.parentElement as HTMLElement
+  }
+  client
+    .delete({
+      url: '/auth/users/{userId}/sessions/{sessionId}',
+      path: { userId: props.userId, sessionId: session.sessionId }
+    })
+    .then(() => {
+      f7.swipeout.delete(swipeoutElement, () => {})
+      showToast(t('userDetail.revoke.session.success'))
+    })
+    .catch(() => {
+      showToast(t('userDetail.revoke.session.error'))
+    })
+}
+
+function revokeToken(ev: Event, token: UserTokenDTO) {
+  let swipeoutElement = ev.target as HTMLElement
+  ev.cancelBubble = true
+  while (swipeoutElement && !swipeoutElement.classList.contains('swipeout')) {
+    swipeoutElement = swipeoutElement.parentElement as HTMLElement
+  }
+  client
+    .delete({
+      url: '/auth/users/{userId}/apitokens/{tokenName}',
+      path: { userId: props.userId, tokenName: token.name }
+    })
+    .then(() => {
+      f7.swipeout.delete(swipeoutElement, () => {})
+      showToast(t('userDetail.revoke.token.success'))
+    })
+    .catch(() => {
+      showToast(t('userDetail.revoke.token.error'))
+    })
+}
+
+async function deleteUser() {
+  const confirmed = await showConfirmDialog(t('users.delete.confirm', { name: props.userId }), t('users.deleteUser'))
+  if (!confirmed) return
+
+  try {
+    await client.delete({
+      url: '/auth/users/{userId}',
+      path: { userId: props.userId }
+    })
+    showToast(t('users.delete.success'))
+    props.f7router.back()
+  } catch (error: any) {
+    const message =
+      error?.response?.status === 400 ? error?.response?.data?.error?.message || t('users.error.generic') : t('users.error.generic')
+    showToast(message)
+  }
+}
+</script>

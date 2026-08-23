@@ -1,6 +1,6 @@
-export type AdminMenuSection = 'settings' | 'developer'
+export type AdminMenuSection = 'settings' | 'security' | 'developer'
 
-type AdminMenuPageGroupId = 'configuration' | 'ui' | 'automation' | 'advanced' | 'maintenance' | 'local'
+type AdminMenuPageGroupId = 'configuration' | 'ui' | 'automation' | 'access-control' | 'advanced' | 'maintenance' | 'local'
 type AdminMenuPageColumn = 'primary' | 'secondary'
 
 type RuntimeStoreLike = {
@@ -70,6 +70,7 @@ const adminMenuPageGroups: Record<AdminMenuSection, AdminMenuPageGroup[]> = {
     { id: 'ui', titleKey: 'settings.groups.ui', column: 'primary' },
     { id: 'automation', titleKey: 'settings.groups.automation', column: 'primary' }
   ],
+  security: [{ id: 'access-control', titleKey: 'security.groups.accessControl', column: 'primary' }],
   developer: [
     { id: 'advanced', titleKey: 'developer.groups.advanced', column: 'primary' },
     { id: 'maintenance', titleKey: 'developer.groups.maintenance', column: 'secondary' },
@@ -197,6 +198,41 @@ const adminMenuItems: Record<AdminMenuSection, AdminMenuItemDefinition[]> = {
       pageGroup: 'automation',
       sidebarDefault: true,
       isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'rules')
+    }
+  ],
+  security: [
+    {
+      id: 'users',
+      kind: 'link',
+      titleKey: 'security.users.title',
+      footerKey: 'security.users.footer',
+      link: '/security/users/',
+      icon: 'person_2',
+      pageGroup: 'access-control',
+      sidebarDefault: true,
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'auth')
+    },
+    {
+      id: 'sessions',
+      kind: 'link',
+      titleKey: 'security.sessions.title',
+      footerKey: 'security.sessions.footer',
+      link: '/security/sessions/',
+      icon: 'device_laptop',
+      pageGroup: 'access-control',
+      sidebarDefault: true,
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'auth')
+    },
+    {
+      id: 'tokens',
+      kind: 'link',
+      titleKey: 'security.tokens.title',
+      footerKey: 'security.tokens.footer',
+      link: '/security/tokens/',
+      icon: 'lock_shield',
+      pageGroup: 'access-control',
+      sidebarDefault: true,
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'auth')
     }
   ],
   developer: [
