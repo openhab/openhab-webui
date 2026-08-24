@@ -409,7 +409,7 @@ async function deleteUser() {
       path: { userId: props.userId }
     })
     showToast(t('users.delete.success'))
-    props.f7router.back()
+    props.f7router.navigate('/security/users/', { reloadCurrent: true, clearPreviousHistory: false })
   } catch (error: any) {
     const message =
       error?.response?.status === 400 ? error?.response?.data?.error?.message || t('users.error.generic') : t('users.error.generic')
