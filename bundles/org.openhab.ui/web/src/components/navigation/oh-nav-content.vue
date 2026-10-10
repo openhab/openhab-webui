@@ -1,7 +1,7 @@
 <template>
   <f7-nav-left class="oh-nav-content">
     <f7-link
-      v-if="device.desktop && menuIcon"
+      v-if="device.desktop && menuIcon && !hostMenu"
       class="menu-icon"
       icon-ios="f7:menu"
       icon-aurora="f7:menu"
@@ -35,7 +35,16 @@
         {{ saveLink }}
       </f7-link>
     </template>
-    <slot name="right" />
+    <f7-link
+      v-for="action in actions"
+      :key="action.id"
+      :icon-ios="action.icon?.name"
+      :icon-aurora="action.icon?.name"
+      :icon-md="action.icon?.md ?? action.icon?.name"
+      :text="hasIcon(action) ? undefined : action.label"
+      :tooltip="hasIcon(action) && !$device.ios ? action.label : undefined"
+      :class="[action.class, { disabled: action.disabled }]"
+      @click="action.run()" />
   </f7-nav-right>
   <slot name="after" />
 </template>
@@ -57,7 +66,10 @@
  * It includes a (working - F7 doesn't work properly) back button, a title, and a prefilled <f7-nav-right>:
  * - a lock icon if editable is false
  * - a save button if saveLink is provided and editable is not false - a click on this button emits a 'save' event and navigates to the saveLinkUrl if configured
- * - additional content can be added into <f7-nav-right> through the right slot
+ * - the buttons in the actions prop
+ *
+ * All buttons must come from these props. The iOS and Android apps draw the bar from them.
+ * See js/host-bridge/navbar.ts.
  *
  * By setting the backLinkUrl property to null, the included back navigation can be disabled.
  * Instead, the 'back' event is emitted and navigation has to be implemented explicitly.
@@ -70,6 +82,8 @@ import DeveloperIcons from '@/components/developer/developer-icons.vue'
 import VoiceButton from '@/components/voice/voice-button.vue'
 import { backFromCurrentRoute } from '@/js/navigation'
 import { useI18n } from 'vue-i18n'
+import { hostTakesOver } from '@/js/host-bridge/bridge'
+import { useHostNavbar, type HostNavbarAction } from '@/js/host-bridge/navbar'
 const device = f7.device
 
 // --- Defines ---
@@ -86,8 +100,10 @@ const props = withDefaults(
     disableSaveLink?: boolean
     large?: boolean
     f7router?: Router.Router
+    actions?: HostNavbarAction[]
   }>(),
   {
+    actions: () => [],
     menuIcon: true,
     editable: undefined,
     large: false,
@@ -98,12 +114,51 @@ const props = withDefaults(
 const emit = defineEmits(['back', 'save'])
 
 defineSlots<{
-  right(): any
   after(): any
 }>()
 
 // --- Composables ---
 const { t } = useI18n({ useScope: 'local' })
+
+// Does a native host take over our menu
+const hostMenu = hostTakesOver('menu')
+
+function hasIcon(action: HostNavbarAction) {
+  return !!(theme.md ? (action.icon?.md ?? action.icon?.name) : action.icon?.name)
+}
+
+function router(): Router.Router {
+  return props.f7router || f7.views.main.router
+}
+
+// Returns the top menu bar structure/state for native apps to render
+useHostNavbar(() => {
+  if (!hostTakesOver('navbar')) return null
+  const trailing: HostNavbarAction[] = []
+  if (props.editable === false) {
+    trailing.push({ id: 'locked', label: 'Not editable', icon: { name: 'f7:lock_fill' }, disabled: true, run: () => {} })
+  }
+  if (props.saveLink && props.editable !== false) {
+    trailing.push({
+      id: 'save',
+      label: props.saveLink,
+      disabled: props.disableSaveLink,
+      run: () => {
+        emit('save')
+        if (props.saveLinkUrl) router().navigate(props.saveLinkUrl)
+      }
+    })
+  }
+  let runBack: (() => void) | undefined
+  if (props.backLinkUrl) runBack = () => router().navigate(props.backLinkUrl!)
+  else if (props.backLinkUrl === null) runBack = () => emit('back')
+  return {
+    title: props.title,
+    large: props.large,
+    back: { label: props.backLink || t('dialogs.back'), run: runBack },
+    trailing: [...trailing, ...props.actions]
+  }
+})
 
 // --- Methods ---
 function back() {

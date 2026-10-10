@@ -11,7 +11,7 @@
       left
       :cover="showSidebar ? true : null"
       class="sidebar"
-      :visible-breakpoint="BREAKPOINTS.MD"
+      :visible-breakpoint="hostMenu ? null : BREAKPOINTS.MD"
       :swipe="!$device.desktop && !uiOptionsStore.disableLeftPanelSwipe"
       :swipe-active-area="50">
       <f7-page>
@@ -274,6 +274,17 @@
 </template>
 
 <style lang="stylus">
+// The app draws the top bar: hide Main UI's bar on pages but keep its height.
+// The app shows the menu: hide the sidebar.
+.host-navbar
+  .view-main .navbar:not(.popup .navbar)
+    > .navbar-bg, > .navbar-inner > .left, > .navbar-inner > .title, > .navbar-inner > .right
+      opacity 0 !important
+      pointer-events none !important
+  .panel, .panel-backdrop
+    --f7-appbar-app-offset var(--f7-navbar-height)
+.host-menu .panel-left
+  display none !important
 .panel-left::-webkit-scrollbar /* WebKit */
   width 0
   height 0
@@ -486,6 +497,9 @@ import { useSemanticsStore } from '@/js/stores/useSemanticsStore'
 import { useModelStore } from '@/js/stores/useModelStore'
 
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
+import { useHostApp } from '@/js/host-bridge/app'
+import { hostInfo, hostTakesOver } from '@/js/host-bridge/bridge'
+import { sidebarMenuState } from '@/js/host-bridge/sidebar'
 import { getRoot } from '@/api'
 import { isUnauthorized } from '@/js/hey-api'
 import { request } from 'framework7'
@@ -525,6 +539,10 @@ export default {
   data() {
     let theme = localStorage.getItem('openhab.ui:theme')
 
+    if ((!theme || theme === 'auto') && hostInfo()?.theme) {
+      theme = hostInfo().theme
+    }
+
     if ((!theme || theme === 'auto') && typeof window.OHApp?.preferTheme === 'function') {
       theme = window.OHApp.preferTheme()
     }
@@ -552,7 +570,7 @@ export default {
         routes,
         // Enable panel left visibility breakpoint
         panel: {
-          leftBreakpoint: BREAKPOINTS.MD,
+          leftBreakpoint: hostTakesOver('menu') ? undefined : BREAKPOINTS.MD,
           rightBreakpoint: BREAKPOINTS.LG
         },
         card: {
@@ -592,6 +610,9 @@ export default {
 
       logDockFullscreen: false,
 
+      // Does a native host take over our side menu
+      hostMenu: hostTakesOver('menu'),
+
       // Tracks whether the log-viewer page is active. Updated at pageBeforeIn (entering
       // log-viewer) and pageAfterIn (leaving log-viewer) so the dock is only shown after
       // the page transition completes, avoiding interference with F7's router.
@@ -625,6 +646,11 @@ export default {
     serverDisplayUrl() {
       return window.location.origin
     },
+    // Returns the menu structure/state for native apps to render
+    hostMenuState() {
+      if (!this.hostMenu || !this.ready) return null
+      return sidebarMenuState({ t: this.t, globalT: this.$t, pages: this.pages, currentUrl: this.currentUrl, loggedIn: this.loggedIn })
+    },
     showDockedLogViewer() {
       return this.runtimeStore.showLogDock && !this.logViewerPageActive
     },
@@ -635,7 +661,7 @@ export default {
         right: `${right}px`
       }
     },
-    ...mapStores(useUIOptionsStore, useComponentsStore, useUserStore, useRuntimeStore),
+    ...mapStores(useUIOptionsStore, useComponentsStore, useUserStore, useRuntimeStore, useStatesStore),
     ...mapWritableState(useUIOptionsStore, ['logDockHeight']),
     ...mapWritableState(useRuntimeStore, {
       modelSelectedItem: 'modelSelectedItem'
@@ -1107,8 +1133,20 @@ export default {
   created() {
     this.AddonIcons = AddonIcons
     this.AddonTitles = AddonTitles
+    // Support for native wrappers like Android or IOS (supersedes OHApp)
+    this._host = useHostApp({
+      version: buildInfo.version,
+      menu: () => this.hostMenuState,
+      openModal: this.handleCommand,
+      unlock: () => {
+        if (this.loggedIn) return false
+        this.authorize()
+        return true
+      }
+    })
 
-    // load 2-way communication for native wrappers
+    // load 2-way communication for native (legacy) wrappers
+    // newer versions of our mobile apps should use the OHBridge
     if (window.OHApp) {
       // tell the app to go fullscreen (if the OHApp is supported)
       if (typeof window.OHApp.goFullscreen === 'function') {
@@ -1217,6 +1255,8 @@ export default {
         this.updateUrl(newRoute.url)
         nextTick(this.updateTitle)
       })
+
+      this._host.start()
 
       f7.on('sidebarRefresh', () => {
         this.loadData()
