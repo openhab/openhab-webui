@@ -27,8 +27,8 @@
 		};
 	
 	gulp.task("copyFontLibs", function () {
-		return gulp.src(paths.FontLibs, { encoding: false })
-			.pipe(gulp.dest('./src/main/resources/web/fonts'));
+	    return gulp.src(paths.FontLibs, { encoding: false })
+	        .pipe(gulp.dest('./src/main/resources/web/fonts'));
 	});
 
 	gulp.task("css", function() {
