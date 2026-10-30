@@ -1,4 +1,12 @@
-import { getCurrentInstance, onBeforeUnmount, ref, watch, type ComponentInternalInstance } from 'vue'
+import {
+  getCurrentInstance,
+  onBeforeMount,
+  onBeforeUnmount,
+  ref,
+  watch,
+  type ComponentInternalInstance,
+  type ComponentPublicInstance
+} from 'vue'
 import type { Icon, NavbarAction, NavbarState } from './protocol'
 
 /** `name` is used on the ios and aurora themes, `md` on md. With no icon for the theme, the label is shown. */
@@ -55,25 +63,29 @@ function pageElement(instance: ComponentInternalInstance): () => Element | null 
 
 /**
  * Describes the calling page's top bar to the app. Call from setup() in a page component or in a
- * component inside one. Return null to describe nothing.
+ * component inside one. Return null to describe nothing. `describe` gets the component, so pages
+ * using the options API can return one of their computed properties.
  */
-export function useHostNavbar(describe: () => HostNavbar | null) {
+export function useHostNavbar(describe: (vm: ComponentPublicInstance) => HostNavbar | null) {
   const instance = getCurrentInstance()
   if (!instance) return
   let registration: Registration | null = null
-  watch(
-    describe,
-    (bar) => {
-      if (bar && registration) registration.bar = bar
-      else if (bar) registrations.add((registration = { page: pageElement(instance), bar }))
-      else if (registration) {
-        registrations.delete(registration)
-        registration = null
-      }
-      hostNavbarVersion.value++
-    },
-    { immediate: true, deep: true }
-  )
+  // Computed properties of the options API are not there yet during setup().
+  onBeforeMount(() => {
+    watch(
+      () => describe(instance.proxy!),
+      (bar) => {
+        if (bar && registration) registration.bar = bar
+        else if (bar) registrations.add((registration = { page: pageElement(instance), bar }))
+        else if (registration) {
+          registrations.delete(registration)
+          registration = null
+        }
+        hostNavbarVersion.value++
+      },
+      { immediate: true, deep: true }
+    )
+  })
   onBeforeUnmount(() => {
     if (registration) registrations.delete(registration)
     hostNavbarVersion.value++

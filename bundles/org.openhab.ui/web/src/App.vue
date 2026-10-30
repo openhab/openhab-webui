@@ -292,6 +292,7 @@
     display none
 .host-menu .panel-left
   display none !important
+
 .panel-left::-webkit-scrollbar /* WebKit */
   width 0
   height 0
@@ -618,7 +619,7 @@ export default {
 
       logDockFullscreen: false,
 
-      // Does a native host take over our side menu
+      // Whether a native host takes over our side menu
       hostMenu: hostTakesOver('menu'),
 
       // Tracks whether the log-viewer page is active. Updated at pageBeforeIn (entering

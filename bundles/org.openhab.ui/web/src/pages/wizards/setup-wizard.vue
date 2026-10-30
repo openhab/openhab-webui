@@ -429,7 +429,7 @@
 </style>
 
 <script>
-import { nextTick, defineAsyncComponent, ref } from 'vue'
+import { nextTick, defineAsyncComponent } from 'vue'
 import { f7, theme } from 'framework7-vue'
 import { mapStores, mapWritableState } from 'pinia'
 
@@ -469,9 +469,8 @@ export default {
   setup() {
     const { t, mergeLocaleMessage } = useI18n({ useScope: 'local' })
     loadLocaleMessages('setup-wizard', mergeLocaleMessage)
-    const hostBar = ref(null)
-    useHostNavbar(() => hostBar.value)
-    return { hostBar, t, theme, mergeLocaleMessage, conceptsImage, rulesImage, uiImage, persistenceImage, semanticsImage }
+    useHostNavbar((vm) => vm.hostBarDescription)
+    return { t, theme, mergeLocaleMessage, conceptsImage, rulesImage, uiImage, persistenceImage, semanticsImage }
   },
   data() {
     return {
@@ -747,12 +746,6 @@ export default {
     })
   },
   watch: {
-    hostBarDescription: {
-      immediate: true,
-      handler(bar) {
-        this.hostBar = bar
-      }
-    },
     locale(val) {
       useRuntimeStore().locale = this.locale
       loadLocaleMessages('setup-wizard', this.mergeLocaleMessage)

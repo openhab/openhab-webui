@@ -6,6 +6,7 @@ import { UNLOCK_ID } from './menu'
 import { hostNavbarVersion, navbarStateFor, runNavbarAction, runNavbarBack } from './navbar'
 import { captureNavState, isModalRoute, restoreProps, takeSeededHistory, type RouterLike } from './routes'
 import type { LayoutInfo, MenuState } from './protocol'
+import type { Framework7Events } from '@/types/framework7-extensions'
 
 interface F7Page {
   el?: Element | null
@@ -19,29 +20,13 @@ const MODALS = {
   popover: '.popover.modal-in',
   actions: '.actions-modal.modal-in',
   dialog: '.dialog.modal-in',
-  card: '.card-expandable.card-opened'
+  card: '.card-expandable.card-opened, .card-expandable.card-opening'
 }
 const MODAL_SELECTOR = Object.values(MODALS).join(', ')
 // Open on top of the page and showing their own bar.
 const BAR_COVERS = [MODALS.popup, MODALS.card].join(', ')
-const MODAL_EVENTS = [
-  'popupOpen',
-  'popupOpened',
-  'popupClose',
-  'popupClosed',
-  'sheetOpened',
-  'sheetClosed',
-  'popoverOpened',
-  'popoverClosed',
-  'actionsOpened',
-  'actionsClosed',
-  'dialogOpened',
-  'dialogClosed',
-  'cardOpen',
-  'cardOpened',
-  'cardClose',
-  'cardClosed'
-] as const
+// Popups, sheets, popovers, action sheets and dialogs all send the modal events. Cards send their own.
+const MODAL_EVENTS = ['modalOpen', 'modalOpened', 'modalClose', 'modalClosed', 'cardOpen', 'cardOpened', 'cardClose', 'cardClosed'] as const
 
 export interface HostAppOptions {
   version: string
@@ -243,7 +228,8 @@ export function useHostApp(options: HostAppOptions) {
     }
     // Modals opened from code don't change the route.
     for (const event of MODAL_EVENTS) {
-      f7.on(event, () => {
+      // Framework7's types leave out the modal events.
+      f7.on(event as Framework7Events, () => {
         void nextTick(() => {
           covered.value = !!document.querySelector(BAR_COVERS)
           sendNav()

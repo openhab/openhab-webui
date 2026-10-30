@@ -120,7 +120,7 @@ defineSlots<{
 // --- Composables ---
 const { t } = useI18n({ useScope: 'local' })
 
-// Does a native host take over our menu
+// Whether a native host takes over our menu
 const hostMenu = hostTakesOver('menu')
 
 function hasIcon(action: HostNavbarAction) {
@@ -150,8 +150,11 @@ useHostNavbar(() => {
     })
   }
   let runBack: (() => void) | undefined
-  if (props.backLinkUrl) runBack = () => router().navigate(props.backLinkUrl!)
-  else if (props.backLinkUrl === null) runBack = () => emit('back')
+  if (props.backLinkUrl) {
+    runBack = () => router().navigate(props.backLinkUrl!)
+  } else if (props.backLinkUrl === null) {
+    runBack = () => emit('back')
+  }
   return {
     title: props.title,
     large: props.large,

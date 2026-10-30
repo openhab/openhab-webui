@@ -146,7 +146,6 @@
 </style>
 
 <script>
-import { ref } from 'vue'
 import { f7 } from 'framework7-vue'
 import { mapStores } from 'pinia'
 
@@ -172,9 +171,8 @@ export default {
   },
   mixins: [HomeCards],
   setup() {
-    const hostBar = ref(null)
-    useHostNavbar(() => hostBar.value)
-    return { hostBar, hostNavbar: hostTakesOver('navbar'), hostMenu: hostTakesOver('menu') }
+    useHostNavbar((vm) => vm.hostBarDescription)
+    return { hostNavbar: hostTakesOver('navbar'), hostMenu: hostTakesOver('menu') }
   },
   components: {
     OverviewTab,
@@ -289,12 +287,6 @@ export default {
     ...mapStores(useUIOptionsStore, useUserStore, useRuntimeStore)
   },
   watch: {
-    hostBarDescription: {
-      immediate: true,
-      handler(bar) {
-        this.hostBar = bar
-      }
-    },
     ready(val, oldVal) {
       if (val && !oldVal) {
         useStatesStore().startTrackingStates()
