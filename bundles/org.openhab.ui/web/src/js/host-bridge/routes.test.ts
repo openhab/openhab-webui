@@ -17,25 +17,30 @@ function fakeRouter(history: string[], propsHistory?: object[]) {
 
 describe('route restore', () => {
   it('puts the saved pages in place on the front page only', () => {
-    const storage = { setItem: vi.fn() } as unknown as Storage
-    const history = { replaceState: vi.fn(), pushState: vi.fn() } as unknown as History
+    const setItem = vi.fn()
+    const replaceState = vi.fn()
+    const pushState = vi.fn()
+    const storage = { setItem } as unknown as Storage
+    const history = { replaceState, pushState } as unknown as History
     const pages = ['/overview/', '/page/kitchen']
 
     expect(seedInitialHistory(pages, { pathname: '/page/other', search: '' } as Location, history, storage)).toBeNull()
     expect(seedInitialHistory(pages, { pathname: '/', search: '' } as Location, history, storage)).toEqual(pages)
-    expect(storage.setItem).toHaveBeenCalledWith('f7router-view_main-history', JSON.stringify(pages))
-    expect(history.replaceState).toHaveBeenCalledWith({ view_main: { url: '/overview/' } }, '', '/overview/')
-    expect(history.pushState).toHaveBeenCalledWith({ view_main: { url: '/page/kitchen' } }, '', '/page/kitchen')
+    expect(setItem).toHaveBeenCalledWith('f7router-view_main-history', JSON.stringify(pages))
+    expect(replaceState).toHaveBeenCalledWith({ view_main: { url: '/overview/' } }, '', '/overview/')
+    expect(pushState).toHaveBeenCalledWith({ view_main: { url: '/page/kitchen' } }, '', '/page/kitchen')
     expect(takeSeededHistory()).toEqual(pages)
     expect(takeSeededHistory()).toBeNull()
   })
 
   it('leaves the sign-in coming back to the front page alone', () => {
-    const storage = { setItem: vi.fn() } as unknown as Storage
-    const history = { replaceState: vi.fn(), pushState: vi.fn() } as unknown as History
+    const setItem = vi.fn()
+    const replaceState = vi.fn()
+    const storage = { setItem } as unknown as Storage
+    const history = { replaceState, pushState: vi.fn() } as unknown as History
     expect(seedInitialHistory(['/overview/'], { pathname: '/', search: '?code=abc&state=xyz' } as Location, history, storage)).toBeNull()
-    expect(history.replaceState).not.toHaveBeenCalled()
-    expect(storage.setItem).not.toHaveBeenCalled()
+    expect(replaceState).not.toHaveBeenCalled()
+    expect(setItem).not.toHaveBeenCalled()
   })
 
   it('hands back the props and reopens the current page with its own', () => {

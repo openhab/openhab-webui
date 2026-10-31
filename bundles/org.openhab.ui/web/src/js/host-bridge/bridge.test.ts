@@ -25,7 +25,7 @@ function fakeHost(info: Partial<HostInfo> = {}) {
   return { posted, port, deliver, replyTo }
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+const flush = async () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('host bridge', () => {
   beforeEach(() => resetHostBridge())

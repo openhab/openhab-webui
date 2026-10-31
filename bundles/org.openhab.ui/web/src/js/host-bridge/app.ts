@@ -1,6 +1,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { f7 } from 'framework7-vue'
 import { useStatesStore } from '@/js/stores/useStatesStore'
+import { backFromCurrentRoute } from '@/js/navigation'
 import { BridgeError, hasSaidHello, hostDarkMode, hostInfo, hostTakesOver, onHostCommand, sayHello, send } from './bridge'
 import { UNLOCK_ID } from './menu'
 import { hostNavbarVersion, navbarStateFor, runNavbarAction, runNavbarBack } from './navbar'
@@ -178,7 +179,7 @@ export function useHostApp(options: HostAppOptions) {
     onHostCommand('nav.back', () => {
       const open = openModals().pop()
       if (open) closeModal(open)
-      else if (!runNavbarBack(page)) router().back()
+      else if (!runNavbarBack(page)) backFromCurrentRoute(router())
     })
     onHostCommand('nav.openModal', ({ kind, target }: { kind?: string; target?: string }) => {
       if (!['popup', 'popover', 'sheet'].includes(kind ?? '') || !/^(page:|widget:|oh-)/.test(target ?? ''))

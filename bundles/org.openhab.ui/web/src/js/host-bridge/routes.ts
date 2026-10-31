@@ -130,7 +130,9 @@ export function captureNavState(router: RouterLike, modalOpen: boolean): NavStat
     let pageProps: PageProps = {}
     try {
       pageProps = propsAt(router, i)
-    } catch {}
+    } catch {
+      // Leave out props that can't be read
+    }
     if (history.length && history[history.length - 1] === url) {
       props[props.length - 1] = pageProps
       return
