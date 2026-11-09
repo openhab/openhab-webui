@@ -600,3 +600,9 @@ mark
 .dark mark
   background-color var(--oh-theme-alt-color)
   color white
+
+// prevent cursor from showing in list group titles
+li.list-group-title.media-item {
+  cursor: default !important;
+  user-select: none !important;
+}

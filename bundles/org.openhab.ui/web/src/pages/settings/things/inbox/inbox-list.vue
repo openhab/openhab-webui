@@ -71,27 +71,30 @@
 
     <f7-block class="block-narrow">
       <f7-col>
-        <div v-show="!ready || inboxCount > 0" class="searchbar-found padding-left padding-right">
-          <f7-segmented strong tag="p">
-            <f7-button :active="groupBy === 'alphabetical'" @click="switchGroupOrder('alphabetical')"> Alphabetical </f7-button>
-            <f7-button :active="groupBy === 'binding'" @click="switchGroupOrder('binding')"> By binding </f7-button>
-          </f7-segmented>
-        </div>
-
-        <group-box :title="listTitle">
-          <template #after-title>
-            <div class="header-controls">
-              <template v-if="selection.selectionMode">
-                <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
-                <span class="divider">|</span>
-              </template>
-
+        <group-box>
+          <list-header>
+            <template v-if="selection.selectionMode" #before-title>
+              <f7-checkbox
+                :indeterminate="selection.someSelected && !selection.allSelected"
+                :checked="selection.allSelected"
+                @change="selection.selectDeselectAll" />
+            </template>
+            <template #title>
+              {{ listTitle }}
+            </template>
+            <template #control>
               <label>
                 Show ignored
                 <f7-checkbox v-model:checked="showIgnored" @change="changeIgnored" />
               </label>
-            </div>
-          </template>
+            </template>
+            <template #button>
+              <f7-segmented strong class="grouping-switch">
+                <f7-button :active="groupBy === 'alphabetical'" @click="groupBy = 'alphabetical'">A-Z</f7-button>
+                <f7-button :active="groupBy === 'binding'" @click="groupBy = 'binding'">Binding</f7-button>
+              </f7-segmented>
+            </template>
+          </list-header>
 
           <!-- skeleton for not ready -->
           <f7-list v-if="!ready" contacts-list class="col inbox-list" v-deferred>
@@ -181,6 +184,7 @@ import ListSelectionActions from '@/components/list/list-selection-actions.vue'
 import ListSelectionActionLink from '@/components/list/list-selection-action-link.vue'
 
 import { useSelection } from '@/components/useSelection'
+import ListHeader from '@/components/list/list-header.vue'
 
 export default {
   mixins: [ThingInboxMixin],
@@ -190,7 +194,8 @@ export default {
   components: {
     EmptyStatePlaceholder,
     ListSelectionActions,
-    ListSelectionActionLink
+    ListSelectionActionLink,
+    ListHeader
   },
   setup() {
     const inbox = shallowRef([])
@@ -284,6 +289,13 @@ export default {
       return `${prefix}${this.inboxCount} Inbox entries${suffix}`
     }
   },
+  watch: {
+    groupBy(newValue, oldValue) {
+      if (newValue === 'alphabetical' && this.$refs.listIndex) {
+        this.$refs.listIndex.update()
+      }
+    }
+  },
   methods: {
     load() {
       this.loading = true
@@ -303,18 +315,6 @@ export default {
           this.things = things
           this.ready = true
         })
-      })
-    },
-    switchGroupOrder(groupBy) {
-      this.groupBy = groupBy
-      const searchbar = this.$refs.searchbar.$el.f7Searchbar
-      const filterQuery = searchbar.query
-      nextTick(() => {
-        if (filterQuery) {
-          searchbar.clear()
-          searchbar.search(filterQuery)
-        }
-        if (groupBy === 'alphabetical') this.$refs.listIndex.update()
       })
     },
     onPageAfterIn() {
