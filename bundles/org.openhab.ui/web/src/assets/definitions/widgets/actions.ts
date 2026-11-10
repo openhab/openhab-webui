@@ -1,8 +1,25 @@
 // parameter group & parameters definitions for actions
 import type { ConfigDescriptionParameterGroup } from '@/api'
 
-import { po, pt, pi, pb } from './helpers.ts'
+import { po, pt, pi, pb, predefinedOptionsMap } from './helpers.ts'
 import { aggregationTypeOptions } from './chart/options.ts'
+
+predefinedOptionsMap['action'] = [
+  { value: 'navigate', label: 'Navigate to page' },
+  { value: 'command', label: 'Send command' },
+  { value: 'toggle', label: 'Toggle Item' },
+  { value: 'options', label: 'Command options' },
+  { value: 'rule', label: 'Run scene, script or rule' },
+  { value: 'popup', label: 'Open popup' },
+  { value: 'popover', label: 'Open popover' },
+  { value: 'sheet', label: 'Open sheet' },
+  { value: 'photos', label: 'Open photo browser' },
+  { value: 'group', label: 'Group details' },
+  { value: 'analyzer', label: 'Analyze item(s)' },
+  { value: 'url', label: 'Navigate to external URL' },
+  { value: 'http', label: 'Send HTTP request' },
+  { value: 'variable', label: 'Set Variable' }
+]
 
 export const normalizeActionList = (value: string | string[] | undefined): string[] => {
   if (value === undefined) return []
@@ -34,22 +51,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
   const actionKey = paramPrefix + 'action'
   const actionSelected = (configuration: Record<string, unknown>, ...actions: string[]) => hasAction(configuration, actionKey, ...actions)
   return [
-    po(paramPrefix + 'action', 'Action', 'Type of action to perform', [
-      { value: 'navigate', label: 'Navigate to page' },
-      { value: 'command', label: 'Send command' },
-      { value: 'toggle', label: 'Toggle Item' },
-      { value: 'options', label: 'Command options' },
-      { value: 'rule', label: 'Run scene, script or rule' },
-      { value: 'popup', label: 'Open popup' },
-      { value: 'popover', label: 'Open popover' },
-      { value: 'sheet', label: 'Open sheet' },
-      { value: 'photos', label: 'Open photo browser' },
-      { value: 'group', label: 'Group details' },
-      { value: 'analyzer', label: 'Analyze item(s)' },
-      { value: 'url', label: 'Navigate to external URL' },
-      { value: 'http', label: 'Send HTTP request' },
-      { value: 'variable', label: 'Set Variable' }
-    ]).m(),
+    po(paramPrefix + 'action', 'Action', 'Type of action to perform', 'action').m(),
     pt(paramPrefix + 'actionUrl', 'Action URL', 'URL to navigate to or to send HTTP request to')
       .c('url')
       .v((_value, configuration) => {

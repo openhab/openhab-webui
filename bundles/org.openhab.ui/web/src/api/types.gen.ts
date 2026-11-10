@@ -26,6 +26,7 @@ export type ConfigDescriptionParameter = {
     unit?: string;
     unitLabel?: string;
     options?: Array<ParameterOption>;
+    predefinedOptionsKey?: string;
     filterCriteria?: Array<FilterCriteria>;
 };
 

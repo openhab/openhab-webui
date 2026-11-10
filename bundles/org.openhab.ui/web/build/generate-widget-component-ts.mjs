@@ -17,6 +17,8 @@ import {
   OhPropertyCardParameters
 } from '../src/assets/definitions/widgets/home/index.ts'
 import { actionParams } from '../src/assets/definitions/widgets/actions.ts'
+import { predefinedOptionsMap } from '../src/assets/definitions/widgets/helpers.ts'
+
 
 const ActionParams = [...actionParams(), ...actionParams(undefined, 'taphold')]
 
@@ -134,6 +136,13 @@ function renderOption(name, options, type) {
 
 function createCommonOptionsMap() {
   const mapCommonOptions = new Map()
+
+  Object.keys(predefinedOptionsMap).forEach((key) => {
+    if (!mapCommonOptions.has(key)) {
+      mapCommonOptions.set(key, [])
+    }
+  })
+
   Object.keys(widgetLibraries).forEach((l) => {
     const library = widgetLibraries[l]
     Object.keys(library).forEach((w) => {
@@ -144,8 +153,6 @@ function createCommonOptionsMap() {
 
       widget.props.parameters.forEach((p) => {
         if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
-          // if a parameter name contains an underscore, use the part after the underscore as the common type name
-          p.name = p.name.split('_')[1] ?? p.name
           const key = optionsMapKey(p)
 
           if (mapCommonOptions.has(key)) {
@@ -195,8 +202,11 @@ function generateActionTS(mapCommonOptions) {
   // Action specific options
   ActionParams.forEach((p) => {
     if (p.options) {
-      const pCommon = { name: p.name.split('_')[1] ?? p.name, options: p.options }
-      const key = optionsMapKey(pCommon)
+      if (p.predefinedOptionsKey) {
+        p.options = predefinedOptionsMap[p.predefinedOptionsKey] || []
+      }
+
+      const key = optionsMapKey(p)
 
       if (mapCommonOptions.has(key) && mapCommonOptions.get(key).length === 1) {
         const pascalCaseName = kebabToPascalCase(p.name)
@@ -216,13 +226,13 @@ function generateActionTS(mapCommonOptions) {
   let configStr = 'export interface ActionConfig {\n'
   ActionParams.forEach((p) => {
     const optionalMark = p.required ? '' : '?'
-    const pCommon = { name: p.name.split('_')[1] ?? p.name, options: p.options }
-    const key = optionsMapKey(pCommon)
+    const key = optionsMapKey(p)
 
     let typeStr = 'any'
     if (p.name === '') return
-    if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options && mapCommonOptions.has(key)) {
-      typeStr = kebabToPascalCase(pCommon.name)
+    if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options && (p.predefinedOptionsKey || mapCommonOptions.has(key))) {
+      typeStr = p.predefinedOptionsKey ? kebabToPascalCase(p.predefinedOptionsKey) : kebabToPascalCase(p.name)
+
       if (mapCommonOptions.get(key).length > 1) {
         if (!commonComponents.includes(typeStr)) {
           commonComponents.push(typeStr)
@@ -310,8 +320,7 @@ function generateComponentTS(mapCommonOptions) {
       // component specific options
       widget.props.parameters.forEach((p) => {
         if (p.options) {
-          const pCommon = { name: p.name.split('_')[1] ?? p.name, options: p.options }
-          const key = optionsMapKey(pCommon)
+          const key = optionsMapKey(p)
 
           if (mapCommonOptions.has(key) && mapCommonOptions.get(key).length === 1) {
             const pascalCaseName = kebabToPascalCase(p.name)
@@ -332,13 +341,17 @@ function generateComponentTS(mapCommonOptions) {
       widget.props.parameters.forEach((p) => {
         const optionalMark = p.required ? '' : '?'
 
-        const pCommon = { name: p.name.split('_')[1] ?? p.name, options: p.options }
-        const key = optionsMapKey(pCommon)
+        const key = optionsMapKey(p)
 
         let typeStr = 'any'
         if (p.name === '') return
-        if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options && mapCommonOptions.has(key)) {
-          typeStr = kebabToPascalCase(pCommon.name)
+        if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options && (mapCommonOptions.has(key) || p.predefinedOptionsKey))
+          typeStr = p.predefinedOptionsKey ? kebabToPascalCase(p.predefinedOptionsKey) : kebabToPascalCase(p.name)
+
+          if (!commonComponents.includes(typeStr)) {
+            commonComponents.push(typeStr)
+          }
+
           if (mapCommonOptions.get(key).length > 1) {
             if (!commonComponents.includes(typeStr)) {
               commonComponents.push(typeStr)

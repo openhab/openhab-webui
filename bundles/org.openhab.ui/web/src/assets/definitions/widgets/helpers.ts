@@ -24,6 +24,8 @@ export interface WidgetDefinitionParameter extends ConfigDescriptionParameter {
   visible?: VisibilityFunction
 }
 
+export const predefinedOptionsMap: Record<string, ParameterOption[]> = {}
+
 /**
  * A configuration parameter builder class
  */
@@ -39,6 +41,7 @@ export class Parameter implements WidgetDefinitionParameter {
   multiple?: boolean
   options?: ParameterOption[]
   limitToOptions?: boolean
+  predefinedOptionsKey?: string
   default?: string
   defaultValues?: string[]
   required?: boolean
@@ -98,7 +101,11 @@ export class Parameter implements WidgetDefinitionParameter {
    * @param limitToOptions whether valid values should be restricted to options
    * @param multiple whether multiple options may be selected
    */
-  o(opts: ParameterOption[], limitToOptions: boolean = true, multiple: boolean = false): this {
+  o(opts: ParameterOption[] | string, limitToOptions: boolean = true, multiple: boolean = false): this {
+    if (typeof opts === 'string') {
+      this.predefinedOptionsKey = opts
+      opts = predefinedOptionsMap[opts] || []
+    }
     this.options = opts
     this.limitToOptions = limitToOptions
     this.multiple = multiple
@@ -192,9 +199,9 @@ export function pi(name: string, label: string, description: string): Parameter 
  * @param name the name of the parameter
  * @param label the untranslated (English) label of the parameter
  * @param description the untranslated (English) description of the parameter
- * @param options an array of options with untranslated (English) labels
+ * @param options an array of options with untranslated (English) labels or a string key referencing predefined options
  */
-export function po(name: string, label: string, description: string, options: ParameterOption[]): Parameter {
+export function po(name: string, label: string, description: string, options: ParameterOption[] | string): Parameter {
   return new Parameter('TEXT', name, label, description).o(options)
 }
 
