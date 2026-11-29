@@ -309,6 +309,7 @@ export default {
     filtersDefinitions.status.options = () => search.getFuseValuesForField('status')
     filtersDefinitions.location.options = () => search.getFuseValuesForField('location')
     filtersDefinitions.binding.options = () => search.getFuseValuesForField('thingTypeUID')
+    filtersDefinitions.bridge.options = () => search.getFuseValuesForField('bridge')
 
     return {
       f7,
