@@ -68,6 +68,7 @@ import { f7, theme } from 'framework7-vue'
 import type { Router } from 'framework7'
 import DeveloperIcons from '@/components/developer/developer-icons.vue'
 import VoiceButton from '@/components/voice/voice-button.vue'
+import { backFromCurrentRoute } from '@/js/navigation'
 import { useI18n } from 'vue-i18n'
 const device = f7.device
 
@@ -112,7 +113,8 @@ function back() {
     return
   }
   const f7router: Router.Router = props.f7router || f7.views.main.router
-  f7router.back()
+
+  backFromCurrentRoute(f7router)
 
   /*
   const currentPath = f7router.currentRoute.path

@@ -105,6 +105,7 @@ import { f7, theme } from 'framework7-vue'
 import ModelTreeview from '@/components/model/model-treeview.vue'
 import { compareItems } from '@/components/widgets/widget-order'
 import { showToast } from '@/js/dialog-promises'
+import { backFromCurrentRoute } from '@/js/navigation'
 
 function compareModelItems(o1, o2) {
   return compareItems(o1.item || o1, o2.item || o2)
@@ -575,7 +576,7 @@ export default {
           dialog.setProgress(100)
           showToast('Model created')
           dialog.close()
-          this.f7router.back()
+          backFromCurrentRoute(this.f7router)
         })
     },
     onPrefixInput(event) {
