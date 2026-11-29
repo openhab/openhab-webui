@@ -24,10 +24,13 @@ const ItemMetadataEditPage = () => import(/* webpackChunkName: "admin-config" */
 const ItemsAddFromTextualDefinition = () =>
   import(/* webpackChunkName: "admin-config" */ '@/pages/settings/items/parser/items-add-from-textual-definition.vue')
 
-const HealthOverviewPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/settings/health/health-overview.vue')
-const HealthOrphanLinksPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/settings/health/health-orphanlinks.vue')
-const HealthSemanticsPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/settings/health/health-semantics.vue')
-const HealthPersistencePage = () => import(/* webpackChunkName: "admin-config" */ '../pages/settings/health/health-persistence.vue')
+const HealthOverviewPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/health-overview.vue')
+const HealthOrphanLinksPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/health-orphanlinks.vue')
+const HealthSemanticsPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/health-semantics.vue')
+const HealthMaintenancePage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/thing-maintenance.vue')
+const HealthPersistencePage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/health-persistence.vue')
+const HealthThingStatusPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/thing-status.vue')
+const HealthThingStatusDetailPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/health/thing-status-detail.vue')
 const ThingsListPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/settings/things/things-list.vue')
 const ThingDetailsPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/settings/things/thing-details.vue')
 const ChannelEditPage = () => import(/* webpackChunkName: "admin-config" */ '@/pages/settings/things/link/link-edit.vue')
@@ -339,28 +342,11 @@ export default [
           }
         ]
       },
-      {
-        path: 'health/',
-        beforeEnter: [enforceAdminForRoute],
-        async: loadAsync(HealthOverviewPage),
-        routes: [
-          {
-            path: 'orphanlinks',
-            beforeEnter: [enforceAdminForRoute],
-            async: loadAsync(HealthOrphanLinksPage)
-          },
-          {
-            path: 'semantics',
-            beforeEnter: [enforceAdminForRoute],
-            async: loadAsync(HealthSemanticsPage)
-          },
-          {
-            path: 'persistence',
-            beforeEnter: [enforceAdminForRoute],
-            async: loadAsync(HealthPersistencePage)
-          }
-        ]
-      },
+      // the health checks moved to the top-level Health section
+      { path: 'health/', redirect: '/health/' },
+      { path: 'health/orphanlinks', redirect: '/health/orphanlinks' },
+      { path: 'health/semantics', redirect: '/health/semantics' },
+      { path: 'health/persistence', redirect: '/health/persistence' },
       {
         path: 'things/',
         beforeEnter: [enforceAdminForRoute],
@@ -574,6 +560,46 @@ export default [
         path: ':section/:addonId',
         beforeEnter: [enforceAdminForRoute],
         async: loadAsync(AddonDetailsPage)
+      }
+    ]
+  },
+  {
+    path: '/health/',
+    beforeEnter: [enforceAdminForRoute],
+    async: loadAsync(HealthOverviewPage),
+    routes: [
+      {
+        path: 'things/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthThingStatusPage),
+        routes: [
+          {
+            // thing UIDs always contain a colon, so they cannot clash with this path
+            path: 'maintenance',
+            beforeEnter: [enforceAdminForRoute],
+            async: loadAsync(HealthMaintenancePage)
+          },
+          {
+            path: ':thingUID',
+            beforeEnter: [enforceAdminForRoute],
+            async: loadAsync(HealthThingStatusDetailPage)
+          }
+        ]
+      },
+      {
+        path: 'orphanlinks',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthOrphanLinksPage)
+      },
+      {
+        path: 'semantics',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthSemanticsPage)
+      },
+      {
+        path: 'persistence',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthPersistencePage)
       }
     ]
   },
