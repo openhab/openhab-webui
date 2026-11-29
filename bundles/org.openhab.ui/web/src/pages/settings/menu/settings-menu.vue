@@ -101,7 +101,7 @@
     </f7-block>
 
     <template #fixed>
-      <f7-fab v-if="healthCount > 0" position="center-bottom" :text="`Health Issues (${healthCount})`" color="red" href="health/">
+      <f7-fab v-if="healthCount > 0" position="center-bottom" :text="`Health Issues (${healthCount})`" color="red" href="/health/">
         <f7-icon f7="heart" />
       </f7-fab>
     </template>

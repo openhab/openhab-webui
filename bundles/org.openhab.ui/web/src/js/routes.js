@@ -23,10 +23,13 @@ const ItemEditPage = () => import('@/pages/settings/items/item-edit.vue')
 const ItemMetadataEditPage = () => import('@/pages/settings/items/metadata/item-metadata-edit.vue')
 const ItemsAddFromTextualDefinition = () => import('@/pages/settings/items/parser/items-add-from-textual-definition.vue')
 
-const HealthOverviewPage = () => import('@/pages/settings/health/health-overview.vue')
-const HealthOrphanLinksPage = () => import('@/pages/settings/health/health-orphanlinks.vue')
-const HealthSemanticsPage = () => import('@/pages/settings/health/health-semantics.vue')
-const HealthPersistencePage = () => import('../pages/settings/health/health-persistence.vue')
+const HealthOverviewPage = () => import('@/pages/health/health-overview.vue')
+const HealthOrphanLinksPage = () => import('@/pages/health/health-orphanlinks.vue')
+const HealthSemanticsPage = () => import('@/pages/health/health-semantics.vue')
+const HealthMaintenancePage = () => import('@/pages/health/thing-maintenance.vue')
+const HealthPersistencePage = () => import('@/pages/health/health-persistence.vue')
+const HealthThingStatusPage = () => import('@/pages/health/thing-status.vue')
+const HealthThingStatusDetailPage = () => import('@/pages/health/thing-status-detail.vue')
 const ThingsListPage = () => import('@/pages/settings/things/things-list.vue')
 const ThingDetailsPage = () => import('@/pages/settings/things/thing-details.vue')
 const ChannelEditPage = () => import('@/pages/settings/things/link/link-edit.vue')
@@ -336,28 +339,11 @@ export default [
           }
         ]
       },
-      {
-        path: 'health/',
-        beforeEnter: [enforceAdminForRoute],
-        async: loadAsync(HealthOverviewPage),
-        routes: [
-          {
-            path: 'orphanlinks',
-            beforeEnter: [enforceAdminForRoute],
-            async: loadAsync(HealthOrphanLinksPage)
-          },
-          {
-            path: 'semantics',
-            beforeEnter: [enforceAdminForRoute],
-            async: loadAsync(HealthSemanticsPage)
-          },
-          {
-            path: 'persistence',
-            beforeEnter: [enforceAdminForRoute],
-            async: loadAsync(HealthPersistencePage)
-          }
-        ]
-      },
+      // the health checks moved to the top-level Health section
+      { path: 'health/', redirect: '/health/' },
+      { path: 'health/orphanlinks', redirect: '/health/orphanlinks' },
+      { path: 'health/semantics', redirect: '/health/semantics' },
+      { path: 'health/persistence', redirect: '/health/persistence' },
       {
         path: 'things/',
         beforeEnter: [enforceAdminForRoute],
@@ -571,6 +557,46 @@ export default [
         path: ':section/:addonId',
         beforeEnter: [enforceAdminForRoute],
         async: loadAsync(AddonDetailsPage)
+      }
+    ]
+  },
+  {
+    path: '/health/',
+    beforeEnter: [enforceAdminForRoute],
+    async: loadAsync(HealthOverviewPage),
+    routes: [
+      {
+        path: 'things/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthThingStatusPage),
+        routes: [
+          {
+            // thing UIDs always contain a colon, so they cannot clash with this path
+            path: 'maintenance',
+            beforeEnter: [enforceAdminForRoute],
+            async: loadAsync(HealthMaintenancePage)
+          },
+          {
+            path: ':thingUID',
+            beforeEnter: [enforceAdminForRoute],
+            async: loadAsync(HealthThingStatusDetailPage)
+          }
+        ]
+      },
+      {
+        path: 'orphanlinks',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthOrphanLinksPage)
+      },
+      {
+        path: 'semantics',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthSemanticsPage)
+      },
+      {
+        path: 'persistence',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(HealthPersistencePage)
       }
     ]
   },
