@@ -190,6 +190,7 @@ import { useSemanticsStore } from '@/js/stores/useSemanticsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore.js'
 import { mapStores } from 'pinia'
 import { showToast } from '@/js/dialog-promises'
+import { backFromCurrentRoute } from '@/js/navigation'
 
 export default {
   mixins: [ItemMixin, uomMixin, LinkMixin],
@@ -391,13 +392,13 @@ export default {
         this.saveItem(this.newItem).then((data) => {
           this.$oh.api.put('/rest/links/' + link.itemName + '/' + encodeURIComponent(link.channelUID), link).then((data) => {
             showToast('Item and link created')
-            this.f7router.back(undefined, { browserHistory: false })
+            backFromCurrentRoute(this.f7router)
           })
         })
       } else {
         this.$oh.api.put('/rest/links/' + link.itemName + '/' + encodeURIComponent(link.channelUID), link).then((data) => {
           showToast('Link created')
-          this.f7router.back(undefined, { browserHistory: false })
+          backFromCurrentRoute(this.f7router)
         })
       }
     }

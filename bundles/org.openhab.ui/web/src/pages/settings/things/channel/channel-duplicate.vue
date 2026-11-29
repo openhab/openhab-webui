@@ -27,6 +27,7 @@ import { f7, theme } from 'framework7-vue'
 
 import ChannelGeneralSettings from '@/pages/settings/things/channel/channel-general-settings.vue'
 import ConfigSheet from '@/components/config/config-sheet.vue'
+import { backFromCurrentRoute } from '@/js/navigation'
 
 export default {
   components: {
@@ -94,7 +95,7 @@ export default {
       })
       this.f7route.route.context.finalChannel = finalChannel
       // this.f7router.emit('complete', finalChannel)
-      this.f7router.back(undefined, { browserHistory: false })
+      backFromCurrentRoute(this.f7router)
     }
   }
 }
