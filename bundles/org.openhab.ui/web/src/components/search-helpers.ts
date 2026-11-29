@@ -78,11 +78,23 @@ function isQuoted(value: string): boolean {
   return value.length >= 2 && value.startsWith('"') && value.endsWith('"')
 }
 
+/**
+ * Serializes a field-value token for the search input, preserving negation and
+ * quoting. Values use Fuse's `=` operator for exact matching.
+ */
 export function formatFieldValueToken(token: FieldValueToken): string {
   const rawToken = token.rawToken?.replace(/^-/, '') ?? ''
   const rawValues = splitFieldValues(rawToken.slice(rawToken.indexOf(':') + 1))
-  const quotedValues = new Set(rawValues.filter(isQuoted).map((value) => value.slice(1, -1)))
-  const values = token.values.map((value) => (quotedValues.has(value) || /[\s,()"']/.test(value) ? `"${value}"` : value))
+  const quotedValues = new Set(
+    rawValues
+      .map((value) => (value.startsWith('=') ? value.slice(1) : value))
+      .filter(isQuoted)
+      .map((value) => value.slice(1, -1))
+  )
+  const values = token.values.map((value) => {
+    const literal = value.startsWith('=') ? value.slice(1) : value
+    return `=${quotedValues.has(literal) || /[\s,()"']/.test(literal) ? `"${literal}"` : literal}`
+  })
   return `${token.negated ? '-' : ''}${token.field}:${values.join(',')}`
 }
 
@@ -90,10 +102,19 @@ export function negateKeywordInput(input: string): string {
   return (input.match(/("[^"]*(?:"|$)|[^\s"]+)/g) ?? []).map((value) => `-${value}`).join(' ')
 }
 
-// Tokenize a query string into an array of tokens or a single token at the cursor position`
-export function tokenizeString(queryString: string): ParsedToken[]
-export function tokenizeString(queryString: string, cursorPosition: number): ParsedToken | null
-export function tokenizeString(queryString: string, cursorPosition?: number): ParsedToken[] | ParsedToken | null {
+/**
+ * Tokenizes a query, or returns the token at the cursor. When knownFields is
+ * provided, unknown field prefixes are treated as part of a keyword.
+ */
+export function tokenizeString(queryString: string, knownFields?: readonly string[]): ParsedToken[]
+export function tokenizeString(queryString: string, cursorPosition: number, knownFields?: readonly string[]): ParsedToken | null
+export function tokenizeString(
+  queryString: string,
+  cursorOrFields?: number | readonly string[],
+  knownFields?: readonly string[]
+): ParsedToken[] | ParsedToken | null {
+  const cursorPosition = typeof cursorOrFields === 'number' ? cursorOrFields : undefined
+  const fields = typeof cursorOrFields === 'number' ? knownFields : cursorOrFields
   const regex = /\b(?:AND|OR)\b|[()]|(?:[^\s()"']+|"[^"]*(?:"|$)|'[^']*')+/g
   const matches = queryString.matchAll(regex)
   const tokens: Token[] = []
@@ -127,10 +148,10 @@ export function tokenizeString(queryString: string, cursorPosition?: number): Pa
     if (!token) continue
 
     if (cursorPosition === undefined) {
-      const parsed = parseToken(token)
+      const parsed = parseToken(token, fields)
       if (parsed) tokens.push(parsed)
     } else if (cursorPosition >= match.index && cursorPosition <= match.index + match[0].length) {
-      return parseToken(token)
+      return parseToken(token, fields)
     }
   }
 
@@ -144,7 +165,7 @@ export function tokenizeString(queryString: string, cursorPosition?: number): Pa
   return tokens as ParsedToken[]
 }
 
-export function parseToken(token: Token): ParsedToken | null {
+export function parseToken(token: Token, knownFields?: readonly string[]): ParsedToken | null {
   if (token.type !== undefined) return token as ParsedToken
   if (!token.rawToken || token.type != undefined) return null
 
@@ -157,12 +178,15 @@ export function parseToken(token: Token): ParsedToken | null {
   const valuePart = colonIndex !== -1 ? cleanToken.slice(colonIndex + 1) : cleanToken
   const fieldPart = colonIndex !== -1 ? cleanToken.slice(0, colonIndex) : null
 
-  if (fieldPart) {
-    const valueParts = splitFieldValues(valuePart).map((val) => (isQuoted(val) ? val.slice(1, -1) : val))
+  if (fieldPart && (knownFields === undefined || knownFields.includes(fieldPart))) {
+    const valueParts = splitFieldValues(valuePart).map((val) => {
+      if (val.startsWith('=') && isQuoted(val.slice(1))) return `=${val.slice(2, -1)}`
+      return isQuoted(val) ? val.slice(1, -1) : val
+    })
 
     return { ...token, type: 'fieldValue', field: fieldPart, values: valueParts, negated: isNegated }
   } else {
-    const cleanStandaloneValue = isQuoted(valuePart) ? valuePart.slice(1, -1) : valuePart
+    const cleanStandaloneValue = isQuoted(cleanToken) ? cleanToken.slice(1, -1) : cleanToken
 
     return { ...token, type: 'value', values: [cleanStandaloneValue], negated: isNegated }
   }
@@ -171,9 +195,12 @@ export function parseToken(token: Token): ParsedToken | null {
 function getTokenFuseExpression(token: FieldValueToken | ValueToken, haystackFields: string[], fieldAliases?: Record<string, string>) {
   const rawToken = token.rawToken?.replace(/^-/, '') ?? ''
   const rawValues = isFieldValueToken(token) ? splitFieldValues(rawToken.slice(rawToken.indexOf(':') + 1)) : [rawToken]
-  const values = token.values.map((value, index) =>
-    isQuoted(rawValues[index] ?? '') && value ? `'"${value.replaceAll('|', '\\|')}"` : value
-  )
+  const values = token.values.map((value, index) => {
+    const rawValue = rawValues[index] ?? ''
+    if (rawValue.startsWith('=') && isQuoted(rawValue.slice(1))) return `="${value.slice(1).replaceAll('|', '\\|')}"`
+    if (isFieldValueToken(token) && value.startsWith('=')) return value.replaceAll('|', '\\|')
+    return isQuoted(rawValue) && value ? `'"${value.replaceAll('|', '\\|')}"` : value
+  })
   let expression: Record<string, unknown>
   if (isFieldValueToken(token)) {
     const fieldPart = fieldAliases?.[token.field] || token.field

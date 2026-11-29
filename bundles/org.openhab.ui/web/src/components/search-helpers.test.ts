@@ -177,6 +177,21 @@ describe('tokenized', () => {
     })
   })
 
+  it('classifies unknown prefixes as keywords when known fields are provided', () => {
+    const fields = ['type', 'tag', 'tags']
+    const query = 'type:Switch tag:Kitchen tags:Outdoor zwave:device:123 -mqtt:device:456'
+    const tokens = tokenizeString(query, fields)
+
+    expect(tokens.slice(0, 3).every(isFieldValueToken)).toBe(true)
+    expect(tokens.slice(3)).toEqual([
+      { rawToken: 'zwave:device:123', type: 'value', values: ['zwave:device:123'], negated: false, start: 37 },
+      { rawToken: '-mqtt:device:456', type: 'value', values: ['mqtt:device:456'], negated: true, start: 54 }
+    ])
+    expect(tokenizeString(query, 45, fields)).toEqual(tokens[3])
+    expect(tokenizeString(query, 57, fields)).toEqual(tokens[4])
+    expect(tokensToString(tokens.filter((token) => !isValueToken(token) || token.negated))).not.toContain('zwave:device:123')
+  })
+
   it('does not split commas inside quoted field values without whitespace in the quoted token', () => {
     const tokens = tokenizeString('name:"Kitchen,Main",Garage')
     expect(tokens).toEqual([
@@ -228,10 +243,12 @@ describe('tokenized', () => {
   it('preserves quoted values when a filter or suggestion is edited', () => {
     const token = tokenizeString('tag:"Kitchen,Main","Outdoor",Garage')[0]
     if (!isFieldValueToken(token)) throw new Error('Expected a field value token')
-    expect(formatFieldValueToken({ ...token, values: ['Outdoor', 'Garage', 'Living Room'] })).toBe('tag:"Outdoor",Garage,"Living Room"')
-    expect(formatFieldValueToken({ type: 'fieldValue', field: 'tag', values: ['Kitchen,Main'], negated: false })).toBe('tag:"Kitchen,Main"')
+    expect(formatFieldValueToken({ ...token, values: ['Outdoor', 'Garage', 'Living Room'] })).toBe('tag:="Outdoor",=Garage,="Living Room"')
+    expect(formatFieldValueToken({ type: 'fieldValue', field: 'tag', values: ['Kitchen,Main'], negated: false })).toBe(
+      'tag:="Kitchen,Main"'
+    )
     const suggestion = applySuggestion(token.rawToken!, token, 'Dining Room')
-    expect(suggestion.newSearchString).toBe('tag:"Kitchen,Main","Outdoor","Dining Room"')
+    expect(suggestion.newSearchString).toBe('tag:="Kitchen,Main",="Outdoor",="Dining Room"')
     expect(token.values).toEqual(['Kitchen,Main', 'Outdoor', 'Garage'])
   })
 

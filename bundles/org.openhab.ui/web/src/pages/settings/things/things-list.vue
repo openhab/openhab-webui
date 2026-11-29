@@ -11,7 +11,7 @@
           v-if="initSearchbar"
           ref="oh-searchbar"
           class="searchbar-things"
-          :persist-search-string-key="'things-search-string'"
+          :persist-search-string-key="searchFor ? null : 'things-search-string'"
           :haystack-fields="haystackFields"
           :filters-definitions="filtersDefinitions"
           @update:tokenized-search="search.onUpdateTokenizedSearch" />
@@ -50,7 +50,7 @@
           v-show="selected.size > 0"
           color="theme-alt"
           class="copy display-flex flex-direction-row"
-          @click="copyFileDefinitionToClipboard(ObjectType.THING, selected)"
+          @click="copyFileDefinitionToClipboard(ObjectType.THING, [...selected])"
           icon-ios="f7:square_on_square"
           icon-aurora="f7:square_on_square">
           &nbsp;Copy
@@ -82,7 +82,7 @@
           tooltip="Copy selected"
           icon-md="material:content_copy"
           icon-color="white"
-          @click="copyFileDefinitionToClipboard(ObjectType.THING, selected)" />
+          @click="copyFileDefinitionToClipboard(ObjectType.THING, [...selected])" />
       </div>
     </f7-toolbar>
 
@@ -250,6 +250,7 @@ import { getListTitle, highlightMatches } from '@/pages/list-helpers'
 export default {
   mixins: [FileDefinition],
   props: {
+    searchFor: String,
     f7route: Object,
     f7router: Object
   },
@@ -423,13 +424,16 @@ export default {
       await this.$oh.api.get('/rest/things?summary=true').then((data) => {
         // Since things is a shallowRef, we need to make statusInfo reactive so status is updated w/o causing the full list to be reactive and causing a full UI re-render of the list
         this.things = data
-          .sort((a, b) => (a.label || a.UID).localeCompare(b.label || a.UID))
+          .sort((a, b) => (a.label || a.UID).localeCompare(b.label || b.UID))
           .map((thing) => ({ ...thing, statusInfo: reactive(thing.statusInfo) }))
 
         this.initSearchbar = true
         this.loading = false
         this.ready = true
         nextTick(() => {
+          if (this.searchFor && this.ohSearchbarRef) {
+            this.ohSearchbarRef.setSearchString(this.searchFor)
+          }
           if (this.$refs.listIndex) this.$refs.listIndex.update()
           if (this.$device.desktop) {
             this.ohSearchbarRef?.focus()

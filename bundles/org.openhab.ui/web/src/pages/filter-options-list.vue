@@ -35,8 +35,13 @@ const emits = defineEmits<{
 function isFilterSelected(value: string): boolean {
   if (!props.token || !isFieldValueToken(props.token)) return false
 
-  const isSelected = props.token.values?.some((v) => v?.toLowerCase() === value.toLowerCase()) ?? false
+  const isSelected = props.token.values.some((v) => filterValueMatches(v, value))
   return (props.token.negated && !isSelected) || (!props.token.negated && isSelected)
+}
+
+function filterValueMatches(tokenValue: string, value: string): boolean {
+  const literal = tokenValue.startsWith('=') ? tokenValue.slice(1) : tokenValue
+  return literal.toLowerCase() === value.toLowerCase()
 }
 
 function toggleFilterSelection(value: string): void {
@@ -44,15 +49,15 @@ function toggleFilterSelection(value: string): void {
 
   if (!props.token) {
     if (selected) {
-      emits('add:token', { type: 'fieldValue', field: props.field, values: [value], negated: false })
+      emits('add:token', { type: 'fieldValue', field: props.field, values: [`=${value}`], negated: false })
     }
     return
   }
 
   const tokenValues = [...props.token.values]
-  const valueIndex = tokenValues.findIndex((v) => v?.toLowerCase() === value.toLowerCase())
+  const valueIndex = tokenValues.findIndex((v) => filterValueMatches(v, value))
   if (selected === !props.token.negated) {
-    tokenValues.push(value)
+    tokenValues.push(`=${value}`)
   } else if (valueIndex !== -1) {
     tokenValues.splice(valueIndex, 1)
   }

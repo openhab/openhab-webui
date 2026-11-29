@@ -227,7 +227,7 @@ export default {
       this.initSearchbar = false
 
       const _transformations = await api.getTransformations()
-      this.transformations = _transformations.sort((a, b) => (a.label || a.uid).localeCompare(b.label || a.uid))
+      this.transformations = _transformations.sort((a, b) => (a.label || a.uid).localeCompare(b.label || b.uid))
 
       this.loading = false
       this.ready = true

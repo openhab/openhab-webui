@@ -94,6 +94,52 @@ function createSearch(list: Item[] | Ref<Item[]>) {
 }
 
 describe('useSearch record-level negation', () => {
+  it('matches exact field values, including quoted values and literal pipes', async () => {
+    const search = useSearch(
+      [
+        { id: 'exact', name: 'Living Room', type: 'A|B' },
+        { id: 'partial', name: 'Living Room Lights', type: 'A' },
+        { id: 'other', name: 'Kitchen', type: 'B' }
+      ],
+      { filtersDefinitions: { name: { label: 'Name' }, type: { label: 'Type' } }, uidField: 'id' }
+    )
+    for (const [query, expected] of [
+      ['name:="Living Room"', ['exact']],
+      ['-name:="Living Room"', ['partial', 'other']],
+      ['type:=A|B', ['exact']],
+      ['name:="Living Room",=Kitchen', ['exact', 'other']]
+    ] as const) {
+      search.onUpdateTokenizedSearch(tokenizeString(query, ['name', 'type']))
+      await nextTick()
+      expect(search.filteredUids.value, query).toEqual(expected)
+    }
+  })
+
+  it('searches unknown colon prefixes as keywords and retains filters outside keyword fields', async () => {
+    const search = useSearch(
+      [
+        { id: 'first', name: 'zwave:device:123', type: 'Switch' },
+        { id: 'second', name: 'zwave:device:456', type: 'Dimmer' }
+      ],
+      {
+        filtersDefinitions: { name: { label: 'Name' }, type: { label: 'Type' } },
+        haystackFields: ['name'],
+        uidField: 'id'
+      }
+    )
+    const knownFields = ['name', 'type']
+    for (const [query, expected] of [
+      ['zwave:device:123', ['first']],
+      ['-zwave:device:123', ['second']],
+      ['type:Switch', ['first']],
+      ['type:Dimmer zwave:device:456', ['second']]
+    ] as const) {
+      search.onUpdateTokenizedSearch(tokenizeString(query, knownFields))
+      await nextTick()
+      expect(search.filteredUids.value, query).toEqual(expected)
+    }
+  })
+
   it('excludes plain text matches while retaining missing and empty fields', async () => {
     const search = createSearch(items)
     search.onUpdateTokenizedSearch(tokenizeString('-unused'))

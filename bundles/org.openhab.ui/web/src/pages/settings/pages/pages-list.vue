@@ -214,7 +214,7 @@ export default {
     const filtersDefinitions = {
       is: {
         label: 'Kind',
-        getFn: (page) => (page.editable ? 'editable' : 'readonly'),
+        getFn: (page) => (page.editable === false ? 'readonly' : 'editable'),
         options: ['Editable', 'Readonly']
       },
       label: {

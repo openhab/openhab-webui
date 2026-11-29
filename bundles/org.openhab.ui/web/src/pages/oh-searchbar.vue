@@ -15,11 +15,12 @@
     </f7-searchbar>
 
     <f7-popover
+      v-if="searchbarFilterButtonEl && searchbarInputWrapEl"
       class="filters-popover"
       :opened="showFilters"
       :backdrop="false"
-      targetEl=".input-filter-button"
-      containerEl=".searchbar-input-wrap"
+      :targetEl="searchbarFilterButtonEl"
+      :containerEl="searchbarInputWrapEl"
       vertical-position="auto"
       :closeOnEscape="true"
       :arrow="false"
@@ -183,11 +184,14 @@ const { lessThan } = useBreakpoints()
 const storagePrefix = 'openhab.ui:search:'
 
 const f7SearchbarRef = useTemplateRef<F7SearchbarInstance>('f7searchbar')
+const searchbarFilterButtonEl = ref<HTMLElement | null>(null)
+const searchbarInputWrapEl = ref<HTMLElement | null>(null)
 const showFilters = ref(false)
 const tokenizedSearch = ref<ParsedToken[]>([])
 let autocompleteSearchbar: Autocomplete.Autocomplete | null = null
 let initialValueString: string | null = null
 const rawSearchString = ref<string>('')
+const throttledSearchString = ref<string>('')
 let inputEl: HTMLInputElement | null = null
 let highlightedSuggestion: string | null = null
 
@@ -213,6 +217,11 @@ const persistedQueryString: Ref<string | null> | null = props.persistSearchStrin
 const availableKeys = computed(() => {
   return Object.keys(props.filtersDefinitions ?? {}).sort()
 })
+
+const knownFields = computed(() => [
+  ...availableKeys.value,
+  ...Object.values(props.filtersDefinitions ?? {}).flatMap((filter) => (filter.path ? [filter.path] : []))
+])
 
 const placeholder = computed(() => {
   if (props.placeholder) return props.placeholder
@@ -275,17 +284,18 @@ const excludedKeywords = computed({
 })
 
 // Watchers
-watch(
-  () => rawSearchString.value,
-  (newValue) => {
-    tokenizedSearch.value = tokenizeString(newValue)
-    emits('update:tokenizedSearch', tokenizedSearch.value)
-  }
-)
+watch([throttledSearchString, knownFields], ([newValue, fields]) => {
+  tokenizedSearch.value = tokenizeString(newValue, fields)
+  emits('update:tokenizedSearch', tokenizedSearch.value)
+})
 
 // Lifecycle
 onMounted(() => {
   inputEl = (f7SearchbarRef?.value?.$el?.querySelector('input[type="search"]') as HTMLInputElement) ?? null
+
+  searchbarFilterButtonEl.value = f7SearchbarRef?.value?.$el?.querySelector('.input-filter-button') ?? null
+  searchbarInputWrapEl.value = f7SearchbarRef?.value?.$el?.querySelector('.searchbar-input-wrap') ?? null
+
   restoreSearchbarQuery()
   createAutocompleteSearchbar()
 
@@ -311,20 +321,20 @@ onUnmounted(() => {
 // Events
 const updateRawSearchString = useThrottleFn(
   (query: string) => {
-    rawSearchString.value = query
+    throttledSearchString.value = query
   },
   300,
   true
 )
 
-function onSearchbarSearch(event: { query?: string }) {
-  // Snapshot the query before throttling so delayed execution does not depend on event payload state.
-  const query = typeof event.query === 'string' ? event.query : (inputEl?.value ?? '')
+function onSearchbarSearch(_searchbar: Searchbar.Searchbar, query: string) {
+  rawSearchString.value = query
   updateRawSearchString(query)
 }
 
 function onSearchbarClear() {
   rawSearchString.value = ''
+  throttledSearchString.value = ''
 }
 
 function onTextInput(id: 'include-input' | 'exclude-input', event: Event) {
@@ -341,6 +351,7 @@ function onTextInput(id: 'include-input' | 'exclude-input', event: Event) {
 
 function setSearchString(newSearchString: string) {
   rawSearchString.value = newSearchString
+  throttledSearchString.value = newSearchString
   if (f7SearchbarRef.value?.$el?.f7Searchbar) {
     f7SearchbarRef.value.$el.f7Searchbar.search(newSearchString)
   } else if (inputEl) {
@@ -383,9 +394,8 @@ function focus() {
   inputEl?.focus()
 }
 
-function restoreSearchbarQuery(key?: string) {
-  key = key ?? props.persistSearchStringKey
-  if (!key || !persistedQueryString) return
+function restoreSearchbarQuery() {
+  if (!persistedQueryString) return
 
   const persisted = persistedQueryString?.value
   if (persisted && typeof persisted === 'string') {
@@ -396,13 +406,12 @@ function restoreSearchbarQuery(key?: string) {
   }
 }
 
-function persistSearchbarQuery(key?: string) {
-  key = key ?? props.persistSearchStringKey
-  if (!key || !persistedQueryString) return
+function persistSearchbarQuery() {
+  if (!persistedQueryString) return
 
   const toPersist = rawSearchString.value
   const hasValue = !!toPersist && toPersist !== ''
-  if (key && persistedQueryString) {
+  if (persistedQueryString) {
     persistedQueryString.value = hasValue ? toPersist : null
   }
 }
@@ -457,7 +466,7 @@ async function autocompleteSource(query: string, render: (suggestions: string[])
     return
   }
 
-  const token = tokenizeString(query, cursorPosition)
+  const token = tokenizeString(query, cursorPosition, knownFields.value)
   if (!token) {
     render(suggestions)
     return
@@ -495,7 +504,7 @@ function onAutocompletionClose(autocomplete: any) {
   const selectedValue = Array.isArray(autocomplete?.value) ? autocomplete.value[0] : undefined
   if (!selectedValue) return
 
-  const token = tokenizeString(query, inputEl?.selectionStart ?? selectedValue.length)
+  const token = tokenizeString(query, inputEl?.selectionStart ?? selectedValue.length, knownFields.value)
   const { newSearchString, newToken } = applySuggestion(query, token, selectedValue, currentChar === ',')
   f7SearchbarRef?.value?.$el?.f7Searchbar?.search(newSearchString)
 
@@ -509,6 +518,7 @@ function onAutocompletionClose(autocomplete: any) {
 }
 
 defineExpose({
+  setSearchString,
   persistSearchbarQuery,
   restoreSearchbarQuery,
   focus
