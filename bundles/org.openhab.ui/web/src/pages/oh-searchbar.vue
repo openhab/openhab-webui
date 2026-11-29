@@ -158,7 +158,7 @@
 import { useTemplateRef, onMounted, onUnmounted, onBeforeUnmount, ref, watch, type Ref, computed, nextTick } from 'vue'
 import { type Searchbar, type Autocomplete } from 'framework7'
 import { f7, theme } from 'framework7-vue'
-import { useStorage, useThrottleFn, useEventListener } from '@vueuse/core'
+import { useStorage, refThrottled, useEventListener } from '@vueuse/core'
 import {
   type FilterDefinition,
   tokenizeString,
@@ -191,7 +191,7 @@ const tokenizedSearch = ref<ParsedToken[]>([])
 let autocompleteSearchbar: Autocomplete.Autocomplete | null = null
 let initialValueString: string | null = null
 const rawSearchString = ref<string>('')
-const throttledSearchString = ref<string>('')
+const throttledSearchString = refThrottled(rawSearchString, 300)
 let inputEl: HTMLInputElement | null = null
 let highlightedSuggestion: string | null = null
 
@@ -319,17 +319,8 @@ onUnmounted(() => {
 })
 
 // Events
-const updateRawSearchString = useThrottleFn(
-  (query: string) => {
-    throttledSearchString.value = query
-  },
-  300,
-  true
-)
-
 function onSearchbarSearch(_searchbar: Searchbar.Searchbar, query: string) {
   rawSearchString.value = query
-  updateRawSearchString(query)
 }
 
 function onSearchbarClear() {
