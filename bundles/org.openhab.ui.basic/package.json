@@ -3,7 +3,8 @@
   "version": "4.0.0",
   "description": "Basic UI",
   "scripts": {
-    "build": "gulp default"
+    "build": "gulp default",
+    "build:dev": "gulp dev"
   },
   "dependencies": {
     "framework7-icons": "^5.0.5",
