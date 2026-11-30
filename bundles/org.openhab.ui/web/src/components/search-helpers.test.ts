@@ -243,13 +243,22 @@ describe('tokenized', () => {
   it('preserves quoted values when a filter or suggestion is edited', () => {
     const token = tokenizeString('tag:"Kitchen,Main","Outdoor",Garage')[0]
     if (!isFieldValueToken(token)) throw new Error('Expected a field value token')
-    expect(formatFieldValueToken({ ...token, values: ['Outdoor', 'Garage', 'Living Room'] })).toBe('tag:="Outdoor",=Garage,="Living Room"')
-    expect(formatFieldValueToken({ type: 'fieldValue', field: 'tag', values: ['Kitchen,Main'], negated: false })).toBe(
+    expect(formatFieldValueToken({ ...token, values: ['Outdoor', 'Garage', 'Living Room'] })).toBe('tag:"Outdoor",Garage,"Living Room"')
+    expect(formatFieldValueToken({ type: 'fieldValue', field: 'tag', values: ['Kitchen,Main'], negated: false })).toBe('tag:"Kitchen,Main"')
+    expect(formatFieldValueToken({ type: 'fieldValue', field: 'tag', values: ['=Kitchen,Main'], negated: false })).toBe(
       'tag:="Kitchen,Main"'
     )
     const suggestion = applySuggestion(token.rawToken!, token, 'Dining Room')
-    expect(suggestion.newSearchString).toBe('tag:="Kitchen,Main",="Outdoor",="Dining Room"')
+    expect(suggestion.newSearchString).toBe('tag:"Kitchen,Main","Outdoor",="Dining Room"')
     expect(token.values).toEqual(['Kitchen,Main', 'Outdoor', 'Garage'])
+  })
+
+  it('keeps typed partial values when an exact value is added', () => {
+    const token = tokenizeString('tag:Lig')[0]
+    if (!isFieldValueToken(token)) throw new Error('Expected a field value token')
+    // e.g. a filter chip appends an exact value to a token the user typed
+    expect(formatFieldValueToken({ ...token, values: [...token.values, '=Light'] })).toBe('tag:Lig,=Light')
+    expect(formatFieldValueToken({ ...token, values: [...token.values, '=Living Room'], negated: true })).toBe('-tag:Lig,="Living Room"')
   })
 
   it('marks negated fielded values as negated', () => {

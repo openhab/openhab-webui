@@ -79,8 +79,9 @@ function isQuoted(value: string): boolean {
 }
 
 /**
- * Serializes a field-value token for the search input, preserving negation and
- * quoting. Values use Fuse's `=` operator for exact matching.
+ * Serializes a field-value token for the search input, preserving negation,
+ * quoting and the per-value exact match operator (`=`). Values without `=`
+ * (e.g. typed by the user) are kept as partial matches.
  */
 export function formatFieldValueToken(token: FieldValueToken): string {
   const rawToken = token.rawToken?.replace(/^-/, '') ?? ''
@@ -92,8 +93,9 @@ export function formatFieldValueToken(token: FieldValueToken): string {
       .map((value) => value.slice(1, -1))
   )
   const values = token.values.map((value) => {
-    const literal = value.startsWith('=') ? value.slice(1) : value
-    return `=${quotedValues.has(literal) || /[\s,()"']/.test(literal) ? `"${literal}"` : literal}`
+    const isExact = value.startsWith('=')
+    const literal = isExact ? value.slice(1) : value
+    return `${isExact ? '=' : ''}${quotedValues.has(literal) || /[\s,()"']/.test(literal) ? `"${literal}"` : literal}`
   })
   return `${token.negated ? '-' : ''}${token.field}:${values.join(',')}`
 }
@@ -372,7 +374,8 @@ export function applySuggestion(
     const start = token.start ?? 0
     const end = start + (token.rawToken?.length ?? 0)
     newToken = { ...token, values: [...token.values] }
-    newToken.values[token.values.length - 1] = value
+    // Suggestions are existing values, so match them exactly
+    newToken.values[token.values.length - 1] = `=${value}`
     newToken.rawToken = formatFieldValueToken(newToken)
     newSearchString = existingQuery.slice(0, start) + newToken.rawToken + existingQuery.slice(end)
   } else {
