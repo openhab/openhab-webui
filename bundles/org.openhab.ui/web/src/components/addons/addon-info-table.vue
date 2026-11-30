@@ -39,8 +39,6 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs'
-import utc from 'dayjs/plugin/utc'
-dayjs.extend(utc)
 
 import { ContentTypes, Formats } from '@/assets/addon-store.ts'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
