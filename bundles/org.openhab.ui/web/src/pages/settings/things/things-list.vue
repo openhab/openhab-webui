@@ -11,7 +11,7 @@
           v-if="initSearchbar"
           ref="oh-searchbar"
           class="searchbar-things"
-          :persist-search-string-key="searchFor ? null : 'things-search-string'"
+          :persist-search-string-key="'things-search-string'"
           :haystack-fields="haystackFields"
           :filters-definitions="filtersDefinitions"
           @update:tokenized-search="search.onUpdateTokenizedSearch" />
@@ -336,7 +336,8 @@ export default {
       showCheckboxes: false,
       groupBy: 'alphabetical',
       showNoLocation: false,
-      eventSource: null
+      eventSource: null,
+      searchForApplied: false
     }
   },
   watch: {
@@ -432,8 +433,11 @@ export default {
         this.loading = false
         this.ready = true
         nextTick(() => {
-          if (this.searchFor && this.ohSearchbarRef) {
+          // Apply searchFor only on the first load: subsequent (SSE-triggered) reloads recreate the searchbar,
+          // which restores the persisted query, so the user's changes to the query are kept
+          if (this.searchFor && !this.searchForApplied && this.ohSearchbarRef) {
             this.ohSearchbarRef.setSearchString(this.searchFor)
+            this.searchForApplied = true
           }
           if (this.$refs.listIndex) this.$refs.listIndex.update()
           if (this.$device.desktop) {
