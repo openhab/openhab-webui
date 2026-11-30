@@ -26,7 +26,7 @@
         @close="selection.toggleSelectionMode"
         :remove-count="selectedDeletable.size"
         @remove="removeSelected"
-        :copy-count="selection.selectedInFilter.size"
+        :copy-count="selection.selected.size"
         @copy="copySelectedItemsToClipboard" />
     </f7-toolbar>
 
@@ -52,9 +52,7 @@
           <f7-list-item title="Nothing found" />
         </f7-list>
         <group-box
-          :title="
-            getListTitle(search.isFiltered, search.filteredResults.length, widgets.length, 'Widget', selection.selectedInFilter.size)
-          ">
+          :title="getListTitle(search.isFiltered, search.filteredResults.length, widgets.length, 'Widget', selection.selected.size)">
           <template v-if="selection.selectionMode && search.filteredResults.length" #after-title>
             <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
           </template>
@@ -189,7 +187,7 @@ export default {
   computed: {
     selectedDeletable() {
       return new Set(
-        this.widgets.filter((widget) => this.selection.selectedInFilter.has(widget.uid) && widget.editable).map((widget) => widget.uid)
+        this.widgets.filter((widget) => this.selection.selected.has(widget.uid) && widget.editable).map((widget) => widget.uid)
       )
     }
   },
@@ -235,7 +233,7 @@ export default {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Remove ${this.selectedDeletable.size} of ${this.selection.selectedInFilter.size} selected widget(s)?`,
+          `Remove ${this.selectedDeletable.size} of ${this.selection.selected.size} selected widget(s)?`,
           'Remove Widgets'
         ))
       )
@@ -256,7 +254,7 @@ export default {
       }
     },
     copySelectedItemsToClipboard() {
-      const itemsToCopy = this.widgets.filter((widget) => this.selection.selectedInFilter.has(widget.uid))
+      const itemsToCopy = this.widgets.filter((widget) => this.selection.selected.has(widget.uid))
       const yaml = toFileYAMLSyntax('widgets', itemsToCopy)
       copyToClipboard(yaml, {
         onSuccess: () => showToast('Selected Widget definitions copied to clipboard'),

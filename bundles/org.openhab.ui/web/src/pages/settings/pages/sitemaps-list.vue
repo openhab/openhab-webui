@@ -26,7 +26,7 @@
         @close="selection.toggleSelectionMode"
         :remove-count="selectedDeletable.size"
         @remove="removeSelected"
-        :copy-count="selection.selectedInFilter.size"
+        :copy-count="selection.selected.size"
         @copy="copySelected" />
     </f7-toolbar>
 
@@ -45,9 +45,7 @@
           <f7-list-item title="Nothing found" />
         </f7-list>
         <group-box
-          :title="
-            getListTitle(search.isFiltered, search.filteredResults.length, sitemaps.length, 'Sitemap', selection.selectedInFilter.size)
-          ">
+          :title="getListTitle(search.isFiltered, search.filteredResults.length, sitemaps.length, 'Sitemap', selection.selected.size)">
           <template v-if="selection.selectionMode && search.filteredUids.length > 0" #after-title>
             <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
           </template>
@@ -202,9 +200,7 @@ export default {
     },
     selectedDeletable() {
       return new Set(
-        this.sitemaps
-          .filter((sitemap) => this.selection.selectedInFilter.has(sitemap.name) && sitemap.editable)
-          .map((sitemap) => sitemap.name)
+        this.sitemaps.filter((sitemap) => this.selection.selected.has(sitemap.name) && sitemap.editable).map((sitemap) => sitemap.name)
       )
     }
   },
@@ -247,11 +243,11 @@ export default {
       })
     },
     copySelected() {
-      if (this.selection.selectedInFilter.size === 0) {
+      if (this.selection.selected.size === 0) {
         showToast('No sitemaps selected to copy')
         return
       }
-      this.copyFileDefinitionToClipboard(this.ObjectType.SITEMAP, [...this.selection.selectedInFilter])
+      this.copyFileDefinitionToClipboard(this.ObjectType.SITEMAP, [...this.selection.selected])
     },
     click(event, item) {
       if (this.selection.selectionMode) {
@@ -270,7 +266,7 @@ export default {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Remove ${this.selectedDeletable.size} of ${this.selection.selectedInFilter.size} selected sitemaps?`,
+          `Remove ${this.selectedDeletable.size} of ${this.selection.selected.size} selected sitemaps?`,
           `Remove Sitemaps`
         ))
       )

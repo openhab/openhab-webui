@@ -26,7 +26,7 @@
       :class="{ navbar: theme.md, 'tabbar-labels': $f7dim.width < BREAKPOINTS.XS }"
       bottom-ios
       bottom-aurora>
-      <list-selection-actions :copy-count="selection.selectedInFilter.size" @close="selection.toggleSelectionMode">
+      <list-selection-actions :copy-count="selection.selected.size" @close="selection.toggleSelectionMode">
         <template #extra-actions>
           <list-selection-action-link
             v-if="showType !== 'Scene'"
@@ -55,7 +55,7 @@
             icon-ios="f7:square_on_square"
             icon-aurora="f7:square_on_square"
             icon-md="material:content_copy"
-            :count="selection.selectedInFilter.size"
+            :count="selection.selected.size"
             color="blue"
             @click="initRuleDefinitionsPopup()" />
           <list-selection-action-link
@@ -137,8 +137,7 @@
         <f7-list v-if="search.filteredResults.length === 0">
           <f7-list-item title="Nothing found" />
         </f7-list>
-        <group-box
-          :title="getListTitle(search.isFiltered, search.filteredResults.length, rules.length, showType, selection.selectedInFilter.size)">
+        <group-box :title="getListTitle(search.isFiltered, search.filteredResults.length, rules.length, showType, selection.selected.size)">
           <template v-if="selection.selectionMode && search.filteredResults.length > 0" #after-title>
             <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
           </template>
@@ -538,19 +537,17 @@ export default {
       }, {})
     },
     selectedDeletable() {
-      return new Set(this.rules.filter((r) => this.selection.selectedInFilter.has(r.uid) && r.editable).map((r) => r.uid))
+      return new Set(this.rules.filter((r) => this.selection.selected.has(r.uid) && r.editable).map((r) => r.uid))
     },
     selectedEnablable() {
-      return new Set([...this.selection.selectedInFilter].filter((uid) => isRuleStatusDisabled(this.ruleStatuses[uid])))
+      return new Set([...this.selection.selected].filter((uid) => isRuleStatusDisabled(this.ruleStatuses[uid])))
     },
     selectedDisablable() {
-      return new Set(
-        [...this.selection.selectedInFilter].filter((uid) => this.ruleStatuses[uid] && !isRuleStatusDisabled(this.ruleStatuses[uid]))
-      )
+      return new Set([...this.selection.selected].filter((uid) => this.ruleStatuses[uid] && !isRuleStatusDisabled(this.ruleStatuses[uid])))
     },
     selectedRegeneratable() {
       return new Set(
-        [...this.selection.selectedInFilter].filter((i) => {
+        [...this.selection.selected].filter((i) => {
           const rule = this.rules.find((r) => r.uid === i)
           return (
             rule &&
@@ -678,7 +675,7 @@ export default {
         rules.forEach((r) => {
           this.selection.setItemChecked(r.uid, doCheck)
         })
-        if (ctrl && this.selection.selectedInFilter.size === 0) this.selection.selectionMode = false
+        if (ctrl && this.selection.selected.size === 0) this.selection.selectionMode = false
       }
     },
     setItemChecked(uid, checked) {
@@ -696,7 +693,7 @@ export default {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Delete ${this.selectedDeletable.size} of ${this.selection.selectedInFilter.size} selected ${plural('rule', this.selection.selectedInFilter.size)}?`,
+          `Delete ${this.selectedDeletable.size} of ${this.selection.selected.size} selected ${plural('rule', this.selection.selected.size)}?`,
           'Delete Rules'
         ))
       )
@@ -773,7 +770,7 @@ export default {
       return template ? template.label : rule.templateUID
     },
     async initRuleDefinitionsPopup() {
-      const ruleUids = [...this.selection.selectedInFilter]
+      const ruleUids = [...this.selection.selected]
       if (!ruleUids || !ruleUids.length) {
         return
       }
@@ -868,7 +865,7 @@ export default {
       console.debug("Can't serialize to DSL:", this.dslCopyErrors)
     },
     deselectIncompatibleDsl() {
-      this.selection.selectedInFilter.forEach((uid) => {
+      this.selection.selected.forEach((uid) => {
         if (!this.dslCopyOk.includes(uid)) {
           this.selected.delete(uid)
         }
@@ -876,7 +873,7 @@ export default {
       this.initRuleDefinitionsPopup()
     },
     deselectIncompatibleYaml() {
-      this.selection.selectedInFilter.forEach((uid) => {
+      this.selection.selected.forEach((uid) => {
         if (!this.yamlCopyOk.includes(uid)) {
           this.selected.delete(uid)
         }
@@ -898,18 +895,16 @@ export default {
       }
     },
     copyRuleDefinitionsToClipboard(type, serializationOption) {
-      if (this.selection.selectedInFilter.size === 0) {
+      if (this.selection.selected.size === 0) {
         return
       }
       const mediaType = type === 'DSL' ? 'application/vnd.openhab.dsl.rule' : 'application/yaml'
-      const progressDialog = f7.dialog.progress(
-        `Loading ${type || 'YAML'} ${plural('definition', this.selection.selectedInFilter.size)}...`
-      )
+      const progressDialog = f7.dialog.progress(`Loading ${type || 'YAML'} ${plural('definition', this.selection.selected.size)}...`)
       api
         .createFileFormatForRules(
           {
             serializationOption: serializationOption || undefined,
-            body: [...this.selection.selectedInFilter]
+            body: [...this.selection.selected]
           },
           {
             parseAs: 'text',
@@ -921,16 +916,16 @@ export default {
         .then((ruleDefinition) => {
           progressDialog.close()
           copyToClipboard(ruleDefinition, {
-            dialogTitle: `Copy ${this.selection.selectedInFilter.size} Rule File ${plural('Definition', this.selection.selectedInFilter.size)}`,
-            dialogText: `Rule ${plural('definition', this.selection.selectedInFilter.size)} retrieved successfully. Click OK to copy ${this.selection.selectedInFilter.size === 1 ? 'it' : 'them'} to the clipboard.`,
+            dialogTitle: `Copy ${this.selection.selected.size} Rule File ${plural('Definition', this.selection.selected.size)}`,
+            dialogText: `Rule ${plural('definition', this.selection.selected.size)} retrieved successfully. Click OK to copy ${this.selection.selected.size === 1 ? 'it' : 'them'} to the clipboard.`,
             onSuccess: () => {
               showToast(
-                `${this.selection.selectedInFilter.size} ${type || 'YAML'} rule ${plural('definition', this.selection.selectedInFilter.size)} copied to clipboard`
+                `${this.selection.selected.size} ${type || 'YAML'} rule ${plural('definition', this.selection.selected.size)} copied to clipboard`
               )
             },
             onError: () => {
               f7.dialog.alert(
-                `Error copying rule ${type || 'YAML'} ${plural('definition', this.selection.selectedInFilter.size)} to the clipboard`,
+                `Error copying rule ${type || 'YAML'} ${plural('definition', this.selection.selected.size)} to the clipboard`,
                 'Error'
               )
             }
@@ -939,11 +934,8 @@ export default {
         })
         .catch((error) => {
           progressDialog.close()
-          console.error(`Failed to generate rule ${plural('definition', this.selection.selectedInFilter.size)}`, error)
-          f7.dialog.alert(
-            `Error loading rule ${type || 'YAML'} ${plural('definition', this.selection.selectedInFilter.size)}: ${error}`,
-            'Error'
-          )
+          console.error(`Failed to generate rule ${plural('definition', this.selection.selected.size)}`, error)
+          f7.dialog.alert(`Error loading rule ${type || 'YAML'} ${plural('definition', this.selection.selected.size)}: ${error}`, 'Error')
           this.copyPopupOpened = false
         })
     }

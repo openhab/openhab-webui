@@ -21,10 +21,7 @@
       </f7-subnavbar>
     </f7-navbar>
     <f7-toolbar v-if="selection.selectionMode" class="contextual-toolbar" :class="{ navbar: theme.md }" bottom-ios bottom-aurora>
-      <list-selection-actions
-        @close="selection.toggleSelectionMode"
-        @remove="removeSelected"
-        :copy-count="selection.selectedInFilter.size" />
+      <list-selection-actions @close="selection.toggleSelectionMode" @remove="removeSelected" :copy-count="selection.selected.size" />
     </f7-toolbar>
 
     <empty-state-placeholder
@@ -262,11 +259,11 @@ export default {
       this.eventSource = null
     },
     async removeSelected() {
-      if (this.selection.selectedInFilter.size === 0) return
-      if (!(await showConfirmDialog(`Remove ${this.selection.selectedInFilter.size} selected rules?`, 'Remove Rules'))) return
+      if (this.selection.selected.size === 0) return
+      if (!(await showConfirmDialog(`Remove ${this.selection.selected.size} selected rules?`, 'Remove Rules'))) return
 
       let dialog = f7.dialog.progress('Deleting Rules...')
-      const promises = [...this.selection.selectedInFilter].map((i) => this.$oh.api.delete('/rest/rules/' + i))
+      const promises = [...this.selection.selected].map((i) => this.$oh.api.delete('/rest/rules/' + i))
       try {
         await Promise.all(promises)
         showToast('Rules removed')

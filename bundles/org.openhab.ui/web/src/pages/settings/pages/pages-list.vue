@@ -26,7 +26,7 @@
         @close="selection.toggleSelectionMode"
         :remove-count="selectedDeletable.size"
         @remove="removeSelected"
-        :copy-count="selection.selectedInFilter.size"
+        :copy-count="selection.selected.size"
         @copy="copySelectedItemsToClipboard" />
     </f7-toolbar>
 
@@ -70,8 +70,7 @@
           </f7-segmented>
         </div>
 
-        <group-box
-          :title="getListTitle(search.isFiltered, search.filteredResults.length, pages.length, 'Page', selection.selectedInFilter.size)">
+        <group-box :title="getListTitle(search.isFiltered, search.filteredResults.length, pages.length, 'Page', selection.selected.size)">
           <template v-if="selection.selectionMode && search.filteredUids.length > 0" #after-title>
             <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
           </template>
@@ -303,7 +302,7 @@ export default {
       }
     },
     selectedDeletable() {
-      return new Set(this.pages.filter((page) => this.selection.selectedInFilter.has(page.uid) && page.editable).map((page) => page.uid))
+      return new Set(this.pages.filter((page) => this.selection.selected.has(page.uid) && page.editable).map((page) => page.uid))
     }
   },
   methods: {
@@ -370,7 +369,7 @@ export default {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Remove ${this.selectedDeletable.size} of ${this.selection.selectedInFilter.size} selected pages?`,
+          `Remove ${this.selectedDeletable.size} of ${this.selection.selected.size} selected pages?`,
           `Remove Pages`
         ))
       )
@@ -391,7 +390,7 @@ export default {
       }
     },
     copySelectedItemsToClipboard() {
-      const itemsToCopy = this.pages.filter((page) => this.selection.selectedInFilter.has(page.uid))
+      const itemsToCopy = this.pages.filter((page) => this.selection.selected.has(page.uid))
       const yaml = toFileYAMLSyntax('pages', itemsToCopy)
       copyToClipboard(yaml, {
         onSuccess: () => showToast('Selected Page definitions copied to clipboard'),

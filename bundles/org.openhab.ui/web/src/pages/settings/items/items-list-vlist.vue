@@ -27,7 +27,7 @@
         @close="selection.toggleSelectionMode"
         :remove-count="selectedDeletable.size"
         @remove="removeSelected"
-        :copy-count="selection.selectedInFilter.size"
+        :copy-count="selection.selected.size"
         @copy="copySelected" />
     </f7-toolbar>
 
@@ -63,8 +63,7 @@
       </f7-col>
 
       <f7-col v-if="ready && items.length > 0">
-        <group-box
-          :title="getListTitle(search.isFiltered, search.filteredResults.length, items.length, 'Item', selection.selectedInFilter.size)">
+        <group-box :title="getListTitle(search.isFiltered, search.filteredResults.length, items.length, 'Item', selection.selected.size)">
           <template v-if="selection.selectionMode && search.filteredResults.length > 0" #after-title>
             <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
           </template>
@@ -298,7 +297,7 @@ export default {
   },
   computed: {
     selectedDeletable() {
-      return new Set(this.items.filter((item) => this.selection.selectedInFilter.has(item.name) && item.editable).map((item) => item.name))
+      return new Set(this.items.filter((item) => this.selection.selected.has(item.name) && item.editable).map((item) => item.name))
     }
   },
   methods: {
@@ -401,13 +400,13 @@ export default {
       }
     },
     copySelected() {
-      this.copyFileDefinitionToClipboard(this.ObjectType.ITEM, [...this.selection.selectedInFilter])
+      this.copyFileDefinitionToClipboard(this.ObjectType.ITEM, [...this.selection.selected])
     },
     async removeSelected() {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Remove ${this.selectedDeletable.size} of ${this.selection.selectedInFilter.size} selected items?`,
+          `Remove ${this.selectedDeletable.size} of ${this.selection.selected.size} selected items?`,
           'Remove Items'
         ))
       )

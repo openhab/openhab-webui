@@ -1,18 +1,20 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 
 /**
- * Multi-select state for list pages.
- * @param filteredUids UIDs currently visible (e.g. `filteredUids` from useSearch)
+ * Manages multi-select state for list pages. Selected items are tracked and pruned when no longer in the list.
+ * @param list IDs that can be selected (typically the filtered list)
  */
-export function useSelection(filteredUids: Ref<string[]>) {
-  const selected = ref(new Set<string>()) // persists across filter changes
+export function useSelection(list: Ref<string[]>) {
+  const selected = ref(new Set<string>())
   const selectionMode = ref(false)
+  const allSelected = computed(() => list.value.length > 0 && list.value.every((uid) => selected.value.has(uid)))
 
-  /** Selected UIDs that are also visible; use for counts and bulk actions. */
-  const selectedInFilter = computed(() => new Set(filteredUids.value.filter((uid) => selected.value.has(uid))))
-  const allSelected = computed(() => filteredUids.value.length > 0 && filteredUids.value.every((uid) => selected.value.has(uid)))
+  const isSelected = (id: string) => selected.value.has(id)
 
-  const isSelected = (uid: string) => selected.value.has(uid)
+  watch(list, () => {
+    // Remove any selected UIDs that are no longer in the filtered list
+    selected.value = new Set([...selected.value].filter((id) => list.value.includes(id)))
+  })
 
   function clearSelection() {
     selected.value.clear()
@@ -26,7 +28,7 @@ export function useSelection(filteredUids: Ref<string[]>) {
 
   function selectDeselectAll() {
     if (allSelected.value) clearSelection()
-    else selected.value = new Set(filteredUids.value)
+    else selected.value = new Set(list.value)
   }
 
   /** Toggle one UID, entering selection mode if needed. */
@@ -44,7 +46,6 @@ export function useSelection(filteredUids: Ref<string[]>) {
   return {
     selected,
     selectionMode,
-    selectedInFilter,
     allSelected,
     isSelected,
     clearSelection,

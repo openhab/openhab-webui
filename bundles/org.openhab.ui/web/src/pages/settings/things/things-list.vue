@@ -25,8 +25,8 @@
         @close="selection.toggleSelectionMode"
         :remove-count="selectedDeletable.size"
         @remove="removeSelected"
-        :copy-count="selection.selectedInFilter.size"
-        @copy="copyFileDefinitionToClipboard(ObjectType.THING, [...selection.selectedInFilter])">
+        :copy-count="selection.selected.size"
+        @copy="copyFileDefinitionToClipboard(ObjectType.THING, [...selection.selected])">
         <template #extra-actions>
           <list-selection-action-link
             text="Disable"
@@ -84,8 +84,7 @@
             <f7-button :active="groupBy === 'location'" @click="groupBy = 'location'"> By location </f7-button>
           </f7-segmented>
         </div>
-        <group-box
-          :title="getListTitle(search.isFiltered, search.filteredResults.length, things.length, 'Thing', selection.selectedInFilter.size)">
+        <group-box :title="getListTitle(search.isFiltered, search.filteredResults.length, things.length, 'Thing', selection.selected.size)">
           <template #after-title>
             <f7-link
               v-if="selection.selectionMode && search.filteredResults.length > 0"
@@ -360,21 +359,19 @@ export default {
       }
     },
     selectedDeletable() {
-      return new Set(
-        this.things.filter((thing) => this.selection.selectedInFilter.has(thing.UID) && thing.editable).map((thing) => thing.UID)
-      )
+      return new Set(this.things.filter((thing) => this.selection.selected.has(thing.UID) && thing.editable).map((thing) => thing.UID))
     },
     selectedEnablable() {
       return new Set(
         this.things
-          .filter((thing) => this.selection.selectedInFilter.has(thing.UID) && thing.statusInfo?.statusDetail === 'DISABLED')
+          .filter((thing) => this.selection.selected.has(thing.UID) && thing.statusInfo?.statusDetail === 'DISABLED')
           .map((thing) => thing.UID)
       )
     },
     selectedDisablable() {
       return new Set(
         this.things
-          .filter((thing) => this.selection.selectedInFilter.has(thing.UID) && thing.statusInfo?.statusDetail !== 'DISABLED')
+          .filter((thing) => this.selection.selected.has(thing.UID) && thing.statusInfo?.statusDetail !== 'DISABLED')
           .map((thing) => thing.UID)
       )
     }
@@ -433,7 +430,7 @@ export default {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Remove ${this.selectedDeletable.size} of ${this.selection.selectedInFilter.size} selected things?`,
+          `Remove ${this.selectedDeletable.size} of ${this.selection.selection.size} selected things?`,
           'Remove Things'
         ))
       )
