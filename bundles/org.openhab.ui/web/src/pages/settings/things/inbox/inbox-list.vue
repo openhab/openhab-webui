@@ -478,7 +478,8 @@ export default {
       Promise.all(promises)
         .then(() => {
           showToast(successMessage)
-          const searchFor = 'uid:' + this.selectedItems.join(',')
+          // Use exact matching (=) so that approved Things don't also match other Things whose UIDs contain them
+          const searchFor = 'uid:' + this.selectedItems.map((uid) => '=' + uid).join(',')
           this.selectedItems = []
           dialog.close()
           if (navigateToThingsPage) {
