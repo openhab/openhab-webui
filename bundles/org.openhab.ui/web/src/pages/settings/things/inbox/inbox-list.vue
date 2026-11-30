@@ -322,7 +322,7 @@ export default {
         this.initSearchbar = true
         this.loading = false
         nextTick(() => {
-          this.$refs.listIndex.update()
+          if (this.$refs.listIndex) this.$refs.listIndex.update()
           nextTick(() => {
             if (this.$device.desktop && this.$refs.searchbar) {
               this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
@@ -478,7 +478,8 @@ export default {
       Promise.all(promises)
         .then(() => {
           showToast(successMessage)
-          const searchFor = this.selectedItems.join(',')
+          // Use exact matching (=) so that approved Things don't also match other Things whose UIDs contain them
+          const searchFor = 'uid:' + this.selectedItems.map((uid) => '=' + uid).join(',')
           this.selectedItems = []
           dialog.close()
           if (navigateToThingsPage) {
