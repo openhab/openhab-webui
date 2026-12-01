@@ -302,7 +302,7 @@ export default {
       }
     },
     selectedDeletable() {
-      return new Set(this.pages.filter((page) => this.selection.selected.has(page.uid) && page.editable).map((page) => page.uid))
+      return new Set(this.pages.filter((page) => this.selection.selected.has(page.uid) && page.editable !== false).map((page) => page.uid))
     }
   },
   methods: {

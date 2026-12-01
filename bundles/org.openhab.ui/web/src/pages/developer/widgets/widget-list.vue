@@ -187,7 +187,7 @@ export default {
   computed: {
     selectedDeletable() {
       return new Set(
-        this.widgets.filter((widget) => this.selection.selected.has(widget.uid) && widget.editable).map((widget) => widget.uid)
+        this.widgets.filter((widget) => this.selection.selected.has(widget.uid) && widget.editable !== false).map((widget) => widget.uid)
       )
     }
   },

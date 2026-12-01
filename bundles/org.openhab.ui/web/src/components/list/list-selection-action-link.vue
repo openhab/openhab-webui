@@ -27,6 +27,8 @@
 import { theme } from 'framework7-vue'
 import { computed } from 'vue'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   text: string
   count?: number

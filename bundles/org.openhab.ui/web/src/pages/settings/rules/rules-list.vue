@@ -673,20 +673,9 @@ export default {
         })
         const doCheck = checked < unchecked
         rules.forEach((r) => {
-          this.selection.setItemChecked(r.uid, doCheck)
+          this.selection.setItemSelection(r.uid, doCheck)
         })
         if (ctrl && this.selection.selected.size === 0) this.selection.selectionMode = false
-      }
-    },
-    setItemChecked(uid, checked) {
-      if (checked) {
-        if (!this.selection.isSelected(uid)) {
-          this.selection.selected.add(uid)
-        }
-      } else {
-        if (this.selection.isSelected(uid)) {
-          this.selection.selected.delete(uid)
-        }
       }
     },
     async removeSelected() {
@@ -700,7 +689,7 @@ export default {
         return
 
       let dialog = f7.dialog.progress('Deleting Rules...')
-      const promises = this.selectedDeletable.map((i) => this.$oh.api.delete('/rest/rules/' + i))
+      const promises = [...this.selectedDeletable].map((i) => this.$oh.api.delete('/rest/rules/' + i))
       try {
         await Promise.all(promises)
         showToast((promises.length === 1 ? 'Rule' : 'Rules') + ' deleted')
@@ -867,7 +856,7 @@ export default {
     deselectIncompatibleDsl() {
       this.selection.selected.forEach((uid) => {
         if (!this.dslCopyOk.includes(uid)) {
-          this.selected.delete(uid)
+          this.selection.selected.delete(uid)
         }
       })
       this.initRuleDefinitionsPopup()
@@ -875,7 +864,7 @@ export default {
     deselectIncompatibleYaml() {
       this.selection.selected.forEach((uid) => {
         if (!this.yamlCopyOk.includes(uid)) {
-          this.selected.delete(uid)
+          this.selection.selected.delete(uid)
         }
       })
       this.initRuleDefinitionsPopup()

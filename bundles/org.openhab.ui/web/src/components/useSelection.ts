@@ -7,7 +7,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 export function useSelection(list: Ref<string[]>) {
   const selected = ref(new Set<string>())
   const selectionMode = ref(false)
-  const allSelected = computed(() => list.value.length > 0 && list.value.every((uid) => selected.value.has(uid)))
+  const allSelected = computed(() => list.value.length > 0 && list.value.every((id) => selected.value.has(id)))
 
   const isSelected = (id: string) => selected.value.has(id)
 
@@ -31,15 +31,23 @@ export function useSelection(list: Ref<string[]>) {
     else selected.value = new Set(list.value)
   }
 
-  /** Toggle one UID, entering selection mode if needed. */
-  function toggleItemSelection(uid: string) {
+  /** Toggle one ID, entering selection mode if needed. */
+  function toggleItemSelection(id: string) {
     selectionMode.value = true
-    if (!selected.value.delete(uid)) selected.value.add(uid)
+    if (!selected.value.delete(id)) selected.value.add(id)
+  }
+
+  function setItemSelection(id: string, checked: boolean) {
+    if (checked) {
+      if (!selected.value.has(id)) selected.value.add(id)
+    } else {
+      if (selected.value.has(id)) selected.value.delete(id)
+    }
   }
 
   /** Ctrl/Meta-click: toggle, and leave selection mode when nothing is left selected. */
-  function ctrlClick(uid: string) {
-    toggleItemSelection(uid)
+  function ctrlClick(id: string) {
+    toggleItemSelection(id)
     if (selected.value.size === 0) selectionMode.value = false
   }
 
@@ -52,6 +60,7 @@ export function useSelection(list: Ref<string[]>) {
     toggleSelectionMode,
     selectDeselectAll,
     toggleItemSelection,
+    setItemSelection,
     ctrlClick
   }
 }

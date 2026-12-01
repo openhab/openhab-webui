@@ -16,8 +16,8 @@
           class="searchbar-inbox"
           :init="initSearchbar"
           custom-search
-          @searchbar:search="search"
-          @searchbar:clear="clearSearch"
+          v-model:value="searchQuery"
+          @change="searchQuery = $event.target.value"
           :disable-button="!theme.aurora" />
       </f7-subnavbar>
     </f7-navbar>
@@ -126,7 +126,7 @@
                 :badge="entry.flag === 'IGNORED' ? 'IGNORED' : ''" />
             </f7-list-group>
           </f7-list>
-          <f7-list v-if="ready && searchQuery && filteredItemIds.length === 0">
+          <f7-list v-if="ready && searchQuery && filteredInbox.length === 0">
             <f7-list-item title="Nothing found" />
           </f7-list>
         </group-box>
@@ -208,16 +208,18 @@ export default {
           (e) =>
             e.label.toLowerCase().includes(query) ||
             e.thingUID.toLowerCase().includes(query) ||
-            e.properties[e.representationProperty]?.toLowerCase()?.includes(query)
+            String(e.properties?.[e.representationProperty] ?? '')
+              .toLowerCase()
+              .includes(query)
         )
       }
       return filteredInbox
     })
 
-    const filteredItemIds = computed(() => filteredInbox.value.map((e) => e.thingUID))
-    const selection = reactive(useSelection(filteredItemIds))
+    const filteredInboxUids = computed(() => filteredInbox.value.map((e) => e.thingUID))
+    const selection = reactive(useSelection(filteredInboxUids))
 
-    return { f7, theme, BREAKPOINTS, inbox, selection, filteredInbox, filteredItemIds, searchQuery, showIgnored }
+    return { f7, theme, BREAKPOINTS, inbox, selection, filteredInbox, searchQuery, showIgnored }
   },
   data() {
     return {
@@ -276,7 +278,7 @@ export default {
     listTitle() {
       if (!this.ready) return ''
 
-      const prefix = this.searchQuery ? `${this.filteredItemIds.length} of ` : ''
+      const prefix = this.searchQuery ? `${this.filteredInbox.length} of ` : ''
       const suffix = this.selection.selected.size != 0 ? `, ${this.selection.selected.size} selected` : ''
 
       return `${prefix}${this.inboxCount} Inbox entries${suffix}`
@@ -444,16 +446,6 @@ export default {
           console.error(err)
           f7.dialog.alert('An error occurred: ' + err)
         })
-    },
-    search(searchbar, query, previousQuery) {
-      if (query) {
-        this.searchQuery = query
-      } else {
-        this.clearSearch()
-      }
-    },
-    clearSearch() {
-      this.searchQuery = null
     }
   }
 }

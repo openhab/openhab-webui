@@ -15,9 +15,9 @@
           ref="searchbar"
           class="searchbar-transformations"
           :init="initSearchbar"
-          search-container=".transformations-list"
-          search-item=".transformationlist-item"
-          search-in=".item-title, .item-subtitle, .item-footer"
+          custom-search
+          v-model:value="searchQuery"
+          @change="searchQuery = $event.target.value"
           :disable-button="!theme.aurora" />
       </f7-subnavbar>
     </f7-navbar>
@@ -55,7 +55,7 @@
         </f7-list>
       </f7-col>
 
-      <f7-col v-show="transformations.length > 0">
+      <f7-col v-show="filteredTransformations.length > 0">
         <div class="searchbar-found padding-left padding-right">
           <f7-segmented strong tag="p">
             <f7-button :active="groupBy === 'alphabetical'" @click="switchGroupOrder('alphabetical')"> Alphabetical </f7-button>
@@ -66,7 +66,7 @@
         <f7-list class="searchbar-not-found">
           <f7-list-item title="Nothing found" />
         </f7-list>
-        <group-box :title="transformations.length + ' transformations'" full-width>
+        <group-box :title="filteredTransformations.length + ' transformations'" full-width>
           <f7-list
             class="searchbar-found col transformations-list"
             ref="transformationsList"
@@ -131,7 +131,7 @@
 </style>
 
 <script>
-import { computed, nextTick, reactive, shallowRef } from 'vue'
+import { computed, nextTick, reactive, shallowRef, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { f7, theme } from 'framework7-vue'
 
@@ -161,12 +161,24 @@ export default {
     const transformations = shallowRef([])
     const lastSearchQuery = useStorage(storagePrefix + 'search', '', sessionStorage)
     const runtimeStore = useRuntimeStore()
+    const searchQuery = ref(null)
 
-    const transformationUids = computed(() => transformations.value.map((transformation) => transformation.uid))
+    const filteredTransformations = computed(() => {
+      if (!searchQuery.value) return transformations.value
+      const query = searchQuery.value.toLowerCase()
+      return transformations.value.filter(
+        (t) =>
+          t.uid.toLowerCase().includes(query) ||
+          (t.label && t.label.toLowerCase().includes(query)) ||
+          (t.type && t.type.toLowerCase().includes(query))
+      )
+    })
 
-    const selection = reactive(useSelection(transformationUids))
+    const filteredTransformationUids = computed(() => filteredTransformations.value.map((transformation) => transformation.uid))
 
-    return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore }
+    const selection = reactive(useSelection(filteredTransformationUids))
+
+    return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore, searchQuery, filteredTransformations }
   },
   data() {
     return {
@@ -178,11 +190,11 @@ export default {
   },
   computed: {
     selectedDeletable() {
-      return new Set(this.transformations.filter((t) => this.selection.selected.has(t.uid) && t.editable).map((t) => t.uid))
+      return new Set(this.filteredTransformations.filter((t) => this.selection.selected.has(t.uid) && t.editable).map((t) => t.uid))
     },
     indexedTransformations() {
       if (this.groupBy === 'alphabetical') {
-        return this.transformations.reduce((prev, transformation) => {
+        return this.filteredTransformations.reduce((prev, transformation) => {
           const label = transformation.label || transformation.uid
           const initial = label.substring(0, 1).toUpperCase()
           if (!prev[initial]) {
@@ -193,7 +205,7 @@ export default {
           return prev
         }, {})
       } else {
-        const typeGroups = this.transformations.reduce((prev, transformation) => {
+        const typeGroups = this.filteredTransformations.reduce((prev, transformation) => {
           const type = transformation.type.toUpperCase()
           if (!prev[type]) {
             prev[type] = []

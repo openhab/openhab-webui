@@ -215,6 +215,7 @@ import { getListTitle, highlightMatches } from '@/pages/list-helpers'
 export default {
   mixins: [FileDefinition],
   props: {
+    searchFor: String,
     f7route: Object,
     f7router: Object
   },
@@ -430,7 +431,7 @@ export default {
       if (this.selectedDeletable.size === 0) return
       if (
         !(await showConfirmDialog(
-          `Remove ${this.selectedDeletable.size} of ${this.selection.selection.size} selected things?`,
+          `Remove ${this.selectedDeletable.size} of ${this.selection.selected.size} selected things?`,
           'Remove Things'
         ))
       )

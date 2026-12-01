@@ -15,9 +15,9 @@
           ref="searchbar"
           class="searchbar-blocks"
           :init="initSearchbar"
-          search-container=".blocks-list"
-          search-item=".blockslist-item"
-          search-in=".item-title, .item-subtitle, .item-header, .item-footer"
+          custom-search
+          v-model:value="searchQuery"
+          @change="searchQuery = $event.target.value"
           :disable-button="!theme.aurora" />
       </f7-subnavbar>
     </f7-navbar>
@@ -52,10 +52,10 @@
           <f7-list-item title="Nothing found" />
         </f7-list>
 
-        <group-box v-if="ready" :title="blocks.length + ' block libraries'">
-          <f7-list v-show="blocks.length > 0" class="searchbar-found col blocks-list" ref="blocksList" media-list>
+        <group-box v-if="ready" :title="filteredBlocks.length + ' block libraries'">
+          <f7-list v-show="filteredBlocks.length > 0" class="searchbar-found col blocks-list" ref="blocksList" media-list>
             <f7-list-item
-              v-for="(b, index) in blocks"
+              v-for="(b, index) in filteredBlocks"
               :key="index"
               media-item
               class="blockslist-item"
@@ -101,7 +101,7 @@
 </template>
 
 <script>
-import { nextTick, shallowRef, reactive, computed } from 'vue'
+import { nextTick, shallowRef, reactive, computed, ref } from 'vue'
 import { f7, theme } from 'framework7-vue'
 import { showToast, showConfirmDialog } from '@/js/dialog-promises'
 
@@ -120,11 +120,18 @@ export default {
   },
   setup() {
     const blocks = shallowRef([])
+    const searchQuery = ref(null)
 
-    const blockUids = computed(() => blocks.value.map((b) => b.uid))
-    const selection = reactive(useSelection(blockUids))
+    const filteredBlocks = computed(() => {
+      if (!searchQuery.value) return blocks.value
+      const query = searchQuery.value.toLowerCase()
+      return blocks.value.filter((b) => b.uid.toLowerCase().includes(query) || b.tags.some((tag) => tag.toLowerCase().includes(query)))
+    })
 
-    return { theme, blocks, selection }
+    const filteredUids = computed(() => filteredBlocks.value.map((b) => b.uid))
+    const selection = reactive(useSelection(filteredUids))
+
+    return { theme, blocks, selection, filteredBlocks, searchQuery }
   },
   data() {
     return {
@@ -137,7 +144,7 @@ export default {
   },
   computed: {
     selectedDeletable() {
-      return new Set(this.blocks.filter((b) => this.selection.selected.has(b.uid) && b.editable).map((b) => b.uid))
+      return new Set(this.filteredBlocks.filter((b) => this.selection.selected.has(b.uid) && b.editable !== false).map((b) => b.uid))
     }
   },
   methods: {
@@ -184,7 +191,7 @@ export default {
       const promises = [...this.selectedDeletable].map((i) => this.$oh.api.delete('/rest/ui/components/ui:blocks/' + i))
       try {
         await Promise.all(promises)
-        showToast('Block library removed')
+        showToast(`${this.selectedDeletable.size} block librar${this.selectedDeletable.size === 1 ? 'y' : 'ies'} removed`)
       } catch (err) {
         console.error(err)
         f7.dialog.alert('An error occurred while deleting: ' + err)
@@ -195,7 +202,7 @@ export default {
       }
     },
     copySelected() {
-      const itemsToCopy = this.blocks.filter((block) => this.selection.selected.has(block.uid))
+      const itemsToCopy = this.filteredBlocks.filter((block) => this.selection.selected.has(block.uid))
       const yaml = toFileYAMLSyntax('blocks', itemsToCopy)
       copyToClipboard(yaml, {
         onSuccess: () => showToast(`${itemsToCopy.length} block library definitions copied to clipboard`),
