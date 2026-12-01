@@ -3506,7 +3506,12 @@
 				url: _t.destination +
 					"&subscriptionId=" + smarthome.subscriptionId +
 					"&__async=true",
-				callback: _t.navigateCallback
+				callback: _t.navigateCallback,
+				error: function(request) {
+					if (request.status === 403) {
+						window.location.assign(_t.destination);
+					}
+				}
 			});
 
 			if (smarthome.UI.currentModal !== undefined) {
