@@ -104,7 +104,8 @@ export default {
   },
   methods: {
     mapClicked(evt) {
-      this.marker = latLng(evt.latlng)
+      // wrap(): Leaflet reports longitudes beyond ±180 on repeated world copies
+      this.marker = latLng(evt.latlng).wrap()
       this.marker.lat = Number.parseFloat(this.marker.lat).toFixed(6)
       this.marker.lng = Number.parseFloat(this.marker.lng).toFixed(6)
       this.$emit('input', this.marker)
