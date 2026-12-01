@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest'
+import { compareItems } from '../widget-order'
+
+const item = (name: string, semantics?: string, widgetOrder?: number, modelPath: any[] = []): any => ({
+  name,
+  label: name,
+  modelPath,
+  metadata: {
+    ...(semantics ? { semantics: { value: semantics } } : {}),
+    ...(widgetOrder !== undefined ? { widgetOrder: { value: String(widgetOrder) } } : {})
+  }
+})
+
+describe('compareItems', () => {
+  it('orders Location Items before other Items regardless of widgetOrder', () => {
+    const location = item('Room', 'Location_Indoor_Room', 5)
+    const point = item('Temp', 'Point_Measurement', 1)
+    expect(compareItems(location, point)).toBeLessThan(0)
+    expect(compareItems(point, location)).toBeGreaterThan(0)
+  })
+
+  it('is transitive for a mix of Location and non-Location Items', () => {
+    const parentA = item('ParentA', 'Location_Indoor', 1)
+    const parentB = item('ParentB', 'Location_Indoor', 2)
+    // A and B are ordered by their parents, own widgetOrder A=3, B=1, non-Location C=2
+    const a = item('A', 'Location_Indoor_Room', 3, [parentA])
+    const b = item('B', 'Location_Indoor_Room', 1, [parentB])
+    const c = item('C', 'Equipment', 2)
+    const sorted = [c, b, a].sort(compareItems).map((i) => i.name)
+    expect(sorted).toEqual(['A', 'B', 'C'])
+    expect([a, b, c].sort(compareItems).map((i) => i.name)).toEqual(sorted)
+    expect([b, a, c].sort(compareItems).map((i) => i.name)).toEqual(sorted)
+  })
+
+  it('still orders non-Location Items by widgetOrder, then label', () => {
+    const items = [item('b'), item('a'), item('z', undefined, 2), item('y', undefined, 1)]
+    expect(items.sort(compareItems).map((i) => i.name)).toEqual(['y', 'z', 'a', 'b'])
+  })
+})

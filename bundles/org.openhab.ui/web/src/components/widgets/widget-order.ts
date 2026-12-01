@@ -4,16 +4,16 @@ interface ItemWithModelPath extends api.EnrichedItem {
   modelPath: ItemWithModelPath[]
 }
 
+function isLocationItem(item: api.EnrichedItem | ItemWithModelPath) {
+  const semantics = item.metadata?.semantics
+  return !!semantics && typeof semantics.value === 'string' && semantics.value.indexOf('Location') === 0
+}
+
 export function compareItems(i1: api.EnrichedItem | ItemWithModelPath, i2: api.EnrichedItem | ItemWithModelPath) {
-  const isLocationContext =
-    i1.metadata &&
-    i1.metadata.semantics &&
-    typeof i1.metadata.semantics.value === 'string' &&
-    i1.metadata.semantics.value.indexOf('Location') === 0 &&
-    i2.metadata &&
-    i2.metadata.semantics &&
-    typeof i2.metadata.semantics.value === 'string' &&
-    i2.metadata.semantics.value.indexOf('Location') === 0
+  // Location Items come first, so that the order stays transitive when Location and non-Location Items are mixed
+  const isLocation1 = isLocationItem(i1)
+  if (isLocation1 !== isLocationItem(i2)) return isLocation1 ? -1 : 1
+  const isLocationContext = isLocation1
 
   // Compare widgetOrder
   const order1 = i1.metadata && i1.metadata.widgetOrder ? parseFloat(i1.metadata.widgetOrder.value as string) : Infinity
