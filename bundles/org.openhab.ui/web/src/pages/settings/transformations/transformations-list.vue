@@ -55,7 +55,7 @@
         </f7-list>
       </f7-col>
 
-      <f7-col v-show="filteredTransformations.length > 0">
+      <f7-col v-show="ready">
         <div class="searchbar-found padding-left padding-right">
           <f7-segmented strong tag="p">
             <f7-button :active="groupBy === 'alphabetical'" @click="switchGroupOrder('alphabetical')"> Alphabetical </f7-button>
@@ -63,10 +63,7 @@
           </f7-segmented>
         </div>
 
-        <f7-list class="searchbar-not-found">
-          <f7-list-item title="Nothing found" />
-        </f7-list>
-        <group-box :title="filteredTransformations.length + ' transformations'" full-width>
+        <group-box :title="(filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found')" full-width>
           <f7-list
             class="searchbar-found col transformations-list"
             ref="transformationsList"

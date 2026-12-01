@@ -48,11 +48,7 @@
         </f7-list>
       </f7-col>
       <f7-col v-if="ready">
-        <f7-list class="searchbar-not-found">
-          <f7-list-item title="Nothing found" />
-        </f7-list>
-
-        <group-box v-if="ready" :title="filteredBlocks.length + ' block libraries'">
+        <group-box v-if="ready" :title="(filteredBlocks.length > 0 ? filteredBlocks.length + ' block libraries' : 'No block libraries found')">
           <f7-list v-show="filteredBlocks.length > 0" class="searchbar-found col blocks-list" ref="blocksList" media-list>
             <f7-list-item
               v-for="(b, index) in filteredBlocks"
