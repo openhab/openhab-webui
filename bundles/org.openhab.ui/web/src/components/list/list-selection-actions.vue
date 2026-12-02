@@ -74,5 +74,4 @@ function handleCopy() {
 function handleRemove() {
   props.onRemove?.()
 }
-
 </script>
