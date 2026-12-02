@@ -66,7 +66,7 @@
             icon-aurora="f7:arrow_2_circlepath"
             icon-md="material:autorenew"
             :count="selectedRegeneratable.size"
-            color="uiOptionsStore.darkMode === 'dark' ? 'purple' : 'deeppurple'"
+            :color="uiOptionsStore.darkMode === 'dark' ? 'purple' : 'deeppurple'"
             @click="regenerateSelected()" />
           <list-selection-action-link
             :text="$t('dialogs.delete')"
@@ -157,8 +157,8 @@
                 :checkbox="selection.selectionMode"
                 :checked="selection.isSelected(rule.uid)"
                 prevent-router
-                @click.ctrl="selection.ctrlClick(rule.uid)"
-                @click.meta="selection.ctrlClick(rule.uid)"
+                @click.ctrl="selection.ctrlClick($event, rule.uid)"
+                @click.meta="selection.ctrlClick($event, rule.uid)"
                 @click.exact="click($event, rule)"
                 :link="`${encodeURIComponent(rule.uid)}`"
                 :badge="showType === 'Scene' ? '' : ruleStatusBadgeText(ruleStatuses[rule.uid])"
@@ -367,9 +367,6 @@
 
       .block-title
         font-size var(--f7-block-title-font-size)
-
-.disabled
-  color gray !important
 </style>
 
 <script>
@@ -702,6 +699,7 @@ export default {
       }
     },
     doDisableEnableSelected(enable) {
+      if ((enable && this.selectedEnablable.size === 0) || (!enable && this.selectedDisablable.size === 0)) return
       let dialog = f7.dialog.progress('Please Wait...')
 
       const selectedSet = enable ? this.selectedEnablable : this.selectedDisablable

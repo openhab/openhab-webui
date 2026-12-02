@@ -5,16 +5,25 @@ import { computed, ref, watch, type Ref } from 'vue'
  * @param list IDs that can be selected (typically the filtered list)
  */
 export function useSelection(list: Ref<string[]>) {
+  // --- State ---
   const selected = ref(new Set<string>())
   const selectionMode = ref(false)
   const allSelected = computed(() => list.value.length > 0 && list.value.every((id) => selected.value.has(id)))
 
-  const isSelected = (id: string) => selected.value.has(id)
-
   watch(list, () => {
-    // Remove any selected UIDs that are no longer in the filtered list
-    selected.value = new Set([...selected.value].filter((id) => list.value.includes(id)))
+    const next = new Set<string>()
+    for (const id of list.value) {
+      if (selected.value.has(id)) {
+        next.add(id)
+      }
+    }
+    selected.value = next
   })
+  // --- Methods ---
+
+  function isSelected(id: string) {
+    return selected.value.has(id)
+  }
 
   function clearSelection() {
     selected.value.clear()
@@ -46,7 +55,9 @@ export function useSelection(list: Ref<string[]>) {
   }
 
   /** Ctrl/Meta-click: toggle, and leave selection mode when nothing is left selected. */
-  function ctrlClick(id: string) {
+  function ctrlClick(event: MouseEvent, id: string) {
+    event.preventDefault()
+    console.log('Ctrl/Meta click on ID:', id)
     toggleItemSelection(id)
     if (selected.value.size === 0) selectionMode.value = false
   }

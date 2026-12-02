@@ -59,8 +59,8 @@
                 :checkbox="selection.selectionMode"
                 :checked="selection.isSelected(sitemap.name)"
                 prevent-router
-                @click.ctrl="selection.ctrlClick(sitemap.name)"
-                @click.meta="selection.ctrlClick(sitemap.name)"
+                @click.ctrl="selection.ctrlClick($event, sitemap.name)"
+                @click.meta="selection.ctrlClick($event, sitemap.name)"
                 @click.exact="click($event, sitemap)"
                 :link="encodeURIComponent(sitemap.name)">
                 <template #title>
@@ -243,10 +243,7 @@ export default {
       })
     },
     copySelected() {
-      if (this.selection.selected.size === 0) {
-        showToast('No sitemaps selected to copy')
-        return
-      }
+      if (this.selection.selected.size === 0) return
       this.copyFileDefinitionToClipboard(this.ObjectType.SITEMAP, [...this.selection.selected])
     },
     click(event, item) {

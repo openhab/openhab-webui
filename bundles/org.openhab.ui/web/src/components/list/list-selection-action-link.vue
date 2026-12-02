@@ -24,9 +24,14 @@
 </style>
 
 <script setup lang="ts">
+/**
+ * List selection action link component.
+ * Renders a link with optional count and disabled state.
+ */
 import { theme } from 'framework7-vue'
 import { computed } from 'vue'
 
+// --- Defines ---
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
@@ -34,6 +39,6 @@ const props = defineProps<{
   count?: number
 }>()
 
+// --- Computed ---
 const disabled = computed(() => props.count === 0)
-const textWithCount = computed(() => (props.count === undefined ? props.text : `${props.text} [${props.count}]`))
 </script>

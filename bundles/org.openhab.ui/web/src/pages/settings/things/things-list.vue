@@ -107,8 +107,8 @@
                 :checked="selection.isSelected(thing.UID)"
                 :value="thing.UID"
                 prevent-router
-                @click.ctrl="selection.ctrlClick(thing.UID)"
-                @click.meta="selection.ctrlClick(thing.UID)"
+                @click.ctrl="selection.ctrlClick($event, thing.UID)"
+                @click.meta="selection.ctrlClick($event, thing.UID)"
                 @click.exact="click($event, thing)"
                 :link="`${encodeURIComponent(thing.UID)}`">
                 <template #title>
@@ -451,9 +451,10 @@ export default {
       }
     },
     doDisableEnableSelected(enable) {
-      let dialog = f7.dialog.progress('Please Wait...')
-
       const selectedSet = enable ? this.selectedEnablable : this.selectedDisablable
+      if (selectedSet.size === 0) return
+
+      let dialog = f7.dialog.progress('Please Wait...')
 
       const promises = [...selectedSet].map((uid) => this.$oh.api.putPlain('/rest/things/' + uid + '/enable', enable.toString()))
       Promise.all(promises)

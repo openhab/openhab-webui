@@ -117,8 +117,8 @@
                 media-item
                 :checkbox="selection.selectionMode"
                 :checked="selection.isSelected(entry.thingUID)"
-                @click.ctrl="selection.ctrlClick(entry.thingUID)"
-                @click.meta="selection.ctrlClick(entry.thingUID)"
+                @click.ctrl="selection.ctrlClick($event, entry.thingUID)"
+                @click.meta="selection.ctrlClick($event, entry.thingUID)"
                 @click.exact="click($event, entry)"
                 :title="entry.label"
                 :subtitle="entry.representationProperty ? entry.properties[entry.representationProperty] : ''"

@@ -63,7 +63,9 @@
           </f7-segmented>
         </div>
 
-        <group-box :title="(filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found')" full-width>
+        <group-box
+          :title="filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found'"
+          full-width>
           <f7-list
             class="searchbar-found col transformations-list"
             ref="transformationsList"
@@ -78,9 +80,9 @@
                 class="transformationlist-item"
                 :checkbox="selection.selectionMode && transformation.editable"
                 :checked="selection.isSelected(transformation.uid)"
-                @click.ctrl="(e) => selection.ctrlClick(transformation.uid)"
-                @click.meta="(e) => selection.ctrlClick(transformation.uid)"
-                @click.exact="(e) => click(e, transformation)"
+                @click.ctrl="ctrlClick($event, transformation)"
+                @click.meta="ctrlClick($event, transformation)"
+                @click.exact="click($event, transformation)"
                 link=""
                 :title="transformation.label"
                 :subtitle="transformation.type">
@@ -261,7 +263,12 @@ export default {
         if (groupBy === 'alphabetical') this.$refs.listIndex.update()
       })
     },
+    ctrlClick(event, transformation) {
+      if (transformation.editable === false) return
+      this.selection.ctrlClick(event, transformation.uid)
+    },
     click(event, transformation) {
+      if (transformation.editable === false) return
       if (this.selection.selectionMode) {
         this.selection.toggleItemSelection(transformation.uid)
       } else {

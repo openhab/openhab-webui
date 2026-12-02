@@ -12,7 +12,7 @@
         icon-md="material:content_copy"
         :count="copyCount"
         color="theme-alt"
-        @click="emit('copy')" />
+        @click="handleCopy" />
 
       <slot name="extra-actions" :platform="platform" />
 
@@ -25,41 +25,54 @@
         icon-md="material:delete"
         :count="removeCount"
         color="red"
-        @click="emit('remove')" />
+        @click="handleRemove" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance } from 'vue'
+/**
+ * Contextual action toolbar contest for list selections.
+ * Renders Remove and Copy itself; additional page-specific actions go in the `extra-actions` slot.
+ */
+
+import { computed } from 'vue'
 import { theme } from 'framework7-vue'
 
 import ListSelectionActionLink from './list-selection-action-link.vue'
 
+// --- Constants/Store/Types ---
 export type ToolbarPlatform = 'ios' | 'aurora' | 'md'
 
-/**
- * Contextual toolbar shown while selecting list items.
- * Renders Remove and Copy itself; additional page-specific actions go in the `extra-actions` slot.
- */
+// --- Defines ---
 const props = defineProps<{
   copyCount?: number
   removeCount?: number
+  onCopy?: () => void
+  onRemove?: () => void
 }>()
 
 const emit = defineEmits<{
   close: []
-  remove: []
-  copy: []
 }>()
 
 defineSlots<{
-  /** Extra actions, shown between Remove and Copy **/
+  /** Extra actions, shown between Copy and Remove **/
   'extra-actions'(props: { platform: ToolbarPlatform }): unknown
 }>()
 
+// --- Computed ---
 const platform = computed<ToolbarPlatform>(() => (theme.md ? 'md' : theme.aurora ? 'aurora' : 'ios'))
 const count = computed(() => Math.max(props.removeCount ?? 0, props.copyCount ?? 0))
-const hasCopyAction = computed(() => Object.prototype.hasOwnProperty.call(getCurrentInstance()?.vnode.props, 'onCopy'))
-const hasRemoveAction = computed(() => Object.prototype.hasOwnProperty.call(getCurrentInstance()?.vnode.props, 'onRemove'))
+const hasCopyAction = computed(() => Boolean(props.onCopy))
+const hasRemoveAction = computed(() => Boolean(props.onRemove))
+
+function handleCopy() {
+  props.onCopy?.()
+}
+
+function handleRemove() {
+  props.onRemove?.()
+}
+
 </script>

@@ -77,8 +77,8 @@
                 :checkbox="selection.selectionMode"
                 :checked="selection.isSelected(item.name)"
                 prevent-router
-                @click.ctrl="selection.ctrlClick(item.name)"
-                @click.meta="selection.ctrlClick(item.name)"
+                @click.ctrl="selection.ctrlClick($event, item.name)"
+                @click.meta="selection.ctrlClick($event, item.name)"
                 @click.exact="click($event, item)"
                 :link="`${encodeURIComponent(item.name)}`"
                 :style="`top: ${vlData.topPosition}px`">
@@ -400,6 +400,7 @@ export default {
       }
     },
     copySelected() {
+      if (this.selection.selected.size === 0) return
       this.copyFileDefinitionToClipboard(this.ObjectType.ITEM, [...this.selection.selected])
     },
     async removeSelected() {

@@ -65,8 +65,8 @@
               :checkbox="selection.selectionMode"
               :checked="selection.isSelected(widget.uid)"
               prevent-router
-              @click.ctrl="selection.ctrlClick(widget.uid)"
-              @click.meta="selection.ctrlClick(widget.uid)"
+              @click.ctrl="selection.ctrlClick($event, widget.uid)"
+              @click.meta="selection.ctrlClick($event, widget.uid)"
               @click.exact="click($event, widget)"
               :link="`${encodeURIComponent(widget.uid)}`">
               <template #title>
@@ -254,6 +254,7 @@ export default {
       }
     },
     copySelectedItemsToClipboard() {
+      if (this.selection.selected.size === 0) return
       const itemsToCopy = this.widgets.filter((widget) => this.selection.selected.has(widget.uid))
       const yaml = toFileYAMLSyntax('widgets', itemsToCopy)
       copyToClipboard(yaml, {

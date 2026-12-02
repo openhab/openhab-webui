@@ -90,8 +90,8 @@
                 :checkbox="selection.selectionMode"
                 :checked="selection.isSelected(page.uid)"
                 prevent-router
-                @click.ctrl="selection.ctrlClick(page.uid)"
-                @click.meta="selection.ctrlClick(page.uid)"
+                @click.ctrl="selection.ctrlClick($event, page.uid)"
+                @click.meta="selection.ctrlClick($event, page.uid)"
                 @click.exact="click($event, page)"
                 :link="getPageLink(page)"
                 :subtitle="getPageType(page).label"
@@ -390,6 +390,7 @@ export default {
       }
     },
     copySelectedItemsToClipboard() {
+      if (this.selection.selected.size === 0) return
       const itemsToCopy = this.pages.filter((page) => this.selection.selected.has(page.uid))
       const yaml = toFileYAMLSyntax('pages', itemsToCopy)
       copyToClipboard(yaml, {

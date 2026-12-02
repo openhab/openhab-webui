@@ -196,9 +196,6 @@ export default {
       }
 
       return cal
-    },
-    filteredIndicesSet() {
-      return new Set(this.filteredIndices)
     }
   },
   methods: {
@@ -207,7 +204,6 @@ export default {
     },
     onPageBeforeOut() {
       this.stopEventSource()
-      this.ohSearchbarRef?.persistSearchbarQuery()
       this.ohSearchbarRef?.persistSearchbarQuery()
     },
     async load() {

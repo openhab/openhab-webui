@@ -48,7 +48,9 @@
         </f7-list>
       </f7-col>
       <f7-col v-if="ready">
-        <group-box v-if="ready" :title="(filteredBlocks.length > 0 ? filteredBlocks.length + ' block libraries' : 'No block libraries found')">
+        <group-box
+          v-if="ready"
+          :title="filteredBlocks.length > 0 ? filteredBlocks.length + ' block libraries' : 'No block libraries found'">
           <f7-list v-show="filteredBlocks.length > 0" class="searchbar-found col blocks-list" ref="blocksList" media-list>
             <f7-list-item
               v-for="(b, index) in filteredBlocks"
@@ -58,8 +60,8 @@
               :checkbox="selection.selectionMode"
               :checked="selection.isSelected(b.uid)"
               prevent-router
-              @click.ctrl="selection.ctrlClick(b.uid)"
-              @click.meta="selection.ctrlClick(b.uid)"
+              @click.ctrl="selection.ctrlClick($event, b.uid)"
+              @click.meta="selection.ctrlClick($event, b.uid)"
               @click.exact="click($event, b)"
               :link="`${b.uid}`"
               :title="b.uid">
@@ -198,6 +200,7 @@ export default {
       }
     },
     copySelected() {
+      if (this.selection.selected.size === 0) return
       const itemsToCopy = this.filteredBlocks.filter((block) => this.selection.selected.has(block.uid))
       const yaml = toFileYAMLSyntax('blocks', itemsToCopy)
       copyToClipboard(yaml, {
