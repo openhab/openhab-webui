@@ -2,6 +2,7 @@
 
 import { WidgetDefinition, po, pt, pn, pb, pg } from '../helpers.ts'
 import { VisibilityGroup, VisibilityParameters } from '../visibility.ts'
+import { hideNavbarParam, hideSidebarIconParam, showFullscreenIconParam } from '../pageAppearance.ts'
 import { svgEmbeddedGroup, svgEmbeddedParams } from '../svgEmbedded.ts'
 
 export function OhBlockDescription() {
@@ -41,6 +42,15 @@ export function OhMasonryDefinition() {
   ])
 }
 
+/** Page-level settings of a responsive (non-fixed) layout page */
+export function OhResponsiveLayoutDefinition() {
+  return new WidgetDefinition('oh-layout-page', 'Responsive Layout', '').paramGroup(pg('appearance', 'Appearance'), [
+    hideNavbarParam(),
+    hideSidebarIconParam(),
+    showFullscreenIconParam()
+  ])
+}
+
 export function OhGridLayoutDefinition() {
   return new WidgetDefinition('oh-grid-layout', 'Fixed Grid Layout', 'Arranges widgets on a grid of squares with user-defined sizes')
     .paramGroup(pg('layout', 'Layout Settings'), [
@@ -66,21 +76,11 @@ export function OhGridLayoutDefinition() {
       )
     ])
     .paramGroup(pg('appearance', 'Appearance'), [
-      pb(
-        'hideNavbar',
-        'Hide Navigation bar',
-        'Hide navigation bar on top when page is displayed (You can additionally hide the sidebar using its pin icon) (default false)'
-      ).v((_value, configuration) => {
+      hideNavbarParam((_value, configuration) => {
         return configuration.layoutType === 'fixed'
       }),
-      pb(
-        'hideSidebarIcon',
-        'Hide Sidebar Icon',
-        "Don't show a menu icon in the top left corner when the sidebar is closed (default false)"
-      ).v((_value, configuration) => {
-        return configuration.hideNavbar === true
-      }),
-      pb('showFullscreenIcon', 'Show Fullscreen Icon', 'Show a fullscreen icon on the top right corner (default false)')
+      hideSidebarIconParam(),
+      showFullscreenIconParam()
     ])
 }
 
@@ -120,21 +120,11 @@ export function OhCanvasLayoutDefinition() {
     ])
     .paramGroup(svgEmbeddedGroup, svgEmbeddedParams)
     .paramGroup(pg('appearance', 'Appearance'), [
-      pb(
-        'hideNavbar',
-        'Hide Navigation bar',
-        'Hide navigation bar on top when page is displayed (You can additionally hide the sidebar using its pin icon) (default false)'
-      ).v((_value, configuration) => {
+      hideNavbarParam((_value, configuration) => {
         return configuration.layoutType === 'fixed'
       }),
-      pb(
-        'hideSidebarIcon',
-        'Hide Sidebar Icon',
-        "Don't show a menu icon in the top left corner when the sidebar is closed (default false)"
-      ).v((_value, configuration) => {
-        return configuration.hideNavbar === true
-      }),
-      pb('showFullscreenIcon', 'Show Fullscreen Icon', 'Show a fullscreen icon on the top right corner (default false)'),
+      hideSidebarIconParam(),
+      showFullscreenIconParam(),
       pb('gridEnable', 'Enable Grid', 'Show grid on canvas (default false)').a(),
       pn('activeIdx', 'Active Layer Index', 'Index of the active layer (default 0)').a()
     ])

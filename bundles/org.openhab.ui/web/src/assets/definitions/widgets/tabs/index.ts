@@ -1,6 +1,14 @@
 // definitions for the tab "widget"
 
-import { WidgetDefinition, pt } from '../helpers.ts'
+import { WidgetDefinition, pt, pg } from '../helpers.ts'
+import { hideNavbarParam, hideSidebarIconParam, showFullscreenIconParam } from '../pageAppearance.ts'
+
+export const OhTabsPageDefinition = () =>
+  new WidgetDefinition('oh-tabs-page', 'Tabbed page', '').paramGroup(pg('appearance', 'Appearance'), [
+    hideNavbarParam(),
+    hideSidebarIconParam(),
+    showFullscreenIconParam()
+  ])
 
 export const OhTabDefinition = () =>
   new WidgetDefinition('oh-tab', 'Tab', 'Displays a widget in a tab').params([
