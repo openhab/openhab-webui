@@ -19,7 +19,6 @@ import {
 import { actionParams } from '../src/assets/definitions/widgets/actions.ts'
 import { predefinedOptionsMap } from '../src/assets/definitions/widgets/helpers.ts'
 
-
 const ActionParams = [...actionParams(), ...actionParams(undefined, 'taphold')]
 
 const widgetLibraries = {
@@ -122,6 +121,7 @@ function renderDict(name, options) {
 }
 
 function renderOption(name, options, type) {
+  if(!options) return ''
   const textOptions = options.filter((o) => isNaN(parseInt(o.value)))
   switch (type) {
     case 'type':
@@ -137,7 +137,9 @@ function renderOption(name, options, type) {
 function createCommonOptionsMap() {
   const mapCommonOptions = new Map()
 
-  Object.keys(predefinedOptionsMap).forEach((key) => {
+  // Add in all the predefined options to the common options map
+  Object.keys(predefinedOptionsMap).forEach((optionMapName) => {
+    const key = optionsMapKey({ name: optionMapName, options: predefinedOptionsMap[optionMapName] })
     if (!mapCommonOptions.has(key)) {
       mapCommonOptions.set(key, [])
     }
@@ -153,7 +155,8 @@ function createCommonOptionsMap() {
 
       widget.props.parameters.forEach((p) => {
         if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
-          const key = optionsMapKey(p)
+          const typeStr = p.predefinedOptionsKey ? p.predefinedOptionsKey : p.name
+          const key = optionsMapKey({ name: typeStr, options: p.options })
 
           if (mapCommonOptions.has(key)) {
             const componentsPresent = mapCommonOptions.get(key)
@@ -166,25 +169,24 @@ function createCommonOptionsMap() {
     })
   })
 
-  return mapCommonOptions
+  // filter out entries with only one component
+  return new Map([...mapCommonOptions].filter(([key, components]) => components.length > 1))
 }
 
 function generateCommonTS(mapCommonOptions) {
   let content = '// note: this file is generated and should not be edited by hand\n\n'
   const configCommon = config['_Common'] || {}
   mapCommonOptions.forEach((components, optionProp) => {
-    if (components.length > 1) {
-      const parsedOptionProp = JSON.parse(optionProp)
-      const pascalCaseName = kebabToPascalCase(parsedOptionProp.name)
-      const configOption = configCommon[pascalCaseName] || {}
-      const exportAs = configOption.exportAs || config.defaultExportAs || 'type'
+    const parsedOptionProp = JSON.parse(optionProp)
+    const pascalCaseName = kebabToPascalCase(parsedOptionProp.name)
+    const configOption = configCommon[pascalCaseName] || {}
+    const exportAs = configOption.exportAs || config.defaultExportAs || 'type'
 
-      let optionStr = renderOption(parsedOptionProp.name, parsedOptionProp.options, exportAs)
-      if (configOption.modifier && typeof configOption.modifier === 'function') {
-        optionStr = configOption.modifier(optionStr)
-      }
-      content += optionStr
+    let optionStr = renderOption(parsedOptionProp.name, parsedOptionProp.options, exportAs)
+    if (configOption.modifier && typeof configOption.modifier === 'function') {
+      optionStr = configOption.modifier(optionStr)
     }
+    content += optionStr
   })
 
   if (configCommon['*'] && typeof configCommon['*'].modifier === 'function') {
@@ -208,7 +210,7 @@ function generateActionTS(mapCommonOptions) {
 
       const key = optionsMapKey(p)
 
-      if (mapCommonOptions.has(key) && mapCommonOptions.get(key).length === 1) {
+      if (!mapCommonOptions.has(key) && !p.predefinedOptionsKey) {
         const pascalCaseName = kebabToPascalCase(p.name)
         const configOption = configWidget[pascalCaseName] || {}
         const exportAs = configOption.exportAs || config.defaultExportAs || 'dict'
@@ -226,17 +228,20 @@ function generateActionTS(mapCommonOptions) {
   let configStr = 'export interface ActionConfig {\n'
   ActionParams.forEach((p) => {
     const optionalMark = p.required ? '' : '?'
-    const key = optionsMapKey(p)
 
     let typeStr = 'any'
     if (p.name === '') return
-    if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options && (p.predefinedOptionsKey || mapCommonOptions.has(key))) {
-      typeStr = p.predefinedOptionsKey ? kebabToPascalCase(p.predefinedOptionsKey) : kebabToPascalCase(p.name)
+    if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
+      const rawTypeStr = p.predefinedOptionsKey || p.name
+      const key = optionsMapKey({ name: rawTypeStr, options: p.options })
+      typeStr = kebabToPascalCase(rawTypeStr)
 
-      if (mapCommonOptions.get(key).length > 1) {
-        if (!commonComponents.includes(typeStr)) {
-          commonComponents.push(typeStr)
-        }
+      if (p.predefinedOptionsKey && !mapCommonOptions.has(key)) {
+        throw new Error(`Predefined options key ${typeStr} not found in mapCommonOptions`)
+      }
+
+      if ((p.predefinedOptionsKey || mapCommonOptions.get(key)) && !commonComponents.includes(typeStr)) {
+        commonComponents.push(typeStr)
       }
     } else {
       switch (p.type) {
@@ -322,7 +327,7 @@ function generateComponentTS(mapCommonOptions) {
         if (p.options) {
           const key = optionsMapKey(p)
 
-          if (mapCommonOptions.has(key) && mapCommonOptions.get(key).length === 1) {
+          if (!mapCommonOptions.has(key) && !p.predefinedOptionsKey) {
             const pascalCaseName = kebabToPascalCase(p.name)
             const configOption = configWidget[pascalCaseName] || {}
             const exportAs = configOption.exportAs || config.defaultExportAs || 'dict'
@@ -345,17 +350,17 @@ function generateComponentTS(mapCommonOptions) {
 
         let typeStr = 'any'
         if (p.name === '') return
-        if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options && (mapCommonOptions.has(key) || p.predefinedOptionsKey))
-          typeStr = p.predefinedOptionsKey ? kebabToPascalCase(p.predefinedOptionsKey) : kebabToPascalCase(p.name)
+        if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
+          const rawTypeStr = p.predefinedOptionsKey || p.name
+          const key = optionsMapKey({ name: rawTypeStr, options: p.options })
+          typeStr = kebabToPascalCase(rawTypeStr)
 
-          if (!commonComponents.includes(typeStr)) {
-            commonComponents.push(typeStr)
+          if (p.predefinedOptionsKey && !mapCommonOptions.has(key)) {
+            throw new Error(`Predefined options key ${typeStr} not found in mapCommonOptions`)
           }
 
-          if (mapCommonOptions.get(key).length > 1) {
-            if (!commonComponents.includes(typeStr)) {
-              commonComponents.push(typeStr)
-            }
+          if ((p.predefinedOptionsKey || mapCommonOptions.get(key)) && !commonComponents.includes(typeStr)) {
+            commonComponents.push(typeStr)
           }
         } else {
           switch (p.type) {
