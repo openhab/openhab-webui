@@ -4,7 +4,7 @@ const spec_Identifier = {__proto__:null,rule:18, when:18, then:18, end:18, Bridg
 export const parser = LRParser.deserialize({
   version: 14,
   states: "#SQYQPOOOOQO'#Cc'#CcOOQO'#Cg'#CgOOQO'#Ci'#CiOOQO'#Ck'#CkOOQO'#Cm'#CmOOQO'#Co'#CoOOQO'#Cq'#CqOOQO'#Cs'#CsOOQO'#Cu'#CuOOQO'#Cw'#CwOOQO'#Cy'#CyOOQO'#C^'#C^OOQO'#D`'#D`QYQPOOOOQO-E7^-E7^",
-  stateData: "$X~O!VOS!WOS~OR[OS[OT[OU[OW[OXPOYPO[QO^RO`SObTOdUOfVOhWOjXOlYOnZOo[Op[Oq[Or[Os[Ot[Ou[Ov[Ow[Ox[Oy[Oz[O{[O|[O}[O!O[O!P[O!Q[O!R[O~ORSYTUW|}!O!P!Qopqrstuvwxyz{!Rp~",
+  stateData: "$W~O!VOS!WOS~OR[OS[OT[OU[OW[OXPOYPO[QO^RO`SObTOdUOfVOhWOjXOlYOnZOo[Op[Oq[Or[Os[Ot[Ou[Ov[Ow[Ox[Oy[Oz[O{[O|[O}[O!O[O!P[O!Q[O!R[O~ORSYTUW|}!O!P!Qopqrstuvwxyz{!R~",
   goto: "!d!TPP!UPPPP!YPPP!YP!YP!YP!YP!YP!YP!YP!YP!YP!YPPPPPPPPPPPPPPPPPPPP!^T]O^T[O^Q^OR_^",
   nodeNames: "⚠ Program Value LineComment BlockComment String Number RuleKeyword Identifier RuleKeyword ButOnlyIf SectionKeyword SectionKeyword ControlKeyword ControlKeyword DeclarationKeyword DeclarationKeyword EventKeyword EventKeyword CommandKeyword CommandKeyword BooleanLiteral BooleanLiteral NullLiteral NullLiteral PrimitiveType PrimitiveType BuiltinType BuiltinType WidgetType WidgetType BraceL BraceR BracketL BracketR ParenL ParenR Comma Dot Colon Semicolon QuestionMark Hash AtSign Arrow CompareOp AssignOp LogicOp ArithOp Unknown",
   maxTerm: 54,
