@@ -266,7 +266,6 @@ export default {
       })
     },
     ctrlClick(event, transformation) {
-      if (transformation.editable === false) return
       this.selection.ctrlClick(event, transformation.uid)
     },
     click(event, transformation) {
