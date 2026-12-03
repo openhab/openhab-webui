@@ -121,7 +121,7 @@ function renderDict(name, options) {
 }
 
 function renderOption(name, options, type) {
-  if(!options) return ''
+  if (!options) return ''
   const textOptions = options.filter((o) => isNaN(parseInt(o.value)))
   switch (type) {
     case 'type':
@@ -362,6 +362,8 @@ function generateComponentTS(mapCommonOptions) {
           if ((p.predefinedOptionsKey || mapCommonOptions.get(key)) && !commonComponents.includes(typeStr)) {
             commonComponents.push(typeStr)
           }
+
+          typeStr = typeStr + (p.limitToOptions ? '' : ' | string')
         } else {
           switch (p.type) {
             case 'TEXT':
