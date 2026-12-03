@@ -42,6 +42,7 @@ export function useSelection(list: Ref<string[]>) {
 
   /** Toggle one ID, entering selection mode if needed. */
   function toggleItemSelection(id: string) {
+    if (!list.value.includes(id)) return
     selectionMode.value = true
     if (!selected.value.delete(id)) selected.value.add(id)
   }
@@ -57,7 +58,6 @@ export function useSelection(list: Ref<string[]>) {
   /** Ctrl/Meta-click: toggle, and leave selection mode when nothing is left selected. */
   function ctrlClick(event: MouseEvent, id: string) {
     event.preventDefault()
-    console.log('Ctrl/Meta click on ID:', id)
     toggleItemSelection(id)
     if (selected.value.size === 0) selectionMode.value = false
   }

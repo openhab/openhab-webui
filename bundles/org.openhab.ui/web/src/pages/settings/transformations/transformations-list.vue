@@ -173,9 +173,11 @@ export default {
       )
     })
 
-    const filteredTransformationUids = computed(() => filteredTransformations.value.map((transformation) => transformation.uid))
+    const selecteableTransformationUids = computed(() =>
+      filteredTransformations.value.filter((t) => t.editable !== false).map((transformation) => transformation.uid)
+    )
 
-    const selection = reactive(useSelection(filteredTransformationUids))
+    const selection = reactive(useSelection(selecteableTransformationUids))
 
     return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore, searchQuery, filteredTransformations }
   },
@@ -268,7 +270,6 @@ export default {
       this.selection.ctrlClick(event, transformation.uid)
     },
     click(event, transformation) {
-      if (transformation.editable === false) return
       if (this.selection.selectionMode) {
         this.selection.toggleItemSelection(transformation.uid)
       } else {

@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 /**
- * Contextual action toolbar contest for list selections.
+ * Contextual action toolbar context for list selections.
  * Renders Remove and Copy itself; additional page-specific actions go in the `extra-actions` slot.
  */
 
@@ -67,6 +67,7 @@ const count = computed(() => Math.max(props.removeCount ?? 0, props.copyCount ??
 const hasCopyAction = computed(() => Boolean(props.onCopy))
 const hasRemoveAction = computed(() => Boolean(props.onRemove))
 
+// --- Methods ---
 function handleCopy() {
   props.onCopy?.()
 }
