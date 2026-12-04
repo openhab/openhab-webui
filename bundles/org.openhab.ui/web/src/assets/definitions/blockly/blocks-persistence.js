@@ -370,7 +370,6 @@ export default function defineOHBlocks_Persistence(f7, persistenceServices) {
     let skipPrevious = valueToCode(block, 'skipPrevious', javascriptGenerator.ORDER_NONE)
     skipPrevious = skipPrevious === 'undefined' ? false : skipPrevious
 
-    // getFieldValue returns null if the block has no riemannType field (e.g. median)
     const riemannTypeValue = block.getFieldValue('riemannType')
     const riemannType = riemannTypeValue ? `, items.${riemannTypeValue}` : ''
 
