@@ -4,6 +4,7 @@
 
 	<feature name="openhab-ui-basic" description="Basic UI" version="${project.version}">
 		<feature>openhab-core-ui</feature>
+		<feature>openhab-core-io-http-auth</feature>
 		<feature>openhab-core-io-rest-auth</feature>
 		<feature>openhab-core-io-rest-sitemap</feature>
 		<bundle>mvn:org.openhab.ui.bundles/org.openhab.ui.basic/${project.version}</bundle>

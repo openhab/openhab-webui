@@ -265,8 +265,22 @@ public class PageRenderer extends AbstractWidgetRenderer {
     public CharSequence renderAccessDenied() throws RenderException {
         String content = getSnippet("access_denied") //
                 .replace("%access-denied.title%", escapeHtml(localizeText("@text/access-denied.title"))) //
-                .replace("%access-denied.info%", escapeHtml(localizeText("@text/access-denied.info")));
+                .replace("%access-denied.info%", escapeHtml(localizeText("@text/access-denied.info"))) //
+                .replace("%login.button%", escapeHtml(localizeText("@text/login.button")));
+        return renderLoginPage(content);
+    }
 
+    public CharSequence renderLoginCallback(String redirectUri, String verifier) throws RenderException {
+        String content = getSnippet("login_callback") //
+                .replace("%redirectUri%", escapeHtml(redirectUri)) //
+                .replace("%verifier%", escapeHtml(verifier)) //
+                .replace("%login.pending%", escapeHtml(localizeText("@text/login.pending"))) //
+                .replace("%login.error%", escapeHtml(localizeText("@text/login.error"))) //
+                .replace("%login.button%", escapeHtml(localizeText("@text/login.button")));
+        return renderLoginPage(content);
+    }
+
+    private CharSequence renderLoginPage(String content) throws RenderException {
         return getSnippet("main_static") //
                 .replace("%title%", "Basic UI") //
                 .replace("%htmlclass%", "") //
@@ -377,6 +391,9 @@ public class PageRenderer extends AbstractWidgetRenderer {
         renderSwitchSetting(localizeText("@text/ui.config.basic.webAudio.label"),
                 localizeText("@text/ui.config.basic.webAudio.description"), "webAudio", "openhab.ui:webaudio.enable",
                 "true", "false", false, sb);
+
+        sb.append(getSnippet("logout").replace("%logout.button%", escapeHtml(localizeText("@text/logout.button")))
+                .replace("%logout.error%", escapeHtml(localizeText("@text/logout.error"))));
 
         return getSnippet("main_static") //
                 .replace("%title%", localizeText("@text/preferences.title")) //

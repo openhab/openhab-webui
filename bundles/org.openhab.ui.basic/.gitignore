@@ -7,4 +7,6 @@ src/main/resources/web/smarthome.css
 src/main/resources/web/smarthome.js
 src/main/resources/web/settings.js
 src/main/resources/web/static.js
+src/main/resources/web/auth.js
+src/main/resources/web/eventsource.min.js
 src/main/resources/web/fonts/*
