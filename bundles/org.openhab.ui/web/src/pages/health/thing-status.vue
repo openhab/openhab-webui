@@ -71,8 +71,8 @@
         </f7-card>
         <div class="padding-left padding-right">
           <f7-segmented strong tag="p">
-            <f7-button :active="tab === 'notOnline'" @click="tab = 'notOnline'"> Not online ({{ counts.notOnline }}) </f7-button>
             <f7-button :active="tab === 'unstable'" @click="tab = 'unstable'"> Unstable ({{ counts.unstable }}) </f7-button>
+            <f7-button :active="tab === 'notOnline'" @click="tab = 'notOnline'"> Not online ({{ counts.notOnline }}) </f7-button>
             <f7-button :active="tab === 'silenced'" @click="tab = 'silenced'"> Silenced ({{ counts.silenced }}) </f7-button>
           </f7-segmented>
         </div>
@@ -233,8 +233,8 @@ export default {
       things: [],
       trackingStart: null,
       activeMaintenance: [],
-      tab: 'notOnline',
-      groupedByBridge: false,
+      tab: 'unstable',
+      groupedByBridge: true,
       query: '',
       now: Date.now(),
       eventSource: null,
