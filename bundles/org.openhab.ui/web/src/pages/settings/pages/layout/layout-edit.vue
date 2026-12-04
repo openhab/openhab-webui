@@ -123,6 +123,16 @@
             <f7-block class="block-narrow">
               <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
             </f7-block>
+            <f7-block v-if="page.config.layoutType !== 'fixed'" class="block-narrow no-margin-top">
+              <config-sheet
+                title="Layout Page Configuration"
+                :parameterGroups="responsiveLayoutDefinition.props.parameterGroups || []"
+                :parameters="responsiveLayoutDefinition.props.parameters || []"
+                :configuration="page.config"
+                :f7router
+                :read-only="!isEditable"
+                @updated="dirty = true" />
+            </f7-block>
           </f7-page>
         </f7-sheet>
       </f7-tab>
@@ -193,6 +203,8 @@ import * as StandardCellWidgets from '@/components/widgets/standard/cell'
 import * as LayoutWidgets from '@/components/widgets/layout'
 
 import PageSettings from '@/components/pagedesigner/page-settings.vue'
+import ConfigSheet from '@/components/config/config-sheet.vue'
+import { OhResponsiveLayoutDefinition } from '@/assets/definitions/widgets/layout'
 import NotEditableNotice from '@/components/util/not-editable-notice.vue'
 import ModelPickerPopup from '@/components/model/model-picker-popup.vue'
 
@@ -214,6 +226,7 @@ export default {
     editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
     OhLayoutPage,
     PageSettings,
+    ConfigSheet,
     NotEditableNotice
   },
   props: {
@@ -246,6 +259,7 @@ export default {
       },
       addFromModelContext: {},
       detailsOpened: false,
+      responsiveLayoutDefinition: OhResponsiveLayoutDefinition(),
       modelPickerAllowMultiple: true,
       modelPickerOpened: false,
       fullscreen: this.$fullscreen.isFullscreen
