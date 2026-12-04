@@ -1,59 +1,7 @@
 // parameter group & parameters definitions for actions
 import type { ConfigDescriptionParameterGroup } from '@/api'
 
-import { po, pt, pi, pb, predefinedOptionsMap } from './helpers.ts'
-import { aggregationTypeOptions } from './chart/options.ts'
-
-predefinedOptionsMap['action'] = [
-  { value: 'navigate', label: 'Navigate to page' },
-  { value: 'command', label: 'Send command' },
-  { value: 'toggle', label: 'Toggle Item' },
-  { value: 'options', label: 'Command options' },
-  { value: 'rule', label: 'Run scene, script or rule' },
-  { value: 'popup', label: 'Open popup' },
-  { value: 'popover', label: 'Open popover' },
-  { value: 'sheet', label: 'Open sheet' },
-  { value: 'photos', label: 'Open photo browser' },
-  { value: 'group', label: 'Group details' },
-  { value: 'analyzer', label: 'Analyze item(s)' },
-  { value: 'url', label: 'Navigate to external URL' },
-  { value: 'http', label: 'Send HTTP request' },
-  { value: 'variable', label: 'Set Variable' }
-]
-
-predefinedOptionsMap['actionHttpMethod'] = [
-  { value: 'GET', label: 'GET' },
-  { value: 'POST', label: 'POST' },
-  { value: 'PUT', label: 'PUT' },
-  { value: 'DELETE', label: 'DELETE' }
-]
-
-predefinedOptionsMap['actionPageTransition'] = [
-  { value: 'f7-circle', label: 'Circle' },
-  { value: 'f7-cover', label: 'Cover' },
-  { value: 'f7-cover-v', label: 'Cover from bottom' },
-  { value: 'f7-dive', label: 'Dive' },
-  { value: 'f7-fade', label: 'Fade' },
-  { value: 'f7-flip', label: 'Flip' },
-  { value: 'f7-parallax', label: 'Parallax' },
-  { value: 'f7-push', label: 'Push' }
-]
-
-predefinedOptionsMap['actionAnalyzerChartType'] = [
-  { value: '', label: 'Dynamic' },
-  { value: 'day', label: 'Day' },
-  { value: 'isoWeek', label: 'Week (starting on Mondays)' },
-  { value: 'month', label: 'Month' },
-  { value: 'year', label: 'Year' }
-]
-
-predefinedOptionsMap['actionAnalyzerCoordSystem'] = [
-  { value: 'time', label: 'Time' },
-  { value: 'aggregate', label: 'Aggregate' },
-  { value: 'calendar', label: 'Calendar' }
-]
-
-predefinedOptionsMap['actionAnalyzerAggregation'] = aggregationTypeOptions
+import { po, pt, pi, pb } from './helpers.ts'
 
 export const normalizeActionList = (value: string | string[] | undefined): string[] => {
   if (value === undefined) return []

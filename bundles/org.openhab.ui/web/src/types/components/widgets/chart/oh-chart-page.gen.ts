@@ -7,10 +7,6 @@ import {
 } from '../common.gen.ts'
 
 
-export enum Future {
-
-}
-
 export interface Config {
   chartType: ChartType
   period?: Period

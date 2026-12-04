@@ -71,6 +71,20 @@ function optionsMapKey(prop) {
   })
 }
 
+/**
+ * Whether a parameter gets a generated options type: numeric parameters are typed as number even when they have options.
+ */
+function hasTypedOptions(p) {
+  return p.type !== 'DECIMAL' && p.type !== 'INTEGER' && !!p.options
+}
+
+/**
+ * The common options map key of a parameter: parameters referencing predefined options are keyed by the predefined key.
+ */
+function paramOptionsMapKey(p) {
+  return optionsMapKey({ name: p.predefinedOptionsKey || p.name, options: p.options })
+}
+
 async function loadConfig() {
   const configFile = 'generate-widget-component-ts.config.js'
   if (fs.existsSync(`./build/${configFile}`)) {
@@ -154,9 +168,8 @@ function createCommonOptionsMap() {
       widget.pascalCaseName = kebabToPascalCase(widgetName)
 
       widget.props.parameters.forEach((p) => {
-        if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
-          const typeStr = p.predefinedOptionsKey ? p.predefinedOptionsKey : p.name
-          const key = optionsMapKey({ name: typeStr, options: p.options })
+        if (hasTypedOptions(p)) {
+          const key = paramOptionsMapKey(p)
 
           if (mapCommonOptions.has(key)) {
             const componentsPresent = mapCommonOptions.get(key)
@@ -169,8 +182,10 @@ function createCommonOptionsMap() {
     })
   })
 
-  // filter out entries with only one component
-  return new Map([...mapCommonOptions].filter(([key, components]) => components.length > 1))
+  // filter out entries with only one component, but always keep predefined options, as parameters reference them by key
+  return new Map(
+    [...mapCommonOptions].filter(([key, components]) => components.length > 1 || Object.hasOwn(predefinedOptionsMap, JSON.parse(key).name))
+  )
 }
 
 function generateCommonTS(mapCommonOptions) {
@@ -193,6 +208,16 @@ function generateCommonTS(mapCommonOptions) {
     content = configCommon['*'].modifier(content)
   }
 
+  // Entries are keyed by name and options, so two option sets with the same name (e.g. a widget parameter named like a
+  // predefined options key) produce the same export name, unless a modifier in the config renames one of them.
+  const exportNames = [...content.matchAll(/^export (?:enum|type|const) (\w+)/gm)].map((m) => m[1])
+  const duplicates = [...new Set(exportNames.filter((name, i) => exportNames.indexOf(name) !== i))]
+  if (duplicates.length > 0) {
+    throw new Error(
+      `Duplicate exports in common.gen.ts: ${duplicates.join(', ')}. Rename the parameter, or add a modifier to the _Common config.`
+    )
+  }
+
   fs.writeFileSync(`${outDir}/common.gen.ts`, content)
 }
 
@@ -203,12 +228,8 @@ function generateActionTS(mapCommonOptions) {
 
   // Action specific options
   ActionParams.forEach((p) => {
-    if (p.options) {
-      if (p.predefinedOptionsKey) {
-        p.options = predefinedOptionsMap[p.predefinedOptionsKey] || []
-      }
-
-      const key = optionsMapKey(p)
+    if (hasTypedOptions(p)) {
+      const key = paramOptionsMapKey(p)
 
       if (!mapCommonOptions.has(key) && !p.predefinedOptionsKey) {
         const pascalCaseName = kebabToPascalCase(p.name)
@@ -231,10 +252,9 @@ function generateActionTS(mapCommonOptions) {
 
     let typeStr = 'any'
     if (p.name === '') return
-    if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
-      const rawTypeStr = p.predefinedOptionsKey || p.name
-      const key = optionsMapKey({ name: rawTypeStr, options: p.options })
-      typeStr = kebabToPascalCase(rawTypeStr)
+    if (hasTypedOptions(p)) {
+      const key = paramOptionsMapKey(p)
+      typeStr = kebabToPascalCase(p.predefinedOptionsKey || p.name)
 
       if (p.predefinedOptionsKey && !mapCommonOptions.has(key)) {
         throw new Error(`Predefined options key ${typeStr} not found in mapCommonOptions`)
@@ -243,6 +263,8 @@ function generateActionTS(mapCommonOptions) {
       if ((p.predefinedOptionsKey || mapCommonOptions.get(key)) && !commonComponents.includes(typeStr)) {
         commonComponents.push(typeStr)
       }
+
+      typeStr = typeStr + (p.limitToOptions ? '' : ' | string')
     } else {
       switch (p.type) {
         case 'TEXT':
@@ -324,8 +346,8 @@ function generateComponentTS(mapCommonOptions) {
       let content = ''
       // component specific options
       widget.props.parameters.forEach((p) => {
-        if (p.options) {
-          const key = optionsMapKey(p)
+        if (hasTypedOptions(p)) {
+          const key = paramOptionsMapKey(p)
 
           if (!mapCommonOptions.has(key) && !p.predefinedOptionsKey) {
             const pascalCaseName = kebabToPascalCase(p.name)
@@ -346,14 +368,11 @@ function generateComponentTS(mapCommonOptions) {
       widget.props.parameters.forEach((p) => {
         const optionalMark = p.required ? '' : '?'
 
-        const key = optionsMapKey(p)
-
         let typeStr = 'any'
         if (p.name === '') return
-        if (p.type !== 'DECIMAL' && p.type !== 'INTEGER' && p.options) {
-          const rawTypeStr = p.predefinedOptionsKey || p.name
-          const key = optionsMapKey({ name: rawTypeStr, options: p.options })
-          typeStr = kebabToPascalCase(rawTypeStr)
+        if (hasTypedOptions(p)) {
+          const key = paramOptionsMapKey(p)
+          typeStr = kebabToPascalCase(p.predefinedOptionsKey || p.name)
 
           if (p.predefinedOptionsKey && !mapCommonOptions.has(key)) {
             throw new Error(`Predefined options key ${typeStr} not found in mapCommonOptions`)

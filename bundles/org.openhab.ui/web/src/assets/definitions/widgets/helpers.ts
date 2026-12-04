@@ -1,5 +1,7 @@
 import type { ConfigDescription, ConfigDescriptionParameter, ConfigDescriptionParameterGroup, ParameterOption } from '@/api'
 
+import { predefinedOptionsMap, type PredefinedOptionsKey } from './predefined-options.ts'
+
 /**
  * Parameter types supported by widget definitions
  */
@@ -24,7 +26,7 @@ export interface WidgetDefinitionParameter extends ConfigDescriptionParameter {
   visible?: VisibilityFunction
 }
 
-export const predefinedOptionsMap: Record<string, ParameterOption[]> = {}
+export { predefinedOptionsMap, type PredefinedOptionsKey }
 
 /**
  * A configuration parameter builder class
@@ -41,7 +43,7 @@ export class Parameter implements WidgetDefinitionParameter {
   multiple?: boolean
   options?: ParameterOption[]
   limitToOptions?: boolean
-  predefinedOptionsKey?: string
+  predefinedOptionsKey?: PredefinedOptionsKey
   default?: string
   defaultValues?: string[]
   required?: boolean
@@ -97,14 +99,18 @@ export class Parameter implements WidgetDefinitionParameter {
 
   /**
    * Sets the options of the parameter
-   * @param opts the array of options
+   * @param opts the array of options, or the key of a predefined options list in {@link predefinedOptionsMap}
    * @param limitToOptions whether valid values should be restricted to options
    * @param multiple whether multiple options may be selected
    */
-  o(opts: ParameterOption[] | string, limitToOptions: boolean = true, multiple: boolean = false): this {
+  o(opts: ParameterOption[] | PredefinedOptionsKey, limitToOptions: boolean = true, multiple: boolean = false): this {
     if (typeof opts === 'string') {
+      const predefinedOptions: ParameterOption[] | undefined = predefinedOptionsMap[opts]
+      if (!predefinedOptions) {
+        throw new Error(`Unknown predefined options key '${opts}' for parameter '${this.name}'`)
+      }
       this.predefinedOptionsKey = opts
-      opts = predefinedOptionsMap[opts] || []
+      opts = predefinedOptions
     }
     this.options = opts
     this.limitToOptions = limitToOptions
@@ -199,9 +205,9 @@ export function pi(name: string, label: string, description: string): Parameter 
  * @param name the name of the parameter
  * @param label the untranslated (English) label of the parameter
  * @param description the untranslated (English) description of the parameter
- * @param options an array of options with untranslated (English) labels or a string key referencing predefined options
+ * @param options an array of options with untranslated (English) labels or a key referencing predefined options
  */
-export function po(name: string, label: string, description: string, options: ParameterOption[] | string): Parameter {
+export function po(name: string, label: string, description: string, options: ParameterOption[] | PredefinedOptionsKey): Parameter {
   return new Parameter('TEXT', name, label, description).o(options)
 }
 
