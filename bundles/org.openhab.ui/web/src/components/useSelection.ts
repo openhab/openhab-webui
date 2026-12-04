@@ -13,7 +13,7 @@ export function useSelection(list: Ref<string[]>) {
   watch(list, () => {
     const next = new Set<string>()
     for (const id of list.value) {
-      if (selected.value.has(id)) {
+      if (isSelected(id)) {
         next.add(id)
       }
     }
@@ -36,8 +36,9 @@ export function useSelection(list: Ref<string[]>) {
   }
 
   function selectDeselectAll() {
-    if (allSelected.value) clearSelection()
-    else selected.value = new Set(list.value)
+    if (allSelected.value) {
+      clearSelection()
+    } else selected.value = new Set(list.value)
   }
 
   /** Toggle one ID, entering selection mode if needed. */
