@@ -146,7 +146,7 @@ export default {
     const filtersDefinitions = {
       is: {
         label: 'Kind',
-        options: ['Editable', 'Readonly', 'Marketplace', 'Template'],
+        options: ['Editable', 'Readonly', 'Marketplace'],
         getFn: (widget) => getKinds(widget, widget.editable !== false)
       },
       uid: {
