@@ -46,7 +46,7 @@ export const LogTableRow: FunctionalComponent<LogTableRowProps> = (props) => {
       h('td', { class: 'time details-trigger' }, `${item.time}`),
       h('td', { class: `level ${item.level.toLowerCase()}` }, [h('span', {}, item.level)]),
       h('td', { class: 'logger' }, [
-        h('span', { class: 'logger', title: item.loggerName, innerHTML: highlightText(item.loggerName, highlightFilters) })
+        h('span', { class: 'logger', title: item.loggerName, innerHTML: highlightText(escapeHtml(item.loggerName), highlightFilters) })
       ]),
       h('td', {
         class: 'msg details-trigger',

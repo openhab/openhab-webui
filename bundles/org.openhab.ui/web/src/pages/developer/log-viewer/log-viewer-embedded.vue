@@ -195,7 +195,7 @@ defineProps<{
 }>()
 
 // State/Data
-const collapsed = useStorage('openhab.ui:logviewer.embedded.collapsedToolbar', false, localStorage, { flush: 'sync', writeDefaults: false })
+const collapsed = useStorage('openhab.ui:logviewer.embedded.collapsedToolbar', true, localStorage, { flush: 'sync', writeDefaults: false })
 const logViewerCore = useTemplateRef('logViewerCore')
 const searchbarContainerRef = useTemplateRef('searchbarContainer')
 

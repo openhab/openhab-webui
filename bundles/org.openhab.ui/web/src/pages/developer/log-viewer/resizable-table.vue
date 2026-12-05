@@ -223,7 +223,7 @@ const paddingBottom = computed(() =>
   virtualItems.value.length > 0 ? totalSize.value - virtualItems.value[virtualItems.value.length - 1].end : 0
 )
 
-const columnWidths = useStorage<number[]>(props.storageKey, props.defaultColumnWidths, localStorage, {
+const columnWidths = useStorage<number[]>(props.storageKey, [...props.defaultColumnWidths], localStorage, {
   flush: 'sync',
   writeDefaults: false,
   serializer: {
@@ -473,7 +473,6 @@ function measureRowElement(el: Element | ComponentPublicInstance | null) {
 }
 
 function measure() {
-  console.log('measure')
   hasMeasured = false
   rowVirtualizer.value.measure()
 }
@@ -592,7 +591,9 @@ function autoSizeColumns(sampleTexts?: string[], widthMode: 'max-content' | '100
   clonedTable.style.tableLayout = 'auto'
   clonedTable.style.width = '100%'
   clonedTable.style.minWidth = '0'
-  clonedTable.deleteRow(0) // delete the top padding row
+  if (clonedTable.rows[0]?.getAttribute('aria-hidden') === 'true') {
+    clonedTable.deleteRow(0) // delete the top padding row
+  }
 
   const allCells = Array.from(clonedTable.querySelectorAll('th, td')) as HTMLElement[]
   allCells.forEach((cell) => {

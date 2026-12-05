@@ -46,11 +46,11 @@
 
   <LogViewerDetailsPopup
     :log-entry="selectedLogEntry"
-    @select:next="updateSelectedByIndex(selectedLogIndex + 1)"
-    @select:previous="updateSelectedByIndex(selectedLogIndex - 1)"
-    @select:latest="updateSelectedByIndex(tableData.length - 1)" />
+    @select:next="navigateSelected(1)"
+    @select:previous="navigateSelected(-1)"
+    @select:latest="updateSelectedByIndex(filteredList.length - 1)" />
 
-  <Teleport v-if="searchbarContainer" defer :to="searchbarContainer">
+  <Teleport v-if="searchbarContainer" :to="searchbarContainer">
     <oh-searchbar
       ref="oh-searchbar"
       class="searchbar-logviewer"
@@ -408,8 +408,7 @@ const logStart = ref('--:--:--')
 const logEnd = ref('--:--:--')
 const lastSequence = ref(0)
 
-const selectedLogId = ref<number>(-1)
-const selectedLogIndex = ref<number>(-1)
+const selectedLogId = ref<number | null>(null)
 const selectedLogEntry = ref<EnrichedLogEntry | null>(null)
 
 // Column definitions (table mode only)
@@ -513,19 +512,37 @@ async function load() {
 }
 
 function cleanup() {
+  // Close any open popups to prevent render issues during unmount
+  if (typeof f7 !== 'undefined' && f7.popup) {
+    f7.popup.close('#logdetails-popup')
+  }
   loggingStop()
 }
 
-// Update selected log entry by table row index
+// Select by the displayed row index, retaining its sequence as the stable identity.
 function updateSelectedByIndex(selectedIndex: number) {
-  if (selectedIndex >= 0 && selectedIndex < tableData.length) {
-    selectedLogIndex.value = selectedIndex
-    selectedLogEntry.value = { ...tableData[selectedIndex] }
-    selectedLogId.value = selectedLogEntry.value.sequence
+  const entry = filteredList.value[selectedIndex]
+  if (!entry) return
+  selectedLogEntry.value = { ...entry }
+  selectedLogId.value = entry.sequence
+}
+
+function navigateSelected(direction: 1 | -1) {
+  const sequence = selectedLogId.value
+  if (sequence === null) return
+  const list = filteredList.value
+  const index = list.findIndex((entry) => entry.sequence === sequence)
+  if (index !== -1) {
+    updateSelectedByIndex(index + direction)
+  } else if (direction === 1) {
+    updateSelectedByIndex(list.findIndex((entry) => entry.sequence > sequence))
   } else {
-    selectedLogIndex.value = -1
-    selectedLogEntry.value = null
-    selectedLogId.value = -1
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].sequence < sequence) {
+        updateSelectedByIndex(i)
+        break
+      }
+    }
   }
 }
 
@@ -570,7 +587,7 @@ function socketConnect() {
       stopConnecting()
     }
     stateConnected.value = true
-    stateProcessing.value = true
+    resumeProcessing()
     console.info('WebSocket connection established.')
     socket!.send('{"sequenceStart": ' + lastSequence.value + '}')
     nextTick(() => scrollToBottom())
@@ -669,14 +686,10 @@ function addLogEntry(logEntry: LogEntry) {
       const cap = autoScroll.value ? maxEntries.value : hardLimit
       if (stateProcessing.value) {
         addBatchToFuse(batchLogs, cap)
-      } else {
-        if (tableData.length + batchLogs.length > cap) {
-          tableData.splice(0, tableData.length + batchLogs.length - cap)
-        }
-        tableData.push(...batchLogs)
+        batchLogs.length = 0
       }
+      // If paused, leave batchLogs intact to accumulate
 
-      batchLogs.length = 0
       batchUpdatePending = false
 
       if (autoScroll.value && stateProcessing.value) {
@@ -690,6 +703,24 @@ function loggingPause() {
   stateProcessing.value = false
 }
 
+function resumeProcessing() {
+  if (!stateProcessing.value) {
+    // Flush any accumulated logs from pause period
+    if (batchLogs.length > 0) {
+      tableData.push(...batchLogs)
+      batchLogs.length = 0
+    }
+    
+    const cap = autoScroll.value ? maxEntries.value : maxEntries.value * PAUSED_BUFFER_MULTIPLIER
+    if (tableData.length > cap) {
+      tableData.splice(0, tableData.length - cap)
+    }
+    // Rebuild Fuse's index since tableData may have been modified
+    forceUpdateFuseIndex()
+  }
+  stateProcessing.value = true
+}
+
 function loggingContinue() {
   if (stateConnecting.value) {
     return
@@ -697,8 +728,7 @@ function loggingContinue() {
   if (!stateConnected.value) {
     startConnecting()
   }
-  forceUpdateFuseIndex()
-  stateProcessing.value = true
+  resumeProcessing()
   if (autoScroll.value) {
     nextTick(() => scrollToBottom())
   }
@@ -719,12 +749,13 @@ function clearLog() {
   forceUpdateFuseIndex()
   logStart.value = '--:--:--'
   logEnd.value = '--:--:--'
-  updateSelectedByIndex(-1)
+  selectedLogEntry.value = null
+  selectedLogId.value = null
   batchLogs.length = 0
 }
 
 function showLatestLogs() {
-  stateProcessing.value = true
+  resumeProcessing()
   followLatest()
   nextTick(() => scrollToBottom())
 }

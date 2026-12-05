@@ -11,16 +11,20 @@
           <f7-block class="no-margin no-padding">
             <f7-list class="config-parameter">
               <f7-list-input
-                type="text"
+                type="number"
+                min="51"
                 label="Max Entries"
                 spellcheck="false"
                 v-model:value="maxEntriesInput"
                 @keyup.enter="acceptValue"
+                required
+                validate
+                error-message="Value must be greater than 50"
                 class="input-with-checkmark">
                 <template #inner-end>
                   <f7-link
-                    icon-f7="checkmark_circle"
-                    color="green"
+                    :icon-f7="isValidMaxEntries ? 'checkmark_circle' : 'xmark_circle'"
+                    :color="isValidMaxEntries ? 'green' : 'red'"
                     style="margin-left: 8px"
                     class="inside-checkmark"
                     @click="acceptValue" />
@@ -107,12 +111,12 @@
   .inside-checkmark
     position absolute
     right 20px
-    bottom 10px /* Adjust to align vertically with your label/outline style */
+    top 32px /* Adjust to align vertically with your label/outline style */
     z-index 5
 </style>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import * as api from '@/api'
 import { type LogLevel } from './types'
 
@@ -134,6 +138,11 @@ const maxEntries = defineModel('maxEntries', {
 const maxEntriesInput = ref(maxEntries.value)
 const loggerNameInput = ref('')
 
+const isValidMaxEntries = computed(() => {
+  const num = Number(maxEntriesInput.value)
+  return !isNaN(num) && num > 50
+})
+
 function addLogger() {
   if (loggerNameInput.value.trim() !== '') {
     emits('add:logger', loggerNameInput.value.trim())
@@ -142,6 +151,8 @@ function addLogger() {
 }
 
 function acceptValue() {
-  maxEntries.value = maxEntriesInput.value
+  if (isValidMaxEntries.value) {
+    maxEntries.value = maxEntriesInput.value
+  }
 }
 </script>
