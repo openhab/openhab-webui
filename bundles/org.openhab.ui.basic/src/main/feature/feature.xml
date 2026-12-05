@@ -7,6 +7,7 @@
 		<feature>openhab-core-io-rest-auth</feature>
 		<feature>openhab-core-io-rest-sitemap</feature>
 		<bundle>mvn:org.openhab.ui.bundles/org.openhab.ui.basic/${project.version}</bundle>
+		<bundle dependency="true">mvn:org.apache.commons/commons-lang3/3.21.0</bundle>
 		<configfile finalname="${openhab.conf}/services/basicui.cfg" override="false">mvn:org.openhab.ui.features/org.openhab.ui.features.openhab-ui-external/${project.version}/cfg/basic</configfile>
 	</feature>
 </features>
