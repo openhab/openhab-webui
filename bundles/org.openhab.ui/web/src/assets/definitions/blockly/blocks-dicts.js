@@ -4,7 +4,7 @@
 
 import * as Blockly from 'blockly'
 import { javascriptGenerator } from 'blockly/javascript'
-import { blockGetCheckedInputType, statementToCode, valueToCode } from '@/assets/definitions/blockly/utils.js'
+import { statementToCode, valueToCode } from '@/assets/definitions/blockly/utils.js'
 
 export default function (f7) {
   Blockly.Blocks['dicts_create_with'] = {
@@ -198,11 +198,7 @@ export default function (f7) {
   javascriptGenerator.forBlock['dicts_get'] = function (block) {
     const key = valueToCode(block, 'key', javascriptGenerator.ORDER_ATOMIC)
     // note: even though the dict can be directly used without a variable, we need to keep the variable name as "varName" for backwards compatibility
-    let varName = valueToCode(block, 'varName', javascriptGenerator.ORDER_ATOMIC)
-    const varNameType = blockGetCheckedInputType(block, 'varName')
-    if (varNameType !== 'Dictionary') {
-      varName = varName.replace(/'/g, '')
-    }
+    const varName = dictToCode(block, 'varName')
     let code = `${varName}[${key}]`
     return [code, 0]
   }
@@ -226,7 +222,7 @@ export default function (f7) {
   }
 
   javascriptGenerator.forBlock['dicts_set'] = function (block) {
-    const dict = valueToCode(block, 'dictionary', javascriptGenerator.ORDER_ATOMIC).replace(/'/g, '')
+    const dict = dictToCode(block, 'dictionary')
     const key = valueToCode(block, 'key', javascriptGenerator.ORDER_ATOMIC)
     if (dict === '' || key === "''") {
       throw new Error('dictionary and key name need to be provided')
@@ -291,6 +287,23 @@ export default function (f7) {
     code += '}\n'
     return code
   }
+}
+
+/**
+ * Generates the code for an input that provides a dictionary.
+ * The dictionary inputs accept a text block holding the name of the variable that contains the dictionary,
+ * which is turned into a reference to that variable by removing the quotes.
+ * Code of all other blocks (e.g. variables, dictionaries or nested "get from dictionary" blocks) is used as is,
+ * as removing quotes from it would break string literals inside, e.g. keys of nested dictionary access.
+ *
+ * @param {Blockly.Block} block the block to generate the code for
+ * @param {string} inputName the name of the input providing the dictionary
+ * @returns {string} the generated code
+ */
+function dictToCode(block, inputName) {
+  const code = valueToCode(block, inputName, javascriptGenerator.ORDER_ATOMIC)
+  const targetBlock = block.getInputTargetBlock(inputName)
+  return targetBlock?.type === 'text' ? code.replace(/'/g, '') : code
 }
 
 function addDict() {
