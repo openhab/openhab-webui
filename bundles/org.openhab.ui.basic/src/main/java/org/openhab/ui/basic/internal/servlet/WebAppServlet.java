@@ -90,6 +90,7 @@ public class WebAppServlet extends HttpServlet {
         this.renderer = renderer;
         this.sitemapRegistry = sitemapRegistry;
         this.authFilter = authFilter;
+        logger.debug("Basic UI servlet started");
     }
 
     @Activate
@@ -99,13 +100,14 @@ public class WebAppServlet extends HttpServlet {
 
     @Modified
     protected void modified(Map<String, Object> configProps) {
+        logger.debug("Basic UI servlet applying configuration");
         config.applyConfig(configProps);
         renderer.setConfig(config);
     }
 
     @Deactivate
     protected void deactivate() {
-        logger.info("Stopped Basic UI");
+        logger.debug("Stopped Basic UI servlet");
     }
 
     private void showSitemapList(ServletResponse res) throws IOException, RenderException {
