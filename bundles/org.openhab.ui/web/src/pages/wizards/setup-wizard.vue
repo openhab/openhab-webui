@@ -435,6 +435,8 @@ import { mapStores, mapWritableState } from 'pinia'
 
 import { useI18n } from 'vue-i18n'
 import { loadLocaleMessages } from '@/js/i18n'
+import { hostTakesOver } from '@/js/host-bridge/bridge'
+import { useHostNavbar } from '@/js/host-bridge/navbar'
 
 import openhabLogo from '@/images/openhab-logo.svg'
 import openhabLogoDark from '@/images/openhab-logo-dark.svg'
@@ -467,6 +469,7 @@ export default {
   setup() {
     const { t, mergeLocaleMessage } = useI18n({ useScope: 'local' })
     loadLocaleMessages('setup-wizard', mergeLocaleMessage)
+    useHostNavbar((vm) => vm.hostBarDescription)
     return { t, theme, mergeLocaleMessage, conceptsImage, rulesImage, uiImage, persistenceImage, semanticsImage }
   },
   data() {
@@ -628,6 +631,16 @@ export default {
     }
   },
   computed: {
+    hostBarDescription() {
+      if (!hostTakesOver('navbar')) return null
+      return {
+        title: this.currentStep && this.currentStep !== 'welcome' ? this.t('setupwizard.' + this.currentStep + '.title') : '',
+        back: this.prev ? { run: () => this.handler(this.prev) } : null,
+        trailing: [
+          { id: 'skip', label: this.t('setupwizard.skipSetup'), icon: { name: 'f7:xmark', md: 'material:close' }, run: this.skipSetup }
+        ]
+      }
+    },
     logo() {
       return this.uiOptionsStore.darkMode === 'dark' ? openhabLogoDark : openhabLogo
     },

@@ -5,6 +5,7 @@ import { f7, f7ready } from 'framework7-vue'
 import type { CodeEditorType } from '@/assets/definitions/media-types.ts'
 import { isAdminMenuSection, type AdminMenuSection } from '@/js/admin-menu.ts'
 import { NONE_WAKE_WORD } from '@/js/voice/wakeword/wake-words'
+import { hostDarkMode } from '@/js/host-bridge/bridge'
 
 type StoredDarkModeType = 'auto' | 'dark' | 'light'
 
@@ -137,6 +138,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
       // oxlint-disable-next-line typescript/no-unused-expressions
       darkModeChange.value // darkModeChange to force re-computation
       if (storedDarkMode.value === 'auto') {
+        if (hostDarkMode.value) return hostDarkMode.value
         if (typeof window.OHApp?.preferDarkMode === 'function') {
           return window.OHApp.preferDarkMode() == 'dark' ? 'dark' : 'light'
         }
@@ -163,6 +165,10 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     darkModeChange.value++ // trigger computed darkMode now f7 is ready
     updateClasses()
     f7.on('darkModeChange', () => {
+      darkModeChange.value++
+      updateClasses()
+    })
+    watch(hostDarkMode, () => {
       darkModeChange.value++
       updateClasses()
     })
