@@ -13,6 +13,17 @@ function parseUnit(item: api.EnrichedItem | api.EnrichedGroupItem): string {
   return unit || ''
 }
 
+/**
+ * Whether an item is charted as a numeric value series, i.e. a Number item or a Group
+ * whose groupType is numeric. Dimmer is treated the same way.
+ */
+export function isNumberOrDimmer(item: api.EnrichedItem | api.EnrichedGroupItem): boolean {
+  // Groups report their members' type as groupType, plain items use type
+  const type = ('groupType' in item && item.groupType) || item.type
+
+  return type.startsWith('Number') || type === 'Dimmer'
+}
+
 export function getYAxis(
   item: api.EnrichedItem | api.EnrichedGroupItem,
   coordSettings: TimeCoordSettings | AggregateCoordSettings
