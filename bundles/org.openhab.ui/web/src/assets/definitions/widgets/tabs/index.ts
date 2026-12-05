@@ -4,7 +4,7 @@ import { WidgetDefinition, pt, pg } from '../helpers.ts'
 import { hideNavbarParam, hideSidebarIconParam, showFullscreenIconParam } from '../pageAppearance.ts'
 
 export const OhTabsPageDefinition = () =>
-  new WidgetDefinition('oh-tabs-page', 'Tabbed page', '').paramGroup(pg('appearance', 'Appearance'), [
+  new WidgetDefinition('oh-tabs-page', 'Tabbed page', 'Displays pages in a tabbed layout').paramGroup(pg('appearance', 'Appearance'), [
     hideNavbarParam(),
     hideSidebarIconParam(),
     showFullscreenIconParam()
