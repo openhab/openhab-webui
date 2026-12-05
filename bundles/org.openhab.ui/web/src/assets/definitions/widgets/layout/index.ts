@@ -5,6 +5,42 @@ import { VisibilityGroup, VisibilityParameters } from '../visibility.ts'
 import { hideNavbarParam, hideSidebarIconParam, showFullscreenIconParam } from '../pageAppearance.ts'
 import { svgEmbeddedGroup, svgEmbeddedParams } from '../svgEmbedded.ts'
 
+export const OhLayoutPageDefinition = () =>
+  new WidgetDefinition('oh-layout-page', 'Layout Page', 'Root component for responsive and fixed layout pages')
+    .paramGroup(pg('appearance', 'Appearance'), [hideNavbarParam(), hideSidebarIconParam(), showFullscreenIconParam()])
+    .params([
+      pt('label', 'Label', 'The user-facing page title'),
+      po('layoutType', 'Layout Type', 'Choose between a responsive layout and a fixed layout', [
+        { value: 'responsive', label: 'Responsive' },
+        { value: 'fixed', label: 'Fixed' }
+      ]).d('responsive'),
+      po('fixedType', 'Fixed Layout Type', 'Choose the layout used when Layout Type is Fixed', [
+        { value: 'grid', label: 'Grid' },
+        { value: 'canvas', label: 'Canvas' }
+      ]).v((_value, configuration) => configuration.layoutType === 'fixed'),
+      pn('colNum', 'Number of Columns', 'Number of columns in a fixed grid (default 16)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType !== 'canvas'
+      ),
+      pn('margin', 'Margin', 'Margin between fixed grid items and the screen (default 10)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType !== 'canvas'
+      ),
+      pb('verticalCompact', 'Vertical Compact', 'Automatically align fixed grid items from top to bottom (default false)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType !== 'canvas'
+      ),
+      pn('screenWidth', 'Screen Width', 'Width of a fixed layout in pixels (default 1280)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed'
+      ),
+      pn('screenHeight', 'Screen Height', 'Height of a fixed layout in pixels (default 720)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed'
+      ),
+      pb('scale', 'Scaling', 'Scale fixed layout content to the available screen width (default false)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed'
+      ),
+      pt('imageUrl', 'Image URL', 'Background image URL for a fixed canvas')
+        .c('url')
+        .v((_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType === 'canvas')
+    ])
+
 export function OhBlockDescription() {
   return new WidgetDefinition('oh-block', 'Layout Grid Block', 'A block in a grid layout').params([
     pt('title', 'Title', 'Title of the block, displayed above it')
@@ -39,15 +75,6 @@ export function OhMasonryDefinition() {
       { value: 'vue-masonry-css', label: 'vue-masonry-css' },
       { value: 'css-grid', label: 'CSS Grid (no library)' }
     ])
-  ])
-}
-
-/** Page-level settings of a responsive (non-fixed) layout page */
-export function OhResponsiveLayoutDefinition() {
-  return new WidgetDefinition('oh-layout-page', 'Responsive Layout', '').paramGroup(pg('appearance', 'Appearance'), [
-    hideNavbarParam(),
-    hideSidebarIconParam(),
-    showFullscreenIconParam()
   ])
 }
 
