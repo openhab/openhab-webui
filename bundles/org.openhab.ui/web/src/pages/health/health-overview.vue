@@ -1,7 +1,7 @@
 <template>
   <f7-page @page:afterin="onPageAfterIn">
     <f7-navbar>
-      <oh-nav-content title="Health Checks" back-link="Settings" back-link-url="/settings/" :f7router />
+      <oh-nav-content title="Health" back-link-url="/" :f7router />
     </f7-navbar>
 
     <f7-block class="block-narrow">
@@ -14,51 +14,21 @@
       </f7-col>
     </f7-block>
 
-    <f7-block v-if="orphanLinksCount || semanticsProblemCount" class="block-narrow">
+    <f7-block class="block-narrow">
       <f7-col>
         <f7-list media-list>
           <f7-list-item
-            v-if="orphanLinksCount"
+            v-for="check in checks"
+            :key="check.id"
             media-item
-            link="orphanlinks/"
-            title="Orphan Links"
-            :badge="orphanLinksCount > 0 ? orphanLinksCount : undefined"
-            :after="orphanLinksCount > 0 ? undefined : orphanLinksCount"
-            :badge-color="orphanLinksCount ? 'red' : 'theme-alt'"
-            :footer="objectsSubtitles.orphanLinks">
+            :link="check.link"
+            :title="check.title"
+            :badge="check.count > 0 ? check.count : undefined"
+            :after="check.count > 0 ? undefined : check.count"
+            :badge-color="check.count ? 'red' : 'theme-alt'"
+            :footer="check.subtitle">
             <template #media>
-              <f7-icon f7="link" color="gray" />
-            </template>
-          </f7-list-item>
-          <f7-list-item
-            v-if="semanticsProblemCount"
-            media-item
-            link="semantics/"
-            title="Semantic Model Conflicts"
-            :badge="semanticsProblemCount > 0 ? semanticsProblemCount : undefined"
-            :after="semanticsProblemCount > 0 ? undefined : semanticsProblemCount"
-            :badge-color="semanticsProblemCount ? 'red' : 'theme-alt'"
-            :footer="objectsSubtitles.semanticsProblems">
-            <template #media>
-              <f7-icon f7="list_bullet_indent" color="gray" />
-            </template>
-          </f7-list-item>
-        </f7-list>
-      </f7-col>
-    </f7-block>
-    <f7-block v-if="persistenceProblemsCount" class="block-narrow">
-      <f7-col>
-        <f7-list media-list>
-          <f7-list-item
-            media-item
-            link="persistence/"
-            title="Persistence Problems"
-            :badge="persistenceProblemsCount > 0 ? persistenceProblemsCount : undefined"
-            :after="persistenceProblemsCount > 0 ? undefined : persistenceProblemsCount"
-            :badge-color="persistenceProblemsCount ? 'red' : 'theme-alt'"
-            :footer="objectsSubtitles.persistenceProblems">
-            <template #media>
-              <f7-icon f7="link" color="gray" />
+              <f7-icon :f7="check.icon" color="gray" />
             </template>
           </f7-list-item>
         </f7-list>
@@ -77,10 +47,12 @@ export default {
   data() {
     return {
       objectsSubtitles: {
+        thingStatus: 'Things that are not online or have gone offline from time to time',
         orphanLinks: 'Items pointing to non-existent thing channels or vica versa',
         semanticsProblems: 'Issues with semantic model configuration',
         persistenceProblems: 'Persistence configurations missing items or strategies'
       },
+      thingStatusIssueCount: 0,
       orphanLinksCount: 0,
       semanticsProblemCount: 0,
       persistenceProblemsCount: 0,
@@ -93,6 +65,48 @@ export default {
   computed: {
     apiEndpoints() {
       return useRuntimeStore().apiEndpoints
+    },
+    checks() {
+      if (!this.apiEndpoints) return []
+      const runtimeStore = useRuntimeStore()
+      return [
+        {
+          id: 'things',
+          endpoint: 'health',
+          link: 'things/',
+          title: 'Thing Status',
+          icon: 'lightbulb',
+          count: this.thingStatusIssueCount,
+          subtitle: this.objectsSubtitles.thingStatus
+        },
+        {
+          id: 'orphanlinks',
+          endpoint: 'links',
+          link: 'orphanlinks/',
+          title: 'Orphan Links',
+          icon: 'link',
+          count: this.orphanLinksCount,
+          subtitle: this.objectsSubtitles.orphanLinks
+        },
+        {
+          id: 'semantics',
+          endpoint: 'items',
+          link: 'semantics/',
+          title: 'Semantic Model Conflicts',
+          icon: 'list_bullet_indent',
+          count: this.semanticsProblemCount,
+          subtitle: this.objectsSubtitles.semanticsProblems
+        },
+        {
+          id: 'persistence',
+          endpoint: 'persistence',
+          link: 'persistence/',
+          title: 'Persistence Problems',
+          icon: 'download_circle',
+          count: this.persistenceProblemsCount,
+          subtitle: this.objectsSubtitles.persistenceProblems
+        }
+      ].filter((check) => runtimeStore.apiEndpoint(check.endpoint))
     }
   },
   watch: {
@@ -103,6 +117,11 @@ export default {
   methods: {
     loadCounters() {
       if (!this.apiEndpoints) return
+      if (useRuntimeStore().apiEndpoint('health')) {
+        this.$oh.api.get('/rest/health/things').then((data) => {
+          this.thingStatusIssueCount = data.issueCount || 0
+        })
+      }
       if (useRuntimeStore().apiEndpoint('links')) {
         this.$oh.api.get('/rest/links/orphans').then((data) => {
           this.orphanLinksCount = data.length || 0
