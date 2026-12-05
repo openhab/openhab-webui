@@ -710,7 +710,7 @@ function resumeProcessing() {
       tableData.push(...batchLogs)
       batchLogs.length = 0
     }
-    
+
     const cap = autoScroll.value ? maxEntries.value : maxEntries.value * PAUSED_BUFFER_MULTIPLIER
     if (tableData.length > cap) {
       tableData.splice(0, tableData.length - cap)
