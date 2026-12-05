@@ -2,7 +2,6 @@
 import type { ConfigDescriptionParameterGroup } from '@/api'
 
 import { po, pt, pi, pb } from './helpers.ts'
-import { aggregationTypeOptions } from './chart/options.ts'
 
 export const normalizeActionList = (value: string | string[] | undefined): string[] => {
   if (value === undefined) return []
@@ -34,22 +33,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
   const actionKey = paramPrefix + 'action'
   const actionSelected = (configuration: Record<string, unknown>, ...actions: string[]) => hasAction(configuration, actionKey, ...actions)
   return [
-    po(paramPrefix + 'action', 'Action', 'Type of action to perform', [
-      { value: 'navigate', label: 'Navigate to page' },
-      { value: 'command', label: 'Send command' },
-      { value: 'toggle', label: 'Toggle Item' },
-      { value: 'options', label: 'Command options' },
-      { value: 'rule', label: 'Run scene, script or rule' },
-      { value: 'popup', label: 'Open popup' },
-      { value: 'popover', label: 'Open popover' },
-      { value: 'sheet', label: 'Open sheet' },
-      { value: 'photos', label: 'Open photo browser' },
-      { value: 'group', label: 'Group details' },
-      { value: 'analyzer', label: 'Analyze item(s)' },
-      { value: 'url', label: 'Navigate to external URL' },
-      { value: 'http', label: 'Send HTTP request' },
-      { value: 'variable', label: 'Set Variable' }
-    ]).m(),
+    po(paramPrefix + 'action', 'Action', 'Type of action to perform', 'action').m(),
     pt(paramPrefix + 'actionUrl', 'Action URL', 'URL to navigate to or to send HTTP request to')
       .c('url')
       .v((_value, configuration) => {
@@ -62,14 +46,11 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
     ).v((_value, configuration) => {
       return actionSelected(configuration, 'url')
     }),
-    po(paramPrefix + 'actionHttpMethod', 'HTTP Method', 'HTTP method to use for the request', [
-      { value: 'GET', label: 'GET' },
-      { value: 'POST', label: 'POST' },
-      { value: 'PUT', label: 'PUT' },
-      { value: 'DELETE', label: 'DELETE' }
-    ]).v((_value, configuration) => {
-      return actionSelected(configuration, 'http')
-    }),
+    po(paramPrefix + 'actionHttpMethod', 'HTTP Method', 'HTTP method to use for the request', 'actionHttpMethod').v(
+      (_value, configuration) => {
+        return actionSelected(configuration, 'http')
+      }
+    ),
     pt(paramPrefix + 'actionHttpBody', 'HTTP Body', 'Body to send with the request').v((_value, configuration) => {
       return actionSelected(configuration, 'http')
     }),
@@ -128,16 +109,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
       paramPrefix + 'actionPageTransition',
       'Transition Effect',
       'Use a specific <a class="external text-color-theme-alt" target="_blank" href="https://framework7.io/docs/view.html#custom-page-transitions">page transition animation</a>',
-      [
-        { value: 'f7-circle', label: 'Circle' },
-        { value: 'f7-cover', label: 'Cover' },
-        { value: 'f7-cover-v', label: 'Cover from bottom' },
-        { value: 'f7-dive', label: 'Dive' },
-        { value: 'f7-fade', label: 'Fade' },
-        { value: 'f7-flip', label: 'Flip' },
-        { value: 'f7-parallax', label: 'Parallax' },
-        { value: 'f7-push', label: 'Push' }
-      ]
+      'actionPageTransition'
     ).v((_value, configuration) => {
       return actionSelected(configuration, 'navigate')
     }),
@@ -184,13 +156,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
       paramPrefix + 'actionAnalyzerChartType',
       'Chart Type',
       'The initial analyzing period - dynamic or a predefined fixed period: day, week, month or year',
-      [
-        { value: '', label: 'Dynamic' },
-        { value: 'day', label: 'Day' },
-        { value: 'isoWeek', label: 'Week (starting on Mondays)' },
-        { value: 'month', label: 'Month' },
-        { value: 'year', label: 'Year' }
-      ]
+      'actionAnalyzerChartType'
     ).v((_value, configuration) => {
       return actionSelected(configuration, 'analyzer')
     }),
@@ -198,11 +164,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
       paramPrefix + 'actionAnalyzerCoordSystem',
       'Initial Coordinate System',
       'The initial coordinate system of the analyzer - time, aggregate or calendar (only time is supported for dynamic periods)',
-      [
-        { value: 'time', label: 'Time' },
-        { value: 'aggregate', label: 'Aggregate' },
-        { value: 'calendar', label: 'Calendar' }
-      ]
+      'actionAnalyzerCoordSystem'
     ).v((_value, configuration) => {
       return actionSelected(configuration, 'analyzer')
     }),
@@ -210,7 +172,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
       paramPrefix + 'actionAnalyzerAggregation',
       'Initial Aggregation',
       'The initial aggregation of the analyzer - ',
-      aggregationTypeOptions
+      'actionAnalyzerAggregation'
     ).v((_value, configuration) => {
       return actionSelected(configuration, 'analyzer') && configuration[paramPrefix + 'actionAnalyzerCoordSystem'] === 'aggregate'
     }),
