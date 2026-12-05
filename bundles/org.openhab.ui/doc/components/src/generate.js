@@ -7,6 +7,7 @@ import * as StdCellWidgets from '../../../web/src/assets/definitions/widgets/sta
 import * as LayoutWidgets from '../../../web/src/assets/definitions/widgets/layout/index.ts'
 import * as PlanWidgets from '../../../web/src/assets/definitions/widgets/plan/index.ts'
 import * as MapWidgets from '../../../web/src/assets/definitions/widgets/map/index.ts'
+import * as TabsWidgets from '../../../web/src/assets/definitions/widgets/tabs/index.ts'
 import { OhChartPageDefinition } from '../../../web/src/assets/definitions/widgets/chart/page.ts'
 import ChartWidgetsDefinitions from '../../../web/src/assets/definitions/widgets/chart/index.ts'
 import { OhLocationCardParameters, OhEquipmentCardParameters, OhPropertyCardParameters } from '../../../web/src/assets/definitions/widgets/home/index.ts'
@@ -19,6 +20,7 @@ const widgetLibraries = {
   LayoutWidgets,
   PlanWidgets,
   MapWidgets,
+  TabsWidgets,
   ChartWidgets: {
     OhChartPageDefinition,
     ...ChartWidgetsDefinitions
