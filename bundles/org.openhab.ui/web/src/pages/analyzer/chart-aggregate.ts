@@ -196,7 +196,13 @@ const aggregateCoordSystem: CoordSystem = {
     }
 
     slots.series = items
-      .filter((item) => item.type.startsWith('Number') || item.type === 'Dimmer' || item.type === 'Rollershutter')
+      .filter(
+        (item) =>
+          item.type.startsWith('Number') ||
+          item.type === 'Dimmer' ||
+          item.type === 'Rollershutter' ||
+          ('groupType' in item && (item.groupType?.startsWith('Number') || item.groupType === 'Dimmer'))
+      )
       .map((item) => {
         const seriesOptions = allSeriesOptions[item.name] as AggregateSeriesOptions
 
