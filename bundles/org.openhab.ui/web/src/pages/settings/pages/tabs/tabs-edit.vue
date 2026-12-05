@@ -136,7 +136,7 @@ const ConfigurableWidgets = { OhTabDefinition }
 export default {
   mixins: [PageDesignerMixin],
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     PageSettings,
     ConfigSheet,
     NotEditableNotice

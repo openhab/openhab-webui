@@ -500,7 +500,7 @@ export default {
     LogViewerEmbedded,
     SidebarAdminSubmenu,
     VoiceIndicator,
-    DeveloperDock: defineAsyncComponent(() => import(/* webpackChunkName: "admin-base" */ '@/components/developer/developer-dock.vue'))
+    DeveloperDock: defineAsyncComponent(() => import('@/components/developer/developer-dock.vue'))
   },
   setup() {
     const { locale, mergeLocaleMessage: globalMergeLocaleMessage } = useI18n({ useScope: 'global' })

@@ -159,7 +159,7 @@ import { useTabs } from '@/pages/useTabs'
 export default {
   mixins: [PageDesigner],
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     OhPlanPage,
     PageSettings,
     NotEditableNotice,

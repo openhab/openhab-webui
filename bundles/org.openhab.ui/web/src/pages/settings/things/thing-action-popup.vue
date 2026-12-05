@@ -115,7 +115,7 @@ import ConfigSheet from '@/components/config/config-sheet.vue'
 export default {
   components: {
     ConfigSheet,
-    'vue-qrcode': defineAsyncComponent(() => import(/* webpackChunkName: "vue-qrcode" */ 'vue-qrcode'))
+    'vue-qrcode': defineAsyncComponent(() => import('vue-qrcode'))
   },
   props: {
     thingUID: String,
