@@ -44,7 +44,7 @@
           <page-settings :page="page" :createMode="createMode" :f7router />
           <f7-col>
             <f7-block-footer class="padding-horizontal margin-bottom">
-              Note: After saving this page, you can view the page settings by clicking Settings at the bottom right corner of the screen,
+              Note: After saving this page, you can view the page settings by clicking Settings <f7-icon color="theme-alt" f7="gear_alt" /> at the bottom right corner of the screen,
               next to "Run mode"
             </f7-block-footer>
           </f7-col>
