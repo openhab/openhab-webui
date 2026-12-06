@@ -24,6 +24,7 @@
       </f7-nav-title>
       <f7-nav-right>
         <voice-button />
+        <top-status-bar />
         <developer-icons />
         <f7-link
           v-if="userStore.isAdmin()"
@@ -151,6 +152,7 @@ import { mapStores } from 'pinia'
 
 import OverviewTab from './home/overview-tab.vue'
 import ModelTab from './home/model-tab.vue'
+import TopStatusBar from '@/components/topbar/top-status-bar.vue'
 import DeveloperIcons from '@/components/developer/developer-icons.vue'
 import VoiceButton from '@/components/voice/voice-button.vue'
 import HomeCards from './home/homecards-mixin'
@@ -172,6 +174,7 @@ export default {
     OverviewTab,
     ModelTab,
     DeveloperIcons,
+    TopStatusBar,
     VoiceButton
   },
   data() {

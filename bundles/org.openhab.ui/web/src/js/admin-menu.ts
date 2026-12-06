@@ -144,6 +144,16 @@ const adminMenuItems: Record<AdminMenuSection, AdminMenuItemDefinition[]> = {
       isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'ui')
     },
     {
+      id: 'topbar',
+      kind: 'link',
+      titleKey: 'settings.topbar.title',
+      footerKey: 'settings.topbar.footer',
+      link: '/settings/topbar/',
+      icon: 'rectangle_split_3x1',
+      pageGroup: 'ui',
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'ui')
+    },
+    {
       id: 'sitemaps',
       kind: 'link',
       titleKey: 'settings.sitemaps.title',
