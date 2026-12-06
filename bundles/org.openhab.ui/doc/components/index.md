@@ -103,6 +103,14 @@ Refer to the [`oh-card` Style](./oh-card.html#style) documentation to learn abou
 | [`oh-masonry`](./oh-masonry.html) |  [Masonry Layout](./oh-masonry.html) | Arranges widgets automatically depending on the screen size |
 
 
+## Tabbed Pages & Tabs
+
+| Component | Name | Description |
+|--------|------|-------------|
+| [`oh-tabs-page`](./oh-tabs-page.html) |  [Tabbed page](./oh-tabs-page.html) | Displays pages in a tabbed layout |
+| [`oh-tab`](./oh-tab.html) |  [Tab](./oh-tab.html) | Displays a widget in a tab |
+
+
 ## Map Page & Markers
 
 | Component | Name | Description |
