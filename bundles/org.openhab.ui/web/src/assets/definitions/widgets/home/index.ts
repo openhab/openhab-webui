@@ -2,7 +2,7 @@ import { WidgetDefinition, pt, pi, pg, pb, pn } from '../helpers.ts'
 import { hideNavbarParam } from '../pageAppearance.ts'
 
 export const OhHomePageDefinition = () =>
-  new WidgetDefinition('oh-home-page', 'Home page', '').params([
+  new WidgetDefinition('oh-home-page', 'Home page', 'The root component for the openHAB home page').params([
     hideNavbarParam(),
     pb('simpleNavbarMobileDefault', 'Default to Simple Navbar on Mobile', 'Use the simple navbar by default on mobile devices'),
     pb('simpleNavbarDesktopDefault', 'Default to Simple Navbar on Desktop', 'Use the simple navbar by default on desktop devices'),
