@@ -2,10 +2,30 @@
 
 import { guardConfig, guardComponent, type ConfigGuardFn } from '@/types/widget-ts-template'
 
+export enum LayoutType {
+  responsive = 'responsive',
+  fixed = 'fixed'
+}
+
+export enum FixedType {
+  grid = 'grid',
+  canvas = 'canvas'
+}
+
 export interface Config {
   hideNavbar?: boolean
   hideSidebarIcon?: boolean
   showFullscreenIcon?: boolean
+  label?: string
+  layoutType?: LayoutType
+  fixedType?: FixedType
+  colNum?: number
+  margin?: number
+  verticalCompact?: boolean
+  screenWidth?: number
+  screenHeight?: number
+  scale?: boolean
+  imageUrl?: string
 }
 export interface Component {
   component: 'oh-layout-page'
