@@ -20,7 +20,9 @@
       :class="{ 'top-bar-chips-scroll': scrolling }"
       role="group"
       :aria-label="$t('topbar.label')"
-      @scroll.passive="updateArrows">
+      @scroll.passive="updateArrows"
+      @pointerdown="touch"
+      @wheel.passive="touch">
       <button
         v-for="chip in shown"
         :key="chip.id"
@@ -88,6 +90,8 @@
     font-variant-numeric tabular-nums
   .top-bar-chip
     display inline-flex
+    // a bare button is 100% wide in the stylesheet of the app
+    width auto
     align-items center
     gap 3px
     margin 0
@@ -111,8 +115,8 @@
     overflow-x auto
     overflow-y hidden
     scroll-snap-type x proximity
-    scroll-padding 0 28px
     overscroll-behavior-x contain
+    overflow-anchor none
     -webkit-overflow-scrolling touch
     touch-action pan-x
     scrollbar-width none
@@ -197,14 +201,17 @@ import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useUserStore } from '@/js/stores/useUserStore'
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 
-const props = defineProps<{
-  /** Shows this bar instead of the stored one, as a preview that does not react to taps. */
-  preview?: TopBarDefinition
-  /** Draws the bar in the flow of the page instead of in the top bar. */
-  inline?: boolean
-  /** Lays the preview out as a phone does, whatever the window. */
-  phone?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** Shows this bar instead of the stored one, as a preview that does not react to taps. */
+    preview?: TopBarDefinition
+    /** Draws the bar in the flow of the page instead of in the top bar. */
+    inline?: boolean
+    /** Lays the preview out as a phone does, whatever the window. */
+    phone?: boolean
+  }>(),
+  { preview: undefined, phone: undefined }
+)
 
 const { t } = useI18n()
 const states = useStatesStore()
@@ -220,6 +227,8 @@ const probe = ref<HTMLElement | null>(null)
 const canLeft = ref(false)
 const canRight = ref(false)
 const widths = ref<MeasuredWidths>({})
+// the row starts at its first chip until someone moves it
+let touched = false
 /** Whether the navbar around the bar is a large one that has not collapsed. */
 const largeNavbar = ref(true)
 let observer: ResizeObserver | null = null
@@ -300,8 +309,12 @@ const shown = computed(() => {
   return order.map((key) => resolved.value.find((c) => c.id === key)!)
 })
 const boxStyle = computed(() =>
-  props.inline ? undefined : { left: left.value + 'px', maxWidth: width.value + 'px', display: placed.value ? undefined : 'none' }
+  props.inline ? undefined : { left: left.value + 'px', maxWidth: width.value + 'px', display: enabled.value ? undefined : 'none' }
 )
+
+function touch() {
+  touched = true
+}
 
 function updateArrows() {
   const el = scroller.value
@@ -330,6 +343,7 @@ function measureChips() {
 function settle() {
   void nextTick(() => {
     measureChips()
+    if (!touched && scroller.value && scroller.value.scrollLeft !== 0) scroller.value.scrollLeft = 0
     updateArrows()
   })
 }
@@ -495,6 +509,9 @@ onMounted(() => {
   // other parts of the top bar settle after this one, and a phone turns
   measureSoon()
   window.addEventListener('resize', measureSoon)
+  // icon fonts that arrive late change the width of every chip
+  void document.fonts?.ready.then(settle)
+  document.fonts?.addEventListener('loadingdone', settle)
   window.addEventListener('orientationchange', measureSoon)
 })
 
@@ -502,6 +519,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   classObserver?.disconnect()
   window.removeEventListener('resize', measureSoon)
+  document.fonts?.removeEventListener('loadingdone', settle)
   window.removeEventListener('orientationchange', measureSoon)
   observer?.disconnect()
   release(consumer)
