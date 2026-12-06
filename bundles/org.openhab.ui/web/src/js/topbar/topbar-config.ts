@@ -40,19 +40,33 @@ export interface TopBarChip {
   color?: string
   showWhen?: ShowWhen
   showExpression?: string
-  /** Kept first when the bar is narrow: the lower the sooner. */
+  /** Kept first when the bar is narrow, and shown first on a phone: the lower the sooner. */
   priority?: number
+  /** On a phone, before every chip that is not pinned. */
+  phoneFirst?: boolean
   /** Who sees this chip, on top of who sees the bar; without it everyone who sees the bar. */
   audience?: Audience
   /** The standard action config of widgets. */
   [action: string]: unknown
 }
 
+export type ShowOn = 'home' | 'all'
+export type PhoneOverflow = 'scroll' | 'more'
+
 export interface TopBarDefinition {
   chips: TopBarChip[]
   /** Who sees the bar at all. */
   showTo?: Audience
+  /** Where: on the Home page only, or also in the regular navbar of other pages when there is room. */
+  showOn?: ShowOn
+  /** What a phone does with chips that do not fit: scroll sideways, or fold them into a "+N" chip. */
+  phoneOverflow?: PhoneOverflow
 }
+
+export const DEFAULT_SHOW_ON: ShowOn = 'all'
+export const DEFAULT_PHONE_OVERFLOW: PhoneOverflow = 'scroll'
+export const isShowOn = (v: unknown): v is ShowOn => v === 'home' || v === 'all'
+export const isPhoneOverflow = (v: unknown): v is PhoneOverflow => v === 'scroll' || v === 'more'
 
 export const DEFAULT_AUDIENCE: Audience = 'users'
 const AUDIENCES: Audience[] = ['all', 'users', 'admins']
@@ -106,6 +120,8 @@ export function chipFromConfig(config: Record<string, unknown> | undefined, inde
     else delete chip[key]
   }
   if (chip.audience !== undefined && !isAudience(chip.audience)) delete chip.audience
+  if (c.phoneFirst === true || c.phoneFirst === 'true') chip.phoneFirst = true
+  else delete chip.phoneFirst
   if (chip.kind === 'semantic' && !HOUSE_KINDS.some((k) => k.id === chip.preset)) delete chip.preset
   return chip
 }
@@ -115,10 +131,12 @@ export function definitionFromComponent(
 ): TopBarDefinition | null {
   const chips = component?.slots?.chips
   if (!Array.isArray(chips)) return null
-  const showTo = component?.config?.showTo
+  const { showTo, showOn, phoneOverflow } = component?.config ?? {}
   return {
     chips: chips.filter((c) => c && typeof c === 'object').map((c, i) => chipFromConfig(c.config as Record<string, unknown>, i)),
-    ...(isAudience(showTo) ? { showTo } : {})
+    ...(isAudience(showTo) ? { showTo } : {}),
+    ...(isShowOn(showOn) ? { showOn } : {}),
+    ...(isPhoneOverflow(phoneOverflow) ? { phoneOverflow } : {})
   }
 }
 
@@ -128,7 +146,13 @@ export function componentFromDefinition(definition: TopBarDefinition): RootUiCom
     uid: TOPBAR_UID,
     component: 'TopBar',
     tags: [],
-    config: definition.showTo && definition.showTo !== DEFAULT_AUDIENCE ? { showTo: definition.showTo } : {},
+    config: {
+      ...(definition.showTo && definition.showTo !== DEFAULT_AUDIENCE ? { showTo: definition.showTo } : {}),
+      ...(definition.showOn && definition.showOn !== DEFAULT_SHOW_ON ? { showOn: definition.showOn } : {}),
+      ...(definition.phoneOverflow && definition.phoneOverflow !== DEFAULT_PHONE_OVERFLOW
+        ? { phoneOverflow: definition.phoneOverflow }
+        : {})
+    },
     slots: {
       chips: definition.chips.map((chip) => ({
         component: 'TopBarChip',

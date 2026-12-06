@@ -3,7 +3,7 @@ import type { ConfigDescriptionParameterGroup } from '@/api'
 import { HOUSE_KINDS } from '@/js/topbar/house-status'
 
 import { actionGroup, actionParams } from './widgets/actions.ts'
-import { pg, pi, pn, po, pt, type Parameter } from './widgets/helpers.ts'
+import { pb, pg, pi, pn, po, pt, type Parameter } from './widgets/helpers.ts'
 
 const kindIs =
   (...kinds: string[]) =>
@@ -120,8 +120,11 @@ export const chipParameters = (): Parameter[] =>
     pn(
       'priority',
       'Priority',
-      'When the bar is too narrow, chips with the lower number stay and the others go behind a +N chip. Chips of equal priority keep their order.'
+      'The lowest numbers come first: on a phone they are the chips you see without swiping, and when the bar is too narrow they are the ones that stay. Chips of equal priority keep their order.'
     ).g('visibility'),
+    pb('phoneFirst', 'Phone: pin first', 'On a phone this chip comes before every chip that is not pinned, whatever its priority').g(
+      'visibility'
+    ),
 
     ...actionParams()
   ].map((p) => {

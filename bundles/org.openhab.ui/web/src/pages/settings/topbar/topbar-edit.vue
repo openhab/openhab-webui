@@ -26,7 +26,7 @@
                 <f7-button :active="phone" text="Phone" @click="phone = true" />
               </f7-segmented>
               <div class="topbar-preview" :class="{ 'topbar-preview-phone': phone }">
-                <top-status-bar :preview="draft" inline :key="'preview-' + phone" />
+                <top-status-bar :preview="draft" inline :phone="phone" :key="'preview-' + phone" />
                 <div v-if="!draft.chips.length" class="topbar-preview-empty">{{ $t('settings.topbar.empty') }}</div>
               </div>
               <f7-list>
@@ -38,6 +38,22 @@
                   <option value="all">{{ $t('settings.topbar.showTo.all') }}</option>
                   <option value="users">{{ $t('settings.topbar.showTo.users') }}</option>
                   <option value="admins">{{ $t('settings.topbar.showTo.admins') }}</option>
+                </f7-list-input>
+                <f7-list-input
+                  type="select"
+                  :label="$t('settings.topbar.showOn')"
+                  :value="draft.showOn ?? 'all'"
+                  @change="(e: Event) => setShowOn((e.target as HTMLSelectElement).value)">
+                  <option value="all">{{ $t('settings.topbar.showOn.all') }}</option>
+                  <option value="home">{{ $t('settings.topbar.showOn.home') }}</option>
+                </f7-list-input>
+                <f7-list-input
+                  type="select"
+                  :label="$t('settings.topbar.phoneOverflow')"
+                  :value="draft.phoneOverflow ?? 'scroll'"
+                  @change="(e: Event) => setPhoneOverflow((e.target as HTMLSelectElement).value)">
+                  <option value="scroll">{{ $t('settings.topbar.phoneOverflow.scroll') }}</option>
+                  <option value="more">{{ $t('settings.topbar.phoneOverflow.more') }}</option>
                 </f7-list-input>
                 <f7-list-item>
                   <span>{{ $t('settings.topbar.show') }}</span>
@@ -133,6 +149,7 @@
     border-radius 12px
     background var(--f7-list-strong-bg-color, var(--f7-card-bg-color))
     border 1px solid var(--f7-list-item-border-color)
+    --top-bar-fade var(--f7-list-strong-bg-color, var(--f7-card-bg-color))
     display flex
     align-items center
     &.topbar-preview-phone
@@ -172,6 +189,8 @@ import {
   defaultDefinition,
   newChip,
   type Audience,
+  type PhoneOverflow,
+  type ShowOn,
   PRESETS,
   type ChipKind,
   type TopBarChip,
@@ -277,6 +296,14 @@ function edit(chip: TopBarChip) {
 
 function setShowTo(value: string) {
   draft.value = { ...draft.value, showTo: value as Audience }
+}
+
+function setShowOn(value: string) {
+  draft.value = { ...draft.value, showOn: value as ShowOn }
+}
+
+function setPhoneOverflow(value: string) {
+  draft.value = { ...draft.value, phoneOverflow: value as PhoneOverflow }
 }
 
 function onChipUpdated() {
@@ -395,7 +422,12 @@ function fromYaml(): boolean {
 
 async function save() {
   if (currentTab.value === 'code' && !fromYaml()) return
-  const next: TopBarDefinition = { showTo: draft.value.showTo, chips: draft.value.chips.map((c, i) => chipFromConfig(c, i)) }
+  const next: TopBarDefinition = {
+    showTo: draft.value.showTo,
+    showOn: draft.value.showOn,
+    phoneOverflow: draft.value.phoneOverflow,
+    chips: draft.value.chips.map((c, i) => chipFromConfig(c, i))
+  }
   try {
     await saveDefinition(next, componentFromDefinition(next), hasStoredDefinition.value)
     dirty.value = false

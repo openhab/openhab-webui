@@ -47,6 +47,22 @@ describe('the stored component', () => {
     expect(component.slots?.chips[0].config).toEqual({ id: 'x', kind: 'item', item: 'Ping', colorRules: ['> 1 : red'] })
     expect(definitionFromComponent(component)?.chips[0]).toEqual({ id: 'x', kind: 'item', item: 'Ping', colorRules: ['> 1 : red'] })
   })
+  it('keeps where the bar shows, what a phone does with the overflow, and a pinned chip', () => {
+    const definition = {
+      showOn: 'home' as const,
+      phoneOverflow: 'more' as const,
+      chips: [chipFromConfig({ id: 'x', kind: 'item', item: 'Ping', phoneFirst: true }, 0)]
+    }
+    const component = componentFromDefinition(definition)
+    expect(component.config).toEqual({ showOn: 'home', phoneOverflow: 'more' })
+    expect(definitionFromComponent(component)).toEqual(definition)
+  })
+  it('stores nothing for the defaults and ignores values it does not know', () => {
+    expect(componentFromDefinition({ showOn: 'all', phoneOverflow: 'scroll', chips: [] }).config).toEqual({})
+    const read = definitionFromComponent({ config: { showOn: 'nowhere', phoneOverflow: 'x' }, slots: { chips: [] } })
+    expect(read).toEqual({ chips: [] })
+    expect('phoneFirst' in chipFromConfig({ phoneFirst: false }, 0)).toBe(false)
+  })
   it('has no definition when the component has no chips slot', () => {
     expect(definitionFromComponent({ slots: {} })).toBeNull()
     expect(definitionFromComponent(null)).toBeNull()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isCompact, planBar, type BarItem } from './topbar-plan'
+import { isCompact, isPhone, isTextual, phoneOrder, planBar, PHONE_BELOW_PX, type BarItem } from './topbar-plan'
 
 const item = (key: string, priority: number, value = '1', word = ''): BarItem => ({ key, value, word, priority })
 
@@ -60,5 +60,70 @@ describe('planBar', () => {
   it('counts a viewport under 520 px as compact', () => {
     expect(isCompact(390)).toBe(true)
     expect(isCompact(520)).toBe(false)
+  })
+})
+
+describe('planBar with measured widths', () => {
+  const four = ['a', 'b', 'c', 'd'].map((k, i) => item(k, i + 1, '12'))
+
+  it('fits as many chips as the real widths allow', () => {
+    // the estimate is about 45 px a chip on a phone, the real chips are 30 px
+    const estimated = planBar(four, 150, true)
+    const real = planBar(four, 150, true, { a: 30, b: 30, c: 30, d: 30 })
+    expect(estimated.hidden).toBeGreaterThan(0)
+    expect(real).toMatchObject({ hidden: 0 })
+    expect(real.keys.size).toBe(4)
+  })
+
+  it('counts the gaps and the more chip against the width', () => {
+    const plan = planBar(four, 100, true, { a: 30, b: 30, c: 30, d: 30 })
+    expect(plan.hidden).toBeGreaterThan(0)
+    const kept = plan.keys.size
+    expect(kept * 30 + (kept - 1) * 4 + 4 + 28).toBeLessThanOrEqual(100)
+  })
+
+  it('estimates a chip that was not measured', () => {
+    expect(planBar(four, 2000, true, { a: 30 }).keys.size).toBe(4)
+  })
+})
+
+describe('the order on a phone', () => {
+  it('lists the lowest priority numbers first and keeps the order of equal ones', () => {
+    const list = [item('x', 9), item('y', 2), item('z', 9), item('w', 1)]
+    expect(phoneOrder(list).map((i) => i.key)).toEqual(['w', 'y', 'x', 'z'])
+  })
+
+  it('puts pinned chips before everything else, in priority order among themselves', () => {
+    const list = [item('x', 1), { ...item('y', 20), pinned: true }, { ...item('z', 10), pinned: true }, item('w', 2)]
+    expect(phoneOrder(list).map((i) => i.key)).toEqual(['z', 'y', 'x', 'w'])
+  })
+
+  it('does not change the list it is given', () => {
+    const list = [item('b', 2), item('a', 1)]
+    phoneOrder(list)
+    expect(list.map((i) => i.key)).toEqual(['b', 'a'])
+  })
+
+  it('keeps a pinned chip when the +N layout has to drop chips', () => {
+    const list = [item('a', 1, '100'), item('b', 2, '100'), { ...item('c', 30, '100'), pinned: true }]
+    const plan = planBar(list, 90, true)
+    expect(plan.keys.has('c')).toBe(true)
+    expect(plan.keys.has('b')).toBe(false)
+  })
+})
+
+describe('phone and text values', () => {
+  it('is a phone under 768 px', () => {
+    expect(PHONE_BELOW_PX).toBe(768)
+    expect(isPhone(767)).toBe(true)
+    expect(isPhone(768)).toBe(false)
+  })
+
+  it('leaves a value without a digit to the icon', () => {
+    expect(isTextual('Online')).toBe(true)
+    expect(isTextual('Offline')).toBe(true)
+    expect(isTextual('21.1°')).toBe(false)
+    expect(isTextual('2.4 kW')).toBe(false)
+    expect(isTextual('')).toBe(false)
   })
 })
