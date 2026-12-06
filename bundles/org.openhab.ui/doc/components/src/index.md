@@ -60,7 +60,7 @@ source: https://github.com/openhab/openhab-webui/edit/main/bundles/org.openhab.u
 |--------|------|-------------|
 {ChartWidgets}
 
-## Home Page Cards
+## Home Page Components
 
 | Component | Name | Description |
 |--------|------|-------------|
