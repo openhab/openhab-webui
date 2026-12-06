@@ -29,10 +29,11 @@
 		}).then(checked).then(function(response) { return response.json(); });
 	}
 
-	function requestSession(method, token) {
+	function requestSession(method, token, body) {
 		return fetch(authPath, {
 			method: method,
 			headers: token ? { "X-OPENHAB-TOKEN": token } : {},
+			body: body,
 			redirect: "error"
 		}).then(checked);
 	}
@@ -41,8 +42,16 @@
 		if (signingOut || (previousRefreshToken !== null && localStorage.getItem(refreshKey) !== previousRefreshToken)) {
 			return Promise.resolve(false);
 		}
-		return requestSession("POST", data.access_token).then(function() {
-			if (previousRefreshToken !== null && localStorage.getItem(refreshKey) !== previousRefreshToken) {
+		return requestSession("POST", data.access_token).catch(function(status) {
+			if (status !== 401 || previousRefreshToken === null) {
+				throw status;
+			}
+			if (signingOut || localStorage.getItem(refreshKey) !== previousRefreshToken) {
+				return null;
+			}
+			return requestSession("POST", data.access_token, new URLSearchParams({ refresh_token: data.refresh_token }));
+		}).then(function(sessionResponse) {
+			if (!sessionResponse || (previousRefreshToken !== null && localStorage.getItem(refreshKey) !== previousRefreshToken)) {
 				return false;
 			}
 			localStorage.setItem(refreshKey, data.refresh_token);
@@ -53,6 +62,13 @@
 			refreshTimer = setTimeout(refresh, Math.max(1000, refreshDelay * 1000));
 			return true;
 		});
+	}
+
+	function reloadAfterRestore(restored) {
+		if (restored && document.getElementById("basic-login") && !sessionStorage.getItem(retryKey)) {
+			sessionStorage.setItem(retryKey, "true");
+			window.location.reload();
+		}
 	}
 
 	refresh = function() {
@@ -69,7 +85,7 @@
 			refresh_token: refreshToken
 		}).then(function(data) {
 			return installToken(data, refreshToken);
-		}).catch(function(status) {
+		}, function(status) {
 			if (signingOut || localStorage.getItem(refreshKey) !== refreshToken) {
 				return false;
 			}
@@ -81,7 +97,13 @@
 					return false;
 				}).catch(function() { return false; });
 			}
-			refreshTimer = setTimeout(refresh, 10000);
+			throw status;
+		}).catch(function() {
+			if (!signingOut && localStorage.getItem(refreshKey) === refreshToken) {
+				refreshTimer = setTimeout(function() {
+					refresh().then(reloadAfterRestore);
+				}, 10000);
+			}
 			return false;
 		}).finally(function() {
 			refreshing = null;
@@ -98,8 +120,17 @@
 	}
 
 	function openEventSource(url) {
-		var headers = authorizationHeaders(url);
-		return headers.Authorization ? new window.EventSourcePolyfill(url, { headers: headers }) : new EventSource(url);
+		if (authorizationHeaders(url).Authorization) {
+			return new window.EventSourcePolyfill(url, {
+				headers: {
+					// The polyfill reads the headers again on each connection attempt.
+					get Authorization() {
+						return accessToken ? "Bearer " + accessToken : "";
+					}
+				}
+			});
+		}
+		return new EventSource(url);
 	}
 
 	function finishLogin(callback) {
@@ -147,6 +178,7 @@
 			window.location.replace(appPath);
 		}).catch(function() {
 			signingOut = false;
+			refresh();
 			button.disabled = false;
 			document.getElementById("basic-logout-failed").hidden = false;
 		});
@@ -167,14 +199,7 @@
 			login.addEventListener("click", function() {
 				sessionStorage.setItem(returnKey, window.location.pathname + window.location.search);
 			});
-			if (!sessionStorage.getItem(retryKey)) {
-				ready.then(function(restored) {
-					if (restored) {
-						sessionStorage.setItem(retryKey, "true");
-						window.location.reload();
-					}
-				});
-			}
+			ready.then(reloadAfterRestore);
 		} else {
 			sessionStorage.removeItem(retryKey);
 		}

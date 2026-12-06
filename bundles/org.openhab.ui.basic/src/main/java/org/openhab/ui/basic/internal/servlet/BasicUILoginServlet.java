@@ -18,6 +18,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.Principal;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,6 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.core.auth.AuthenticatedUser;
+import org.openhab.core.auth.UserRegistry;
 import org.openhab.core.io.rest.auth.AuthFilter;
 import org.openhab.ui.basic.internal.render.PageRenderer;
 import org.openhab.ui.basic.render.RenderException;
@@ -41,6 +44,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.ws.rs.core.SecurityContext;
 
 /**
  * Starts the Core OAuth flow and associates the resulting access token with the Basic UI servlet session.
@@ -65,11 +69,14 @@ public class BasicUILoginServlet extends HttpServlet {
 
     private final AuthFilter authFilter;
     private final PageRenderer renderer;
+    private final UserRegistry userRegistry;
 
     @Activate
-    public BasicUILoginServlet(@Reference AuthFilter authFilter, @Reference PageRenderer renderer) {
+    public BasicUILoginServlet(@Reference AuthFilter authFilter, @Reference PageRenderer renderer,
+            @Reference UserRegistry userRegistry) {
         this.authFilter = authFilter;
         this.renderer = renderer;
+        this.userRegistry = userRegistry;
     }
 
     @Override
@@ -124,27 +131,45 @@ public class BasicUILoginServlet extends HttpServlet {
         }
 
         String token = request.getHeader(TOKEN_HEADER);
-        if (token == null || !BasicUIAccess.isAllowed(authFilter, token)) {
+        SecurityContext context = token == null ? null : BasicUIAccess.getTokenContext(authFilter, token);
+        if (token == null || context == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
 
         HttpSession session = request.getSession(false);
-        if (session == null) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
-        }
-        if (session.getAttribute(TOKEN_ATTRIBUTE) == null) {
-            if (!(session.getAttribute(LOGIN_ATTRIBUTE) instanceof LoginAttempt attempt) || !attempt.used().get()
-                    || Instant.now().isAfter(attempt.expiresAt())) {
+        if (session == null || session.getAttribute(TOKEN_ATTRIBUTE) == null) {
+            if (!hasCompletedLogin(session) && !canRestoreSession(request, context)) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 return;
+            }
+            if (session == null) {
+                session = request.getSession();
             }
             request.changeSessionId();
         }
         session.setAttribute(TOKEN_ATTRIBUTE, token);
         session.removeAttribute(LOGIN_ATTRIBUTE);
         response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+    }
+
+    private static boolean hasCompletedLogin(@Nullable HttpSession session) {
+        return session != null && session.getAttribute(LOGIN_ATTRIBUTE) instanceof LoginAttempt attempt
+                && attempt.used().get() && !Instant.now().isAfter(attempt.expiresAt());
+    }
+
+    private boolean canRestoreSession(HttpServletRequest request, SecurityContext context) {
+        String refreshToken = request.getParameter("refresh_token");
+        Principal principal = context.getUserPrincipal();
+        if (refreshToken == null || principal == null
+                || !(userRegistry.get(principal.getName()) instanceof AuthenticatedUser user)) {
+            return false;
+        }
+
+        // Core can revoke the refresh token while the associated access token is still valid.
+        String clientId = request.getRequestURL().toString();
+        return user.getSessions().stream().anyMatch(
+                session -> clientId.equals(session.getClientId()) && refreshToken.equals(session.getRefreshToken()));
     }
 
     @Override
@@ -167,7 +192,7 @@ public class BasicUILoginServlet extends HttpServlet {
     static boolean hasSession(AuthFilter authFilter, HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         return session != null && session.getAttribute(TOKEN_ATTRIBUTE) instanceof String token
-                && BasicUIAccess.isAllowed(authFilter, token);
+                && BasicUIAccess.getTokenContext(authFilter, token) != null;
     }
 
     private static boolean isSameOrigin(HttpServletRequest request) {

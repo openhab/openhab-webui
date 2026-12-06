@@ -42,11 +42,12 @@ final class BasicUIAccess {
         }
     }
 
-    static boolean isAllowed(AuthFilter authFilter, String token) {
+    static @Nullable SecurityContext getTokenContext(AuthFilter authFilter, String token) {
         try {
-            return hasUserRole(authFilter.getSecurityContext(token));
+            SecurityContext context = authFilter.getSecurityContext(token);
+            return hasUserRole(context) ? context : null;
         } catch (AuthenticationException | IllegalArgumentException e) {
-            return false;
+            return null;
         }
     }
 

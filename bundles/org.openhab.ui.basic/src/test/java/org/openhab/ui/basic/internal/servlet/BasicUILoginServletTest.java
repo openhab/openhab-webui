@@ -23,12 +23,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.openhab.core.auth.AuthenticatedUser;
 import org.openhab.core.auth.Role;
+import org.openhab.core.auth.UserRegistry;
+import org.openhab.core.auth.UserSession;
 import org.openhab.core.io.rest.auth.AuthFilter;
 import org.openhab.ui.basic.internal.render.PageRenderer;
 
@@ -50,7 +54,8 @@ class BasicUILoginServletTest {
     private final Map<String, Object> attributes = new HashMap<>();
     private final AuthFilter filter = mock(AuthFilter.class);
     private final PageRenderer renderer = mock(PageRenderer.class);
-    private final BasicUILoginServlet servlet = new BasicUILoginServlet(filter, renderer);
+    private final UserRegistry userRegistry = mock(UserRegistry.class);
+    private final BasicUILoginServlet servlet = new BasicUILoginServlet(filter, renderer, userRegistry);
     private final HttpSession session = mock(HttpSession.class);
 
     private HttpServletRequest request() {
@@ -159,5 +164,47 @@ class BasicUILoginServletTest {
         HttpServletResponse staleRefresh = mock(HttpServletResponse.class);
         servlet.doPost(request, staleRefresh);
         verify(staleRefresh).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    }
+
+    @Test
+    void restoresAnExpiredServletSessionOnlyWithAnActiveBasicUiGrant() throws Exception {
+        HttpServletRequest request = request();
+        when(request.getSession(false)).thenReturn(null);
+        when(request.getHeader("Origin")).thenReturn(ORIGIN);
+        when(request.getHeader("X-OPENHAB-TOKEN")).thenReturn("access-token");
+        when(request.getParameter("refresh_token")).thenReturn("refresh-token");
+
+        SecurityContext context = mock(SecurityContext.class);
+        when(context.isUserInRole(Role.USER)).thenReturn(true);
+        when(context.getUserPrincipal()).thenReturn(() -> "user");
+        when(filter.getSecurityContext("access-token")).thenReturn(context);
+
+        AuthenticatedUser user = mock(AuthenticatedUser.class);
+        when(userRegistry.get("user")).thenReturn(user);
+        String otherClient = ORIGIN + "/other-client";
+        when(user.getSessions()).thenReturn(
+                List.of(new UserSession("other-session", "refresh-token", otherClient, otherClient, "user")));
+        HttpServletResponse wrongClient = mock(HttpServletResponse.class);
+        servlet.doPost(request, wrongClient);
+        verify(wrongClient).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        verify(request, never()).getSession();
+
+        String clientId = ORIGIN + BasicUILoginServlet.PATH;
+        when(user.getSessions())
+                .thenReturn(List.of(new UserSession("basic-ui-session", "refresh-token", clientId, clientId, "user")));
+        HttpServletResponse restored = mock(HttpServletResponse.class);
+        servlet.doPost(request, restored);
+        verify(restored).setStatus(HttpServletResponse.SC_NO_CONTENT);
+        verify(request).getSession();
+        verify(request).changeSessionId();
+        when(request.getSession(false)).thenReturn(session);
+        assertTrue(BasicUILoginServlet.hasSession(filter, request));
+
+        when(user.getSessions()).thenReturn(List.of());
+        servlet.doDelete(request, mock(HttpServletResponse.class));
+        HttpServletResponse revoked = mock(HttpServletResponse.class);
+        servlet.doPost(request, revoked);
+        verify(revoked).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        assertFalse(BasicUILoginServlet.hasSession(filter, request));
     }
 }
