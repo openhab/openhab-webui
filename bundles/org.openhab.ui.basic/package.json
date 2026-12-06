@@ -7,6 +7,7 @@
     "build:dev": "gulp dev"
   },
   "dependencies": {
+    "event-source-polyfill": "^1.0.31",
     "framework7-icons": "^5.0.5",
     "gulp": "^5.0.0",
     "gulp-eslint": "^6.0.0",
