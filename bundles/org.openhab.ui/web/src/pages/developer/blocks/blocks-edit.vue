@@ -140,9 +140,9 @@ import { useThrottleFn } from '@vueuse/core'
 
 export default {
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
-    BlocklyEditor, // 'blockly-editor': () => import(/* webpackChunkName: "blockly-editor" */ '@/components/config/controls/blockly-editor.vue'),
-    BlockPreview, // 'block-preview': () => import(/* webpackChunkName: "blockly-editor" */ './block-preview.vue')
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
+    BlocklyEditor, // 'blockly-editor': () => import('@/components/config/controls/blockly-editor.vue'),
+    BlockPreview, // 'block-preview': () => import('./block-preview.vue')
     NotEditableNotice
   },
   props: {

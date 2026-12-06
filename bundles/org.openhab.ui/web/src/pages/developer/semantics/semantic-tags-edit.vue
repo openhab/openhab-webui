@@ -421,7 +421,7 @@ import { showToast, showAlertDialog } from '@/js/dialog-promises'
 export default {
   components: {
     SemanticsTreeview,
-    CodeEditor: defineAsyncComponent(() => import(/* webpackChunkName: "code-editor" */ '@/components/config/controls/code-editor.vue'))
+    CodeEditor: defineAsyncComponent(() => import('@/components/config/controls/code-editor.vue'))
   },
   props: {
     f7router: Object

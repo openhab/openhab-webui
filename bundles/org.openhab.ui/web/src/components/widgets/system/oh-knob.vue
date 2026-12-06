@@ -22,7 +22,7 @@ export default {
   mixins: [slideMixin],
   components: {
     // See https://roundsliderui.com/document.html for docs
-    RoundSlider: defineAsyncComponent(() => import(/* webpackChunkName: "vue-round-slider" */ 'vue-three-round-slider'))
+    RoundSlider: defineAsyncComponent(() => import('vue-three-round-slider'))
   },
   props: {
     context: Object

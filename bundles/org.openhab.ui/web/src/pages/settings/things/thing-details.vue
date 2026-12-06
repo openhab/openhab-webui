@@ -436,7 +436,7 @@ export default {
     ChannelList,
     ThingGeneralSettings,
     NotEditableNotice,
-    CodeEditor: defineAsyncComponent(() => import(/* webpackChunkName: "code-editor" */ '@/components/config/controls/code-editor.vue'))
+    CodeEditor: defineAsyncComponent(() => import('@/components/config/controls/code-editor.vue'))
   },
   props: {
     thingId: String,

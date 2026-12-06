@@ -165,7 +165,7 @@ import { useViewArea } from '@/js/composables/useViewArea.ts'
 export default {
   mixins: [PageDesigner],
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     OhMapPage,
     PageSettings,
     NotEditableNotice,

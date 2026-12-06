@@ -13,7 +13,7 @@ export default {
     f7route: Object
   },
   components: {
-    analyzer: defineAsyncComponent(() => import(/* webpackChunkName: "analyzer" */ './analyzer.vue'))
+    analyzer: defineAsyncComponent(() => import('./analyzer.vue'))
   }
 }
 </script>
