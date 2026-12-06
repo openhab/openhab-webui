@@ -9,7 +9,7 @@
           class="searchbar-things"
           :init="initSearchbar"
           search-container=".binding-list"
-          search-in=".item-title, .item-header, .item-footer"
+          search-in=".item-title, .item-header, .item-footer, .binding-id-search"
           :disable-button="!theme.aurora" />
       </f7-subnavbar>
     </f7-navbar>
@@ -53,6 +53,7 @@
               <template #after>
                 <f7-icon f7="info_circle" style="margin-left: 4px" :tooltip="binding.uid" />
               </template>
+              <span class="binding-id-search">{{ binding.id }}</span>
             </f7-list-item>
           </f7-list>
         </group-box>
@@ -75,6 +76,8 @@
 
 <style lang="stylus">
 .binding-list
+  .binding-id-search
+    display none
   .logo-square
     background white
     border-radius 10%
