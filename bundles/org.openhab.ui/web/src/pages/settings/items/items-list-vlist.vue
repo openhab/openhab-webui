@@ -31,6 +31,14 @@
         @copy="copySelected" />
     </f7-toolbar>
 
+    <f7-list-index
+      v-if="ready && items.length > 0"
+      v-show="!$device.desktop && indexLetters.length > 1"
+      :indexes="indexLetters"
+      :scroll-list="false"
+      :label="true"
+      @listindex:select="onIndexSelect" />
+
     <f7-block class="block-narrow margin-top-half">
       <f7-col>
         <div>
@@ -298,6 +306,9 @@ export default {
   computed: {
     selectedDeletable() {
       return new Set(this.items.filter((item) => this.selection.selected.has(item.name) && item.editable).map((item) => item.name))
+    },
+    indexLetters() {
+      return [...new Set(this.search.filteredResults.map((result) => this.indexKey(result.item)))]
     }
   },
   methods: {
@@ -368,6 +379,23 @@ export default {
     stopEventSource() {
       this.$oh.sse.close(this.eventSource)
       this.eventSource = null
+    },
+    indexKey(item) {
+      // same key as the sort order in load(): label, else name
+      return (item.label || item.name).charAt(0).toLocaleUpperCase()
+    },
+    onIndexSelect(letter) {
+      const f7VirtualList = this.$refs.itemsList?.$el.f7VirtualList
+      if (!f7VirtualList) return
+      const index = f7VirtualList.items.findIndex(({ item }) => this.indexKey(item) === letter)
+      if (index < 0) return
+      // Not f7VirtualList.scrollToItem(): it takes the list position from offsetTop, which is relative to the
+      // surrounding block here, not to the scrolling page content, and so stops about one row short.
+      const scrollEl = f7VirtualList.scrollableParentEl
+      const listTop = f7VirtualList.el.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop
+      let itemTop = 0
+      for (let i = 0; i < index; i++) itemTop += f7VirtualList.heights[i]
+      f7VirtualList.render(true, listTop + itemTop - parseInt(getComputedStyle(scrollEl).paddingTop, 10))
     },
     renderExternal(vl, vlData) {
       this.vlData = vlData
