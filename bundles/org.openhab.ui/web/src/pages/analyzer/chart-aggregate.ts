@@ -1,4 +1,4 @@
-import { getYAxis, renderValueAxis, renderVisualMap, toPrimitiveMarkers } from './analyzer-helpers.ts'
+import { getYAxis, isNumberOrDimmer, renderValueAxis, renderVisualMap, toPrimitiveMarkers } from './analyzer-helpers.ts'
 
 import {
   OhAggregateSeries,
@@ -84,11 +84,7 @@ const aggregateCoordSystem: CoordSystem = {
       valueAxisIndex: 0
     }
 
-    if (
-      item.type.startsWith('Number') ||
-      item.type === 'Dimmer' ||
-      ('groupType' in item && (item.groupType?.startsWith('Number') || item.groupType === 'Dimmer'))
-    ) {
+    if (isNumberOrDimmer(item)) {
       options.aggregation = seriesOptions.aggregation || OhAggregateSeries.AggregationFunction.average
 
       if (aggregateCoordSettings.dimensions === 2) {
@@ -196,13 +192,7 @@ const aggregateCoordSystem: CoordSystem = {
     }
 
     slots.series = items
-      .filter(
-        (item) =>
-          item.type.startsWith('Number') ||
-          item.type === 'Dimmer' ||
-          item.type === 'Rollershutter' ||
-          ('groupType' in item && (item.groupType?.startsWith('Number') || item.groupType === 'Dimmer'))
-      )
+      .filter((item) => isNumberOrDimmer(item) || item.type === 'Rollershutter')
       .map((item) => {
         const seriesOptions = allSeriesOptions[item.name] as AggregateSeriesOptions
 
