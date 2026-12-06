@@ -44,8 +44,8 @@
           <page-settings :page="page" :createMode="createMode" :f7router />
           <f7-col>
             <f7-block-footer class="padding-horizontal margin-bottom">
-              Note: After saving this page, you can view the page settings by clicking Settings <f7-icon color="theme-alt" f7="gear_alt" /> at the bottom right corner of the screen,
-              next to "Run mode"
+              Note: After saving this page, you can view the page settings by clicking Settings
+              <f7-icon color="theme-alt" f7="gear_alt" /> at the bottom right corner of the screen, next to "Run mode"
             </f7-block-footer>
           </f7-col>
         </f7-block>
@@ -123,19 +123,17 @@
                 <f7-link popup-close>Close</f7-link>
               </f7-nav-right>
             </f7-navbar>
-            <f7-block class="block-narrow">
-              <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
-            </f7-block>
-            <f7-block class="block-narrow no-margin-top">
-              <config-sheet
-                title="Layout Page Configuration"
-                :parameterGroups="layoutPageDefinition.props.parameterGroups || []"
-                :parameters="layoutPageDefinition.props.parameters || []"
-                :configuration="page.config"
-                :f7router
-                :read-only="!isEditable"
-                @updated="dirty = true" />
-            </f7-block>
+
+            <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
+
+            <config-sheet
+              title="Layout Page Configuration"
+              :parameterGroups="layoutPageDefinition.props.parameterGroups || []"
+              :parameters="layoutPageDefinition.props.parameters || []"
+              :configuration="page.config"
+              :f7router
+              :read-only="!isEditable"
+              @updated="dirty = true" />
           </f7-page>
         </f7-popup>
       </f7-tab>
