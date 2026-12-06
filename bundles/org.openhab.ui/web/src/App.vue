@@ -270,6 +270,7 @@
           @toggle-fullscreen="toggleLogDockFullscreen" />
       </div>
     </Teleport>
+    <top-bar-sheet v-if="ready" />
   </f7-app>
 </template>
 
@@ -462,6 +463,7 @@ import LogViewerEmbedded from '@/pages/developer/log-viewer/log-viewer-embedded.
 import { getPageIcon } from '@/pages/page-type'
 import EmptyStatePlaceholder from '@/components/empty-state-placeholder.vue'
 import SidebarAdminSubmenu from '@/components/navigation/sidebar-admin-submenu.vue'
+import TopBarSheet from '@/components/topbar/top-bar-sheet.vue'
 import VoiceIndicator from '@/components/voice/voice-indicator.vue'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
@@ -495,6 +497,7 @@ const dayjsLocalesGlob = import.meta.glob('../node_modules/dayjs/esm/locale/*.js
 export default {
   mixins: [auth, connectionHealth, sseEvents],
   components: {
+    TopBarSheet,
     EmptyStatePlaceholder,
     PanelRight,
     LogViewerEmbedded,
