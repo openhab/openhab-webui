@@ -16,7 +16,7 @@
                 info="Required. Note: cannot be changed after the creation"
                 input-id="input"
                 :pattern="uidPattern"
-                :error-message="`Invalid ${type} UID. It can't contain '/', '\' or have leading or trailing whitespace`"
+                :error-message="`Invalid ${type} UID. It can't contain '/', '\\' or have leading or trailing whitespace`"
                 @input="rule.uid = $event.target.value || undefined"
                 clear-button>
                 <template #inner>

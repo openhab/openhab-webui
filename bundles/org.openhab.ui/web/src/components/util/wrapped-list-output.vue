@@ -3,7 +3,7 @@
   to prevent Framework7's list parser from crashing on custom components.
 -->
 <template>
-  <f7-list-input class="wrapped-list-output" type="text" :input="false" v-bind="$attrs">
+  <f7-list-input class="wrapped-list-output" type="text" :input="false" :label="label" v-bind="$attrs">
     <template #input>
       <span class="text-content">
         {{ value }}
