@@ -165,11 +165,11 @@
 </style>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { normalizeActionList } from '@/assets/definitions/widgets/actions'
-import { useStatesStore } from '@/js/stores/useStatesStore'
+import { useStatesStore, type ItemState } from '@/js/stores/useStatesStore'
 import { useWidgetAction, type WidgetActionConfig } from '@/components/widgets/useWidgetAction'
 import { useWidgetExpression } from '@/components/widgets/useWidgetExpression'
 import type { WidgetContext } from '@/components/widgets/types'
@@ -195,7 +195,17 @@ import {
   semanticEntries,
   update
 } from '@/js/topbar/topbar-live'
-import { isCompact, isPhone, isTextual, phoneOrder, planBar, REGULAR_NAVBAR_FROM_PX, type MeasuredWidths } from '@/js/topbar/topbar-plan'
+import { createStateThrottle, layoutSignature, stableChips, stablePlan } from '@/js/topbar/topbar-quiet'
+import {
+  isCompact,
+  isPhone,
+  type BarPlan,
+  isTextual,
+  phoneOrder,
+  planBar,
+  REGULAR_NAVBAR_FROM_PX,
+  type MeasuredWidths
+} from '@/js/topbar/topbar-plan'
 import { namesOf, resolveChips, type ResolveEnv, type ResolvedChip } from '@/js/topbar/topbar-resolve'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useUserStore } from '@/js/stores/useUserStore'
@@ -235,17 +245,21 @@ let observer: ResizeObserver | null = null
 let classObserver: MutationObserver | null = null
 
 const UNDEFINED_STATE = { state: '-', type: '-' }
-// what expressions and the toggle action see as `items`: the states the bar has, never a new subscription of the page
-const itemsView = new Proxy(
-  {},
-  { get: (_target, name) => (typeof name === 'string' ? (states.itemStates.get(name) ?? UNDEFINED_STATE) : undefined) }
-)
-const context = (chip?: TopBarChip) =>
+// what the chips show: the state of each Item as of its last visual update, at most one a second. Modbus Items report several
+// times a second, and a bar that redraws and re-measures that often flickers; the page's own store keeps the latest state.
+const shownStates = shallowReactive(new Map<string, ItemState>())
+const throttle = createStateThrottle<ItemState>((name, state) => shownStates.set(name, state), { paused: () => document.hidden })
+// what expressions see as `items`: the states the chips show; the toggle action reads the latest
+const viewOf = (read: (name: string) => ItemState | undefined) =>
+  new Proxy({}, { get: (_target, name) => (typeof name === 'string' ? (read(name) ?? UNDEFINED_STATE) : undefined) })
+const itemsView = viewOf((name) => shownStates.get(name))
+const freshView = viewOf((name) => states.itemStates.get(name))
+const context = (chip?: TopBarChip, fresh = false) =>
   ({
     component: { component: 'TopBarChip', config: chip ?? {} },
     config: chip ?? {},
     props: {},
-    store: itemsView
+    store: fresh ? freshView : itemsView
   }) as unknown as WidgetContext
 const { performAction } = useWidgetAction(
   toRef(() => context()),
@@ -271,11 +285,11 @@ const needsModel = computed(() => chips.value.some((c) => c.kind === 'semantic')
 
 const summary = computed(() => {
   if (!needsModel.value) return null
-  return summarize(semanticEntries.value, (name) => states.itemStates.get(name)?.state)
+  return summarize(semanticEntries.value, (name) => shownStates.get(name)?.state)
 })
 
 const env = computed<ResolveEnv>(() => ({
-  state: (name) => states.itemStates.get(name),
+  state: (name) => shownStates.get(name),
   members: groupMembers,
   allowed: (audience) => inAudience(audience, viewer.value),
   denied: isDenied,
@@ -287,7 +301,10 @@ const env = computed<ResolveEnv>(() => ({
   text: (key, params, plural) => (plural === undefined ? t(key, params ?? {}) : t(key, params ?? {}, plural))
 }))
 
-const resolved = computed<ResolvedChip[]>(() => (enabled.value ? resolveChips(chips.value, env.value) : []))
+// the same chips (and the same list) while nothing a chip shows has changed, so that a refresh redraws nothing
+const resolved = computed<readonly ResolvedChip[]>((previous) =>
+  stableChips(previous ?? [], enabled.value ? resolveChips(chips.value, env.value) : [])
+)
 const compact = computed(() => props.phone ?? isCompact(viewport.value))
 const phoneLayout = computed(() => props.phone ?? isPhone(viewport.value))
 // a phone swipes through the chips, in the order of their priority, unless the bar is set to fold them into "+N"
@@ -298,10 +315,13 @@ const iconOnly = (chip: ResolvedChip) => compact.value && !!chip.icon && isTextu
 const items = computed(() =>
   resolved.value.map((c) => ({ key: c.id, value: c.value, word: c.word, priority: c.priority, pinned: !!c.chip.phoneFirst }))
 )
-const plan = computed(() =>
-  width.value > 0 && !scrolling.value
-    ? planBar(items.value, width.value, compact.value, widths.value)
-    : { keys: new Set<string>(), words: false, hidden: 0 }
+const plan = computed<BarPlan>((previous) =>
+  stablePlan(
+    previous ?? null,
+    width.value > 0 && !scrolling.value
+      ? planBar(items.value, width.value, compact.value, widths.value)
+      : { keys: new Set<string>(), words: false, hidden: 0 }
+  )
 )
 const shown = computed(() => {
   if (!scrolling.value) return resolved.value.filter((c) => plan.value.keys.has(c.id))
@@ -316,6 +336,9 @@ function touch() {
   touched = true
 }
 
+// the chips are measured again when their layout changes, not when a value only changes its digits
+const layout = computed(() => layoutSignature(resolved.value, iconOnly))
+
 function updateArrows() {
   const el = scroller.value
   canLeft.value = !!el && el.scrollLeft > 2
@@ -325,6 +348,7 @@ function updateArrows() {
 function page(direction: -1 | 1) {
   const el = scroller.value
   if (!el) return
+  touch()
   el.scrollBy({ left: direction * Math.max(60, el.clientWidth - 56), behavior: 'smooth' })
 }
 
@@ -347,7 +371,7 @@ function settle() {
     updateArrows()
   })
 }
-watch([resolved, scrolling, compact, width], settle, { flush: 'post' })
+watch([layout, scrolling, compact, width], settle, { flush: 'post' })
 watch(scroller, (el) => {
   if (el) observer?.observe(el)
 })
@@ -376,11 +400,30 @@ watch(
   { immediate: true }
 )
 
+// the states of the Items the chips need go through the throttle; only a state that is not the last one given is passed on
+const given = new Map<string, ItemState>()
+watch(
+  () => need.value.names.map((name) => [name, states.itemStates.get(name)] as const),
+  (list) => {
+    for (const [name, state] of list) {
+      if (!state || given.get(name) === state) continue
+      given.set(name, state)
+      throttle.push(name, state)
+    }
+  },
+  { immediate: true }
+)
+// a page that was in the background shows the latest states at once when it is back
+const onVisible = () => {
+  if (!document.hidden) throttle.flush()
+}
+document.addEventListener('visibilitychange', onVisible)
+
 function activate(chip: ResolvedChip, event: Event) {
   if (props.preview) return
   const config = chip.chip
   if (normalizeActionList(config.action as string | string[] | undefined).length) {
-    performAction(event, '', context(config), config as WidgetActionConfig)
+    performAction(event, '', context(config, true), config as WidgetActionConfig)
     return
   }
   if (config.kind === 'semantic' && config.preset) {
@@ -516,6 +559,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible)
+  throttle.dispose()
   cancelAnimationFrame(frame)
   classObserver?.disconnect()
   window.removeEventListener('resize', measureSoon)
