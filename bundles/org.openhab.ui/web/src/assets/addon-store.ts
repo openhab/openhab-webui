@@ -22,6 +22,19 @@ export const AddonTitles: Record<AddonType, string> = {
   voice: 'Voice & Speech'
 }
 
+/**
+ * Maps add-on types to the folder names used below `/addons/` on the website and in the docs source.
+ */
+export const AddonDocPaths: Record<AddonType, string> = {
+  binding: 'bindings',
+  automation: 'automation',
+  transformation: 'transformations',
+  persistence: 'persistence',
+  ui: 'ui',
+  misc: 'integrations',
+  voice: 'voice'
+}
+
 export const AddonSuggestionLabels: Record<string, { title: string; subtitle: string }> = {
   binding: {
     title: 'Suggested Bindings',
