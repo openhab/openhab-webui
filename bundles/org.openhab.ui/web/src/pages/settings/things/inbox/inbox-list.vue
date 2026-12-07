@@ -3,7 +3,10 @@
     <f7-navbar>
       <oh-nav-content title="Inbox" back-link="Things" back-link-url="/settings/things/" :f7router>
         <template #right>
-          <f7-link icon-md="material:done_all" @click="toggleCheck()" :text="!theme.md ? (showCheckboxes ? 'Done' : 'Select') : ''" />
+          <f7-link
+            icon-md="material:done_all"
+            @click="selection.toggleSelectionMode()"
+            :text="!theme.md ? (selection.selectionMode ? 'Done' : 'Select') : ''" />
         </template>
       </oh-nav-content>
       <f7-subnavbar v-show="initSearchbar" :inner="false">
@@ -13,102 +16,50 @@
           class="searchbar-inbox"
           :init="initSearchbar"
           custom-search
-          @searchbar:search="search"
-          @searchbar:clear="clearSearch"
+          v-model:value="searchQuery"
+          @change="searchQuery = $event.target.value"
           :disable-button="!theme.aurora" />
       </f7-subnavbar>
     </f7-navbar>
-    <f7-toolbar v-if="showCheckboxes" class="contextual-toolbar" :class="{ navbar: theme.md }" bottom-ios bottom-aurora>
-      <div v-if="!theme.md && selectedItems.length > 0" class="display-flex justify-content-center" style="width: 100%">
-        <f7-button
-          @click="confirmActionOnSelection('delete')"
-          color="red"
-          class="delete display-flex flex-direction-row margin-right"
-          icon-ios="f7:trash"
-          icon-aurora="f7:trash">
-          &nbsp;Remove
-        </f7-button>
-        <f7-button
-          v-if="selectedItems.map((uid) => inbox.find((e) => e.thingUID === uid))?.filter((e) => e.flag !== 'IGNORED').length"
-          @click="confirmActionOnSelection('ignore')"
-          color="orange"
-          class="ignore display-flex flex-direction-row margin-right"
-          icon-ios="f7:eye_slash"
-          icon-aurora="f7:eye_slash">
-          &nbsp;Ignore
-        </f7-button>
-        <f7-button
-          v-else
-          @click="confirmActionOnSelection('unignore')"
-          color="orange"
-          class="unignore display-flex flex-direction-row margin-right"
-          icon-ios="f7:eye"
-          icon-aurora="f7:eye">
-          &nbsp;Unignore
-        </f7-button>
-        <f7-button
-          @click="confirmActionOnSelection('approve')"
-          color="green"
-          class="approve display-flex flex-direction-row margin-right"
-          icon-ios="f7:hand_thumbsup"
-          icon-aurora="f7:hand_thumbsup">
-          &nbsp;Approve
-        </f7-button>
-        <!-- buttons for wider screen -->
-        <template v-if="$f7dim.width >= BREAKPOINTS.XS">
-          <f7-button
-            @click="copyFileDefinitionToClipboard(ObjectType.THING, selectedItems)"
-            color="theme-alt"
-            class="copy wider-screen display-flex flex-direction-row"
-            icon-ios="f7:square_on_square"
-            icon-aurora="f7:square_on_square">
-            &nbsp;Copy
-          </f7-button>
+    <f7-toolbar v-if="selection.selectionMode" class="contextual-toolbar" :class="{ navbar: theme.md }" bottom-ios bottom-aurora>
+      <list-selection-actions
+        @close="selection.toggleSelectionMode"
+        :remove-count="selection.selected.size"
+        @remove="confirmActionOnSelection('delete')"
+        :copy-count="selection.selected.size"
+        @copy="copyFileDefinitionToClipboard(ObjectType.THING, [...selection.selected])">
+        <template #extra-actions>
+          <list-selection-action-link
+            v-if="selectedIgnorable.size > 0"
+            text="Ignore"
+            :count="selectedIgnorable.size"
+            tooltip="Ignore selected"
+            icon-md="material:visibility_off"
+            icon-ios="f7:eye_slash"
+            icon-aurora="f7:eye_slash"
+            color="orange"
+            @click="confirmActionOnSelection('ignore')" />
+          <list-selection-action-link
+            v-if="selectedUnignorable.size > 0"
+            text="Unignore"
+            :count="selectedUnignorable.size"
+            tooltip="Unignore selected"
+            icon-md="material:visibility"
+            icon-ios="f7:eye"
+            icon-aurora="f7:eye"
+            color="orange"
+            @click="confirmActionOnSelection('unignore')" />
+          <list-selection-action-link
+            text="Approve"
+            :count="selection.selected.size"
+            tooltip="Approve selected"
+            icon-md="material:thumb_up"
+            icon-ios="f7:hand_thumbsup"
+            icon-aurora="f7:hand_thumbsup"
+            color="green"
+            @click="confirmActionOnSelection('approve')" />
         </template>
-        <!-- buttons for narrower screen -->
-        <template v-else>
-          <f7-button color="theme-alt" class="popover-button narrower-screen" popover-open=".item-popover"> ... </f7-button>
-          <f7-popover
-            class="item-popover"
-            ref="popover"
-            :backdrop="false"
-            :close-by-backdrop-click="true"
-            :style="{ width: '96px' }"
-            :animate="false">
-            <div class="margin-vertical display-flex justify-content-center" style="width: 100%">
-              <f7-link
-                @click="performActionOnSelection('copy')"
-                color="theme-alt"
-                class="copy display-flex flex-direction-column margin-right"
-                icon-ios="f7:square_on_square"
-                icon-aurora="f7:square_on_square"
-                popover-close=".item-popover">
-                Copy
-              </f7-link>
-            </div>
-          </f7-popover>
-        </template>
-      </div>
-      <f7-link v-if="theme.md" icon-md="material:close" icon-color="white" @click="showCheckboxes = false" />
-      <div v-if="theme.md" class="title">{{ selectedItems.length }} selected</div>
-      <div v-if="theme.md && selectedItems.length > 0" class="right">
-        <f7-link v-show="selectedItems.length" icon-md="material:delete" icon-color="white" @click="confirmActionOnSelection('delete')" />
-        <f7-link
-          v-show="selectedItems.length"
-          icon-md="material:visibility_off"
-          icon-color="white"
-          @click="confirmActionOnSelection('ignore')" />
-        <f7-link
-          v-show="selectedItems.length"
-          icon-md="material:thumb_up"
-          icon-color="white"
-          @click="confirmActionOnSelection('approve')" />
-        <f7-link
-          v-show="selectedItems.length"
-          icon-md="material:content_copy"
-          icon-color="white"
-          @click="copyFileDefinitionToClipboard(ObjectType.THING, selectedItems)" />
-      </div>
+      </list-selection-actions>
     </f7-toolbar>
 
     <f7-list-index
@@ -130,8 +81,8 @@
         <group-box :title="listTitle">
           <template #after-title>
             <div class="header-controls">
-              <template v-if="showCheckboxes">
-                <f7-link @click="selectDeselectAll" :text="areAllSelected ? 'Deselect all' : 'Select all'" />
+              <template v-if="selection.selectionMode">
+                <f7-link @click="selection.selectDeselectAll" :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
                 <span class="divider">|</span>
               </template>
 
@@ -164,19 +115,18 @@
                 :key="entry.thingUID"
                 :link="true"
                 media-item
-                :checkbox="showCheckboxes"
-                :checked="isChecked(entry.thingUID) ? true : null"
-                @change="(e) => toggleItemCheck(e, entry.thingUID)"
-                @click.ctrl="(e) => ctrlClick(e, entry)"
-                @click.meta="(e) => ctrlClick(e, entry)"
-                @click.exact="(e) => click(e, entry)"
+                :checkbox="selection.selectionMode"
+                :checked="selection.isSelected(entry.thingUID)"
+                @click.ctrl="selection.ctrlClick($event, entry.thingUID)"
+                @click.meta="selection.ctrlClick($event, entry.thingUID)"
+                @click.exact="click($event, entry)"
                 :title="entry.label"
                 :subtitle="entry.representationProperty ? entry.properties[entry.representationProperty] : ''"
                 :footer="entry.thingUID"
                 :badge="entry.flag === 'IGNORED' ? 'IGNORED' : ''" />
             </f7-list-group>
           </f7-list>
-          <f7-list v-if="ready && searchQuery && filteredItems.length === 0">
+          <f7-list v-if="ready && searchQuery && filteredInbox.length === 0">
             <f7-list-item title="Nothing found" />
           </f7-list>
         </group-box>
@@ -188,7 +138,7 @@
     </f7-block>
 
     <template #fixed>
-      <f7-fab v-show="!showCheckboxes" position="right-bottom" color="theme-alt" href="/settings/things/add/">
+      <f7-fab v-show="!selection.selectionMode" position="right-bottom" color="theme-alt" href="/settings/things/add/">
         <f7-icon ios="f7:plus" md="material:add" aurora="f7:plus" />
         <f7-icon ios="f7:close" md="material:close" aurora="f7:close" />
       </f7-fab>
@@ -219,7 +169,7 @@
 </style>
 
 <script>
-import { nextTick } from 'vue'
+import { nextTick, shallowRef, reactive, ref, computed } from 'vue'
 import { f7, theme } from 'framework7-vue'
 
 import ThingInboxMixin from '@/pages/settings/things/thing-inbox-mixin'
@@ -227,16 +177,49 @@ import EmptyStatePlaceholder from '@/components/empty-state-placeholder.vue'
 import { showToast } from '@/js/dialog-promises'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 
+import ListSelectionActions from '@/components/list/list-selection-actions.vue'
+import ListSelectionActionLink from '@/components/list/list-selection-action-link.vue'
+
+import { useSelection } from '@/components/useSelection'
+
 export default {
   mixins: [ThingInboxMixin],
   props: {
     f7router: Object
   },
   components: {
-    EmptyStatePlaceholder
+    EmptyStatePlaceholder,
+    ListSelectionActions,
+    ListSelectionActionLink
   },
   setup() {
-    return { f7, theme, BREAKPOINTS }
+    const inbox = shallowRef([])
+    const searchQuery = ref(null)
+    const showIgnored = ref(false)
+
+    const filteredInbox = computed(() => {
+      let filteredInbox = inbox.value
+      if (!showIgnored.value) {
+        filteredInbox = filteredInbox.filter((e) => e.flag !== 'IGNORED')
+      }
+      if (searchQuery.value) {
+        const query = searchQuery.value.toLowerCase()
+        filteredInbox = filteredInbox.filter(
+          (e) =>
+            e.label.toLowerCase().includes(query) ||
+            e.thingUID.toLowerCase().includes(query) ||
+            String(e.properties?.[e.representationProperty] ?? '')
+              .toLowerCase()
+              .includes(query)
+        )
+      }
+      return filteredInbox
+    })
+
+    const filteredInboxUids = computed(() => filteredInbox.value.map((e) => e.thingUID))
+    const selection = reactive(useSelection(filteredInboxUids))
+
+    return { f7, theme, BREAKPOINTS, inbox, selection, filteredInbox, searchQuery, showIgnored }
   },
   data() {
     return {
@@ -244,12 +227,7 @@ export default {
       loading: false,
       initSearchbar: false,
       things: [], // for validating thingUIDs against existing things
-      inbox: [],
-      selectedItems: [],
-      searchQuery: null,
-      showIgnored: false,
       groupBy: 'alphabetical',
-      showCheckboxes: false,
       eventSource: null
     }
   },
@@ -259,18 +237,8 @@ export default {
       return this.showIgnored ? this.inbox.length : this.inbox.filter((e) => e.flag !== 'IGNORED').length
     },
     filteredIndexedInbox() {
-      let filteredInbox = this.showIgnored ? this.inbox : this.inbox.filter((e) => e.flag !== 'IGNORED')
-      if (this.searchQuery) {
-        const searchQuery = this.searchQuery.toLowerCase()
-        filteredInbox = filteredInbox.filter(
-          (e) =>
-            e.label.toLowerCase().includes(searchQuery) ||
-            e.thingUID.toLowerCase().includes(searchQuery) ||
-            e.properties[e.representationProperty]?.toLowerCase()?.includes(searchQuery)
-        )
-      }
       if (this.groupBy === 'alphabetical') {
-        return filteredInbox.reduce((prev, entry, i, inbox) => {
+        return this.filteredInbox.reduce((prev, entry, i, inbox) => {
           const initial = entry.label.substring(0, 1).toUpperCase()
           if (!prev[initial]) {
             prev[initial] = []
@@ -280,7 +248,7 @@ export default {
           return prev
         }, {})
       } else {
-        const bindingGroups = filteredInbox.reduce((prev, entry, i, inbox) => {
+        const bindingGroups = this.filteredInbox.reduce((prev, entry, i, inbox) => {
           const binding = entry.thingUID.split(':')[0]
           if (!prev[binding]) {
             prev[binding] = []
@@ -297,19 +265,21 @@ export default {
           }, {})
       }
     },
-    filteredItems() {
-      return Object.values(this.filteredIndexedInbox)
-        .flat()
-        .map((e) => e.thingUID)
+    selectedIgnorable() {
+      return new Set(
+        this.inbox.filter((entry) => this.selection.selected.has(entry.thingUID) && entry.flag !== 'IGNORED').map((entry) => entry.thingUID)
+      )
     },
-    areAllSelected() {
-      return this.selectedItems.length >= this.filteredItems.length
+    selectedUnignorable() {
+      return new Set(
+        this.inbox.filter((entry) => this.selection.selected.has(entry.thingUID) && entry.flag === 'IGNORED').map((entry) => entry.thingUID)
+      )
     },
     listTitle() {
       if (!this.ready) return ''
 
-      const prefix = this.searchQuery ? `${this.filteredItems.length} of ` : ''
-      const suffix = this.selectedItems.length ? `, ${this.selectedItems.length} selected` : ''
+      const prefix = this.searchQuery ? `${this.filteredInbox.length} of ` : ''
+      const suffix = this.selection.selected.size != 0 ? `, ${this.selection.selected.size} selected` : ''
 
       return `${prefix}${this.inboxCount} Inbox entries${suffix}`
     }
@@ -322,7 +292,7 @@ export default {
         this.initSearchbar = true
         this.loading = false
         nextTick(() => {
-          this.$refs.listIndex.update()
+          if (this.$refs.listIndex) this.$refs.listIndex.update()
           nextTick(() => {
             if (this.$device.desktop && this.$refs.searchbar) {
               this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
@@ -361,39 +331,31 @@ export default {
       this.$oh.sse.close(this.eventSource)
       this.eventSource = null
     },
-    click(event, item) {
-      if (this.showCheckboxes) {
-        this.toggleItemCheck(event, item.thingUID, item)
+    click(event, thing) {
+      if (this.selection.selectionMode) {
+        this.selection.toggleItemSelection(thing.thingUID)
       } else {
-        this.openEntryActions(event, item)
+        this.openEntryActions(thing)
       }
     },
-    ctrlClick(event, item) {
-      this.toggleItemCheck(event, item.thingUID, item)
-      if (!this.selectedItems.length) this.showCheckboxes = false
-    },
-    openEntryActions(e, entry) {
-      if (this.showCheckboxes) {
-        this.toggleItemCheck(e, entry.thingUID)
-        return
-      }
-      let ignored = entry.flag === 'IGNORED'
+    openEntryActions(thing) {
+      let ignored = thing.flag === 'IGNORED'
       let actions = f7.actions.create({
         convertToPopover: true,
         closeOnEscape: true,
         buttons: [
           [
             {
-              text: entry.label,
+              text: thing.label,
               label: true
             }
           ],
           [
-            this.entryActionsAddAsThingButton(entry, this.load),
-            this.entryActionsCopyThingDefinitionButton(entry),
-            this.entryActionsIgnoreButton(entry, this.load, ignored)
+            this.entryActionsAddAsThingButton(thing, this.load),
+            this.entryActionsCopyThingDefinitionButton(thing),
+            this.entryActionsIgnoreButton(thing, this.load, ignored)
           ],
-          [this.entryActionsRemoveButton(entry, this.load)]
+          [this.entryActionsRemoveButton(thing, this.load)]
         ]
       })
 
@@ -404,21 +366,6 @@ export default {
         this.$refs.listIndex.update()
       })
     },
-    toggleCheck() {
-      this.showCheckboxes = !this.showCheckboxes
-      this.selectedItems = []
-    },
-    isChecked(item) {
-      return this.selectedItems.indexOf(item) >= 0
-    },
-    toggleItemCheck(event, item) {
-      if (!this.showCheckboxes) this.showCheckboxes = true
-      if (this.isChecked(item)) {
-        this.selectedItems.splice(this.selectedItems.indexOf(item), 1)
-      } else {
-        this.selectedItems.push(item)
-      }
-    },
     confirmActionOnSelection(action) {
       const vm = this
 
@@ -426,19 +373,19 @@ export default {
       switch (action) {
         case 'delete':
           title = 'Remove Inbox Entries'
-          message = `Remove ${this.selectedItems.length} selected entries?`
+          message = `Remove ${this.selection.selected.size} selected entries?`
           break
         case 'approve':
           title = 'Approve Inbox Entries'
-          message = `Approve ${this.selectedItems.length} selected entries?`
+          message = `Approve ${this.selection.selected.size} selected entries?`
           break
         case 'ignore':
           title = 'Ignore Inbox Entries'
-          message = `Ignore ${this.selectedItems.length} selected entries?`
+          message = `Ignore ${this.selectedIgnorable.size} selected entries?`
           break
         case 'unignore':
           title = 'Unignore Inbox Entries'
-          message = `Unignore ${this.selectedItems.length} selected entries?`
+          message = `Unignore ${this.selectedUnignorable.size} selected entries?`
           break
       }
 
@@ -448,28 +395,30 @@ export default {
     },
     performActionOnSelection(action) {
       let progressMessage, successMessage, promises
-      let navigateToThingsPage = false
+      let searchFor = null
       switch (action) {
         case 'delete':
           progressMessage = 'Removing Inbox Entries...'
-          successMessage = `${this.selectedItems.length} entries removed`
-          promises = this.filterSelectedItems().map((e) => this.$oh.api.delete('/rest/inbox/' + e.thingUID))
+          successMessage = `${this.selection.selected.size} entries removed`
+          promises = [...this.selection.selected].map((uid) => this.$oh.api.delete('/rest/inbox/' + uid))
           break
         case 'approve':
           progressMessage = 'Approving Inbox Entries...'
-          successMessage = `${this.selectedItems.length} entries approved`
-          promises = this.filterSelectedItems().map((e) => this.$oh.api.postPlain('/rest/inbox/' + e.thingUID + '/approve', e.label))
-          navigateToThingsPage = true
+          successMessage = `${this.selection.selected.size} entries approved`
+          promises = [...this.selection.selected].map((uid) =>
+            this.$oh.api.postPlain('/rest/inbox/' + uid + '/approve', this.inbox.find((e) => e.thingUID === uid).label)
+          )
+          searchFor = 'uid:' + [...this.selection.selected].map((uid) => '=' + uid).join(',')
           break
         case 'ignore':
           progressMessage = 'Ignoring Inbox Entries...'
-          successMessage = `${this.selectedItems.length} entries ignored`
-          promises = this.filterSelectedItems().map((e) => this.$oh.api.postPlain('/rest/inbox/' + e.thingUID + '/ignore'))
+          successMessage = `${this.selectedIgnorable.size} entries ignored`
+          promises = [...this.selectedIgnorable].map((uid) => this.$oh.api.postPlain('/rest/inbox/' + uid + '/ignore'))
           break
         case 'unignore':
           progressMessage = 'Unignoring Inbox Entries...'
-          successMessage = `${this.selectedItems.length} entries unignored`
-          promises = this.filterSelectedItems().map((e) => this.$oh.api.postPlain('/rest/inbox/' + e.thingUID + '/unignore'))
+          successMessage = `${this.selectedUnignorable.size} entries unignored`
+          promises = [...this.selectedUnignorable].map((uid) => this.$oh.api.postPlain('/rest/inbox/' + uid + '/unignore'))
           break
       }
 
@@ -478,10 +427,10 @@ export default {
       Promise.all(promises)
         .then(() => {
           showToast(successMessage)
-          const searchFor = this.selectedItems.join(',')
-          this.selectedItems = []
+          // Use exact matching (=) so that approved Things don't also match other Things whose UIDs contain them
+          this.selection.clearSelection()
           dialog.close()
-          if (navigateToThingsPage) {
+          if (searchFor) {
             this.f7router.navigate('/settings/things/', {
               props: {
                 searchFor
@@ -497,28 +446,6 @@ export default {
           console.error(err)
           f7.dialog.alert('An error occurred: ' + err)
         })
-    },
-    filterSelectedItems() {
-      return this.inbox.filter((e) => this.selectedItems.indexOf(e.thingUID) >= 0)
-    },
-    search(searchbar, query, previousQuery) {
-      if (query) {
-        this.searchQuery = query
-        this.selectedItems = this.selectedItems.filter((selected) => this.filteredItems.includes(selected))
-      } else {
-        this.clearSearch()
-      }
-    },
-    clearSearch() {
-      this.searchQuery = null
-    },
-    selectDeselectAll() {
-      if (this.areAllSelected) {
-        this.selectedItems = []
-      } else {
-        // copy the array, so when we remove some selectedItems (unchecking them), it won't affect filteredItems
-        this.selectedItems = this.filteredItems.slice()
-      }
     }
   }
 }

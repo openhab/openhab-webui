@@ -25,7 +25,12 @@
           v-if="$device.desktop"
           >&nbsp;(Ctrl-R)</span
         >
-        <f7-link v-if="!createMode" class="right margin-left padding-right" @click="detailsOpened = true" icon-f7="chevron_up" />
+        <f7-link
+          v-if="!createMode"
+          class="right margin-left padding-right"
+          @click="detailsOpened = true"
+          text="Settings"
+          icon-f7="gear_alt" />
       </div>
     </f7-toolbar>
     <f7-tabs class="layout-editor-tabs">
@@ -39,9 +44,8 @@
           <page-settings :page="page" :createMode="createMode" :f7router />
           <f7-col>
             <f7-block-footer class="padding-horizontal margin-bottom">
-              Note: After saving this page, you can view the page settings by clicking the chevron up icon (<f7-icon
-                color="theme-alt"
-                f7="chevron_up" />) at the bottom right corner of the screen, next to "Run mode"
+              Note: After saving this page, you can view the page settings by clicking Settings
+              <f7-icon color="theme-alt" f7="gear_alt" /> at the bottom right corner of the screen, next to "Run mode"
             </f7-block-footer>
           </f7-col>
         </f7-block>
@@ -105,26 +109,33 @@
           @add-grid-item="addGridItem"
           @add-canvas-item="addCanvasItem" />
 
-        <f7-sheet
-          ref="detailsSheet"
-          :backdrop="false"
+        <f7-popup
+          ref="detailsPopup"
+          class="layout-details-popup"
+          :close-by-backdrop-click="false"
           :close-on-escape="true"
           :opened="detailsOpened"
-          @sheet:closed="detailsOpened = false">
+          @popup:closed="detailsOpened = false">
           <f7-page>
-            <f7-toolbar tabbar bottom>
-              <span class="margin-left">Page Settings</span>
-              <div class="right">
-                <f7-link sheet-close class="padding-right">
-                  <f7-icon f7="chevron_down" />
-                </f7-link>
-              </div>
-            </f7-toolbar>
-            <f7-block class="block-narrow">
-              <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
-            </f7-block>
+            <f7-navbar>
+              <f7-nav-title>Page Settings</f7-nav-title>
+              <f7-nav-right>
+                <f7-link popup-close>Close</f7-link>
+              </f7-nav-right>
+            </f7-navbar>
+
+            <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
+
+            <config-sheet
+              title="Layout Page Configuration"
+              :parameterGroups="layoutPageDefinition.props.parameterGroups || []"
+              :parameters="layoutPageDefinition.props.parameters || []"
+              :configuration="page.config"
+              :f7router
+              :read-only="!isEditable"
+              @updated="dirty = true" />
           </f7-page>
-        </f7-sheet>
+        </f7-popup>
       </f7-tab>
       <f7-tab id="code" :tab-active="currentTab === 'code'">
         <editor
@@ -193,6 +204,8 @@ import * as StandardCellWidgets from '@/components/widgets/standard/cell'
 import * as LayoutWidgets from '@/components/widgets/layout'
 
 import PageSettings from '@/components/pagedesigner/page-settings.vue'
+import ConfigSheet from '@/components/config/config-sheet.vue'
+import { OhLayoutPageDefinition } from '@/assets/definitions/widgets/layout'
 import NotEditableNotice from '@/components/util/not-editable-notice.vue'
 import ModelPickerPopup from '@/components/model/model-picker-popup.vue'
 
@@ -211,9 +224,10 @@ import { useTabs } from '@/pages/useTabs'
 export default {
   mixins: [PageDesigner],
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     OhLayoutPage,
     PageSettings,
+    ConfigSheet,
     NotEditableNotice
   },
   props: {
@@ -246,6 +260,7 @@ export default {
       },
       addFromModelContext: {},
       detailsOpened: false,
+      layoutPageDefinition: OhLayoutPageDefinition(),
       modelPickerAllowMultiple: true,
       modelPickerOpened: false,
       fullscreen: this.$fullscreen.isFullscreen
@@ -303,6 +318,9 @@ export default {
               url: 'pick-from-model',
               route: {
                 path: 'pick-from-model',
+                options: {
+                  browserHistory: false
+                },
                 popup
               }
             },
@@ -496,7 +514,7 @@ export default {
     },
     onLayoutEditPageBeforeOut() {
       this.onPageBeforeOut()
-      this.$refs.detailsSheet.$el.f7Modal.close()
+      this.$refs.detailsPopup.$el.f7Modal.close()
     },
     onSvgOnClickConfigUpdate(event) {
       if (!this.page.config.embeddedSvgActions) {

@@ -22,6 +22,16 @@
           <not-editable-notice v-if="!isEditable" />
           <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
         </f7-block>
+        <f7-block v-if="ready && !previewMode" class="block-narrow no-margin-top no-margin-bottom">
+          <config-sheet
+            title="Tabbed Page Configuration"
+            :parameterGroups="pageWidgetDefinition.props.parameterGroups || []"
+            :parameters="pageWidgetDefinition.props.parameters || []"
+            :configuration="page.config"
+            :f7router
+            :read-only="!isEditable"
+            @updated="dirty = true" />
+        </f7-block>
 
         <f7-block v-if="ready" class="block-narrow no-margin-top" style="padding-bottom: 10rem">
           <f7-col>
@@ -115,18 +125,20 @@ import { useWidgetExpression } from '@/components/widgets/useWidgetExpression.ts
 import { useDirty } from '@/pages/useDirty'
 import { useTabs } from '@/pages/useTabs'
 
-import { OhTabDefinition } from '@/assets/definitions/widgets/tabs'
+import { OhTabDefinition, OhTabsPageDefinition } from '@/assets/definitions/widgets/tabs'
 
 import PageSettings from '@/components/pagedesigner/page-settings.vue'
 import NotEditableNotice from '@/components/util/not-editable-notice.vue'
+import ConfigSheet from '@/components/config/config-sheet.vue'
 
 const ConfigurableWidgets = { OhTabDefinition }
 
 export default {
   mixins: [PageDesignerMixin],
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     PageSettings,
+    ConfigSheet,
     NotEditableNotice
   },
   props: {
@@ -151,7 +163,8 @@ export default {
         config: {},
         tags: [],
         slots: { default: [] }
-      }
+      },
+      pageWidgetDefinition: OhTabsPageDefinition()
     }
   },
   methods: {

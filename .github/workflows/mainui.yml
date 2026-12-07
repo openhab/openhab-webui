@@ -22,7 +22,7 @@ env:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout repository
@@ -46,6 +46,32 @@ jobs:
       - name: Install Dependencies
         if: steps.cache.outputs.cache-hit != 'true'
         run: npm ci
+
+      - name: Generate widget component types
+        run: npm run generate-widget-component-ts
+
+      - name: Generate REST client
+        run: npm run generate-rest-client
+
+      - name: Compile grammar
+        run: npm run compile-grammar
+
+      # this will identify modifications to files under source control during the workflow run;
+      # untracked files will be included as well!
+      - name: Verify Changed Files
+        id: verify-changed-files
+        run: |
+          set -o pipefail
+          changed_files=$(echo -n "$(git diff --name-only HEAD && git ls-files --others --exclude-standard)"|tr '\n' ' ')
+          echo "changed_files=$changed_files" >> $GITHUB_OUTPUT
+
+      - name: Fail on Changed Files
+        if: steps.verify-changed-files.outputs.changed_files != ''
+        env:
+          CHANGED_FILES: ${{ steps.verify-changed-files.outputs.changed_files }}
+        run: |
+          echo "::error::Generated files are out of sync. Regenerate them (npm run generate-widget-component-ts, generate-rest-client, compile-grammar) and commit. Files have changed: $CHANGED_FILES"
+          exit 1
 
       - name: Check formatting
         run: npm run format:check

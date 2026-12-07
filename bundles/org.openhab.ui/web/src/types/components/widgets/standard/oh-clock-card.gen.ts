@@ -25,9 +25,9 @@ export interface Config {
   noBorder?: boolean
   noShadow?: boolean
   outline?: boolean
-  timeFormat?: TimeFormat
-  timezone?: Timezone
-  dateFormat?: DateFormat
+  timeFormat?: TimeFormat | string
+  timezone?: Timezone | string
+  dateFormat?: DateFormat | string
   timeFontSize?: string
   timeFontWeight?: string
   showDate?: boolean

@@ -189,6 +189,14 @@ html
     position absolute
     right calc(var(--f7-navbar-inner-padding-right) + var(--f7-safe-area-right))
 
+/* Reduce excessive spacing between icon-only links in iOS navbar (icon-only links already have 44px width) */
+.ios .navbar .right
+  a.icon-only + a.icon-only
+    margin-left 0
+  a.icon-only + a:not(.icon-only),
+  a:not(.icon-only) + a.icon-only
+    margin-left 8px
+
 /* Semantic Model related searchbar and expand treeview button */
 .model-searchbar
   .searchbar-inner
@@ -218,6 +226,10 @@ html
   --oh-theme-alt-color-rgb 33, 150, 243
   --oh-theme-alt-color-shade #1b7fd0
   --oh-theme-alt-color-tint #40a4f4
+
+  // the light that shows what the voice dialog does
+  --oh-voice-color #1f6bff
+  --oh-voice-accent-color #00d5ff
 
   --f7-theme-color var(--oh-theme-color)
   --f7-theme-color-rgb var(--oh-theme-color-rgb)
@@ -581,3 +593,10 @@ html
 .toast .toast-content
   justify-content:  center
 
+mark
+  background-color var(--oh-theme-alt-color)
+  color black
+
+.dark mark
+  background-color var(--oh-theme-alt-color)
+  color white

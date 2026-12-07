@@ -138,11 +138,11 @@ export type RuleStatusInfo = {
 };
 
 export type Module = {
-    label: string;
-    configuration: Configuration;
-    description: string;
-    id: string;
     typeUID: string;
+    label: string;
+    id: string;
+    description: string;
+    configuration: Configuration;
 };
 
 export type Configuration = {
@@ -384,122 +384,122 @@ export type SerializabilityResults = {
 };
 
 export type JsonArray = {
+    asFloat: number;
+    asNumber: number;
+    asByte: string;
+    asCharacter: string;
     asBigDecimal: number;
     asBigInteger: number;
+    asShort: number;
     asString: string;
-    asBoolean: boolean;
+    empty: boolean;
     asDouble: number;
     asInt: number;
     asLong: number;
-    empty: boolean;
-    asNumber: number;
-    asFloat: number;
-    asByte: string;
-    asCharacter: string;
-    asShort: number;
-    jsonPrimitive: boolean;
-    asJsonObject: JsonObject;
-    asJsonPrimitive: JsonPrimitive;
+    asBoolean: boolean;
     jsonObject: boolean;
     jsonArray: boolean;
-    jsonNull: boolean;
+    jsonPrimitive: boolean;
+    asJsonObject: JsonObject;
     asJsonArray: JsonArray;
+    asJsonPrimitive: JsonPrimitive;
+    jsonNull: boolean;
     asJsonNull: JsonNull;
 };
 
 export type JsonElement = {
+    jsonObject: boolean;
+    jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
+    asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
+    asFloat: number;
+    jsonNull: boolean;
+    asJsonNull: JsonNull;
+    asNumber: number;
+    asByte: string;
+    asCharacter: string;
     asBigDecimal: number;
     asBigInteger: number;
+    asShort: number;
     asString: string;
-    asBoolean: boolean;
     asDouble: number;
     asInt: number;
     asLong: number;
-    jsonObject: boolean;
-    jsonArray: boolean;
-    jsonNull: boolean;
-    asJsonArray: JsonArray;
-    asJsonNull: JsonNull;
-    asNumber: number;
-    asFloat: number;
-    asByte: string;
-    asCharacter: string;
-    asShort: number;
+    asBoolean: boolean;
 };
 
 export type JsonNull = {
+    jsonObject: boolean;
+    jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
+    asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
+    asFloat: number;
+    jsonNull: boolean;
+    asJsonNull: JsonNull;
+    asNumber: number;
+    asByte: string;
+    asCharacter: string;
     asBigDecimal: number;
     asBigInteger: number;
+    asShort: number;
     asString: string;
-    asBoolean: boolean;
     asDouble: number;
     asInt: number;
     asLong: number;
-    jsonObject: boolean;
-    jsonArray: boolean;
-    jsonNull: boolean;
-    asJsonArray: JsonArray;
-    asJsonNull: JsonNull;
-    asNumber: number;
-    asFloat: number;
-    asByte: string;
-    asCharacter: string;
-    asShort: number;
+    asBoolean: boolean;
 };
 
 export type JsonObject = {
     empty: boolean;
+    jsonObject: boolean;
+    jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
+    asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
+    asFloat: number;
+    jsonNull: boolean;
+    asJsonNull: JsonNull;
+    asNumber: number;
+    asByte: string;
+    asCharacter: string;
     asBigDecimal: number;
     asBigInteger: number;
+    asShort: number;
     asString: string;
-    asBoolean: boolean;
     asDouble: number;
     asInt: number;
     asLong: number;
-    jsonObject: boolean;
-    jsonArray: boolean;
-    jsonNull: boolean;
-    asJsonArray: JsonArray;
-    asJsonNull: JsonNull;
-    asNumber: number;
-    asFloat: number;
-    asByte: string;
-    asCharacter: string;
-    asShort: number;
+    asBoolean: boolean;
 };
 
 export type JsonPrimitive = {
+    number: boolean;
+    asFloat: number;
+    boolean: boolean;
+    string: boolean;
+    asNumber: number;
+    asByte: string;
+    asCharacter: string;
     asBigDecimal: number;
     asBigInteger: number;
+    asShort: number;
     asString: string;
-    asBoolean: boolean;
     asDouble: number;
     asInt: number;
     asLong: number;
-    number: boolean;
-    boolean: boolean;
-    asNumber: number;
-    asFloat: number;
-    asByte: string;
-    asCharacter: string;
-    asShort: number;
-    string: boolean;
-    jsonPrimitive: boolean;
-    asJsonObject: JsonObject;
-    asJsonPrimitive: JsonPrimitive;
+    asBoolean: boolean;
     jsonObject: boolean;
     jsonArray: boolean;
-    jsonNull: boolean;
+    jsonPrimitive: boolean;
+    asJsonObject: JsonObject;
     asJsonArray: JsonArray;
+    asJsonPrimitive: JsonPrimitive;
+    jsonNull: boolean;
     asJsonNull: JsonNull;
 };
 
@@ -584,7 +584,7 @@ export type SemanticTagDto = {
 export type SitemapCondition = {
     item: string;
     condition: string;
-    value: string;
+    argument: string;
 };
 
 export type SitemapDefinition = {
@@ -605,7 +605,7 @@ export type SitemapMapping = {
 
 export type SitemapRule = {
     conditions: Array<SitemapCondition>;
-    argument: string;
+    value: string;
 };
 
 export type SitemapWidgetDefinition = {
@@ -635,12 +635,15 @@ export type SitemapWidgetDefinition = {
     releaseCommand: string;
     stateless: boolean;
     item: string;
+    name: string;
+    confirmCmd: boolean;
     mappings: Array<SitemapMapping>;
     visibilityRules: Array<SitemapRule>;
     iconRules: Array<SitemapRule>;
     labelColorRules: Array<SitemapRule>;
     valueColorRules: Array<SitemapRule>;
     iconColorRules: Array<SitemapRule>;
+    confirmCmdRules: Array<SitemapRule>;
     widgets: Array<SitemapWidgetDefinition>;
 };
 
@@ -695,6 +698,15 @@ export type EnrichedItem = {
     };
     parents?: Array<EnrichedItem>;
     editable: boolean;
+};
+
+export type Item = {
+    type: string;
+    name: string;
+    label?: string;
+    category?: string;
+    tags?: Array<string>;
+    groupNames?: Array<string>;
 };
 
 export type GroupItem = {
@@ -925,7 +937,7 @@ export type FirmwareStatus = {
 
 export type ThingStatusInfo = {
     status: 'UNINITIALIZED' | 'INITIALIZING' | 'UNKNOWN' | 'ONLINE' | 'OFFLINE' | 'REMOVING' | 'REMOVED';
-    statusDetail: 'NONE' | 'NOT_YET_READY' | 'HANDLER_MISSING_ERROR' | 'HANDLER_REGISTERING_ERROR' | 'HANDLER_INITIALIZING_ERROR' | 'HANDLER_CONFIGURATION_PENDING' | 'CONFIGURATION_PENDING' | 'COMMUNICATION_ERROR' | 'CONFIGURATION_ERROR' | 'BRIDGE_OFFLINE' | 'FIRMWARE_UPDATING' | 'DUTY_CYCLE' | 'BRIDGE_UNINITIALIZED' | 'GONE' | 'DISABLED';
+    statusDetail: 'NONE' | 'NOT_YET_READY' | 'HANDLER_MISSING_ERROR' | 'HANDLER_REGISTERING_ERROR' | 'HANDLER_INITIALIZING_ERROR' | 'HANDLER_CONFIGURATION_PENDING' | 'AUTHORIZATION_PENDING' | 'CONFIGURATION_PENDING' | 'COMMUNICATION_ERROR' | 'CONFIGURATION_ERROR' | 'BRIDGE_OFFLINE' | 'FIRMWARE_UPDATING' | 'DUTY_CYCLE' | 'BRIDGE_UNINITIALIZED' | 'GONE' | 'DISABLED';
     description?: string;
 };
 
@@ -1094,6 +1106,7 @@ export type SitemapWidget = {
     labelcolor: string;
     valuecolor: string;
     iconcolor: string;
+    commandConfirmMessage: string;
     pattern: string;
     unit: string;
     state: string;
@@ -1151,6 +1164,7 @@ export type SitemapWidgetEvent = {
     state?: string;
     item?: EnrichedItem;
     descriptionChanged?: boolean;
+    commandConfirmMessage?: string;
 };
 
 export type Transformation = {
@@ -1244,6 +1258,29 @@ export type LlmTool = {
     id: string;
     label: string;
     description?: string;
+};
+
+export type InterpretationRequest = {
+    /**
+     * Text to interpret
+     */
+    text: string;
+    /**
+     * Ordered list of interpreter IDs to try
+     */
+    interpreters?: Array<string>;
+    /**
+     * Conversation ID for multi-turn context
+     */
+    conversationId?: string;
+    /**
+     * List of LLM tool IDs, or ["*"] for all
+     */
+    llmTools?: Array<string>;
+    /**
+     * Location item ID to contextualize the command
+     */
+    locationItem?: string;
 };
 
 export type ConversationInfo = {
@@ -3703,7 +3740,7 @@ export type AddOrUpdateItemInRegistryData = {
     /**
      * item data
      */
-    body: GroupItem;
+    body: Item | GroupItem;
     headers?: {
         /**
          * language
@@ -3803,7 +3840,7 @@ export type AddOrUpdateItemsInRegistryData = {
     /**
      * array of item data
      */
-    body: Array<GroupItem>;
+    body: Array<Item | GroupItem>;
     path?: never;
     query?: never;
     url: '/items';
@@ -6437,6 +6474,42 @@ export type GetVoicesResponses = {
 
 export type GetVoicesResponse = GetVoicesResponses[keyof GetVoicesResponses];
 
+export type InterpretJsonData = {
+    /**
+     * interpretation request
+     */
+    body: InterpretationRequest;
+    headers?: {
+        /**
+         * language
+         */
+        'Accept-Language'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/voice/interpret';
+};
+
+export type InterpretJsonErrors = {
+    /**
+     * Invalid request or interpretation exception occurs
+     */
+    400: unknown;
+    /**
+     * No human language interpreter was found.
+     */
+    404: unknown;
+};
+
+export type InterpretJsonResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type InterpretJsonResponse = InterpretJsonResponses[keyof InterpretJsonResponses];
+
 export type InterpretTextData = {
     /**
      * text to interpret
@@ -6452,7 +6525,7 @@ export type InterpretTextData = {
         /**
          * comma separated list of interpreter ids
          */
-        ids: Array<string>;
+        ids: string;
     };
     query?: {
         /**

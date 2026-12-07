@@ -19,11 +19,7 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Objects;
 
-import javax.servlet.http.HttpServletRequest;
 import javax.xml.XMLConstants;
-import javax.xml.bind.JAXBContext;
-import javax.xml.bind.JAXBException;
-import javax.xml.bind.Marshaller;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 
@@ -69,6 +65,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+import jakarta.xml.bind.Marshaller;
+
 /**
  * Generates a CometVisu visu_config.xml settings file from an openHAB sitemap
  * the result of this automatic configuration should be taken as a basis for
@@ -108,7 +109,7 @@ public class VisuConfig {
      */
     public String getConfigXml(HttpServletRequest req) {
         SchemaPages pagesBean = new SchemaPages();
-        pagesBean.setBackend("oh2");
+        pagesBean.setBackend("openhab");
         pagesBean.setDesign("metal");
         pagesBean.setMaxMobileScreenWidth(new BigDecimal(480));
         pagesBean.setBindClickToWidget(true);
@@ -170,6 +171,7 @@ public class VisuConfig {
                 processWidget(rootPage, widget, pagesBean, 0);
             }
             configHelper.cleanup(rootPage, pagesBean);
+
         } catch (Exception e) {
             logger.error("", e);
             // show the exception in the config

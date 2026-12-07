@@ -2,7 +2,44 @@
 
 import { WidgetDefinition, po, pt, pn, pb, pg } from '../helpers.ts'
 import { VisibilityGroup, VisibilityParameters } from '../visibility.ts'
+import { hideNavbarParam, hideSidebarIconParam, showFullscreenIconParam } from '../pageAppearance.ts'
 import { svgEmbeddedGroup, svgEmbeddedParams } from '../svgEmbedded.ts'
+
+export const OhLayoutPageDefinition = () =>
+  new WidgetDefinition('oh-layout-page', 'Layout Page', 'Root component for responsive and fixed layout pages')
+    .paramGroup(pg('appearance', 'Appearance'), [hideNavbarParam(), hideSidebarIconParam(), showFullscreenIconParam()])
+    .params([
+      pt('label', 'Label', 'The user-facing page title'),
+      po('layoutType', 'Layout Type', 'Choose between a responsive layout and a fixed layout', [
+        { value: 'responsive', label: 'Responsive' },
+        { value: 'fixed', label: 'Fixed' }
+      ]).d('responsive'),
+      po('fixedType', 'Fixed Layout Type', 'Choose the layout used when Layout Type is Fixed', [
+        { value: 'grid', label: 'Grid' },
+        { value: 'canvas', label: 'Canvas' }
+      ]).v((_value, configuration) => configuration.layoutType === 'fixed'),
+      pn('colNum', 'Number of Columns', 'Number of columns in a fixed grid (default 16)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType !== 'canvas'
+      ),
+      pn('margin', 'Margin', 'Margin between fixed grid items and the screen (default 10)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType !== 'canvas'
+      ),
+      pb('verticalCompact', 'Vertical Compact', 'Automatically align fixed grid items from top to bottom (default false)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType !== 'canvas'
+      ),
+      pn('screenWidth', 'Screen Width', 'Width of a fixed layout in pixels (default 1280)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed'
+      ),
+      pn('screenHeight', 'Screen Height', 'Height of a fixed layout in pixels (default 720)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed'
+      ),
+      pb('scale', 'Scaling', 'Scale fixed layout content to the available screen width (default false)').v(
+        (_value, configuration) => configuration.layoutType === 'fixed'
+      ),
+      pt('imageUrl', 'Image URL', 'Background image URL for a fixed canvas')
+        .c('url')
+        .v((_value, configuration) => configuration.layoutType === 'fixed' && configuration.fixedType === 'canvas')
+    ])
 
 export function OhBlockDescription() {
   return new WidgetDefinition('oh-block', 'Layout Grid Block', 'A block in a grid layout').params([
@@ -66,21 +103,11 @@ export function OhGridLayoutDefinition() {
       )
     ])
     .paramGroup(pg('appearance', 'Appearance'), [
-      pb(
-        'hideNavbar',
-        'Hide Navigation bar',
-        'Hide navigation bar on top when page is displayed (You can additionally hide the sidebar using its pin icon) (default false)'
-      ).v((_value, configuration) => {
+      hideNavbarParam((_value, configuration) => {
         return configuration.layoutType === 'fixed'
       }),
-      pb(
-        'hideSidebarIcon',
-        'Hide Sidebar Icon',
-        "Don't show a menu icon in the top left corner when the sidebar is closed (default false)"
-      ).v((_value, configuration) => {
-        return configuration.hideNavbar === true
-      }),
-      pb('showFullscreenIcon', 'Show Fullscreen Icon', 'Show a fullscreen icon on the top right corner (default false)')
+      hideSidebarIconParam(),
+      showFullscreenIconParam()
     ])
 }
 
@@ -120,21 +147,11 @@ export function OhCanvasLayoutDefinition() {
     ])
     .paramGroup(svgEmbeddedGroup, svgEmbeddedParams)
     .paramGroup(pg('appearance', 'Appearance'), [
-      pb(
-        'hideNavbar',
-        'Hide Navigation bar',
-        'Hide navigation bar on top when page is displayed (You can additionally hide the sidebar using its pin icon) (default false)'
-      ).v((_value, configuration) => {
+      hideNavbarParam((_value, configuration) => {
         return configuration.layoutType === 'fixed'
       }),
-      pb(
-        'hideSidebarIcon',
-        'Hide Sidebar Icon',
-        "Don't show a menu icon in the top left corner when the sidebar is closed (default false)"
-      ).v((_value, configuration) => {
-        return configuration.hideNavbar === true
-      }),
-      pb('showFullscreenIcon', 'Show Fullscreen Icon', 'Show a fullscreen icon on the top right corner (default false)'),
+      hideSidebarIconParam(),
+      showFullscreenIconParam(),
       pb('gridEnable', 'Enable Grid', 'Show grid on canvas (default false)').a(),
       pn('activeIdx', 'Active Layer Index', 'Index of the active layer (default 0)').a()
     ])

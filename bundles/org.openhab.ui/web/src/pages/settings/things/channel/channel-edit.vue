@@ -4,7 +4,7 @@
       <oh-nav-content
         :title="channel.label"
         :subtitle="thing.label"
-        back-link="Cancel"
+        :back-link="thing.editable ? 'Cancel' : 'Back'"
         :editable="thing.editable"
         save-link="Done"
         @save="save()"
@@ -28,19 +28,18 @@
           :configuration="config"
           :read-only="!thing.editable" />
       </f7-col>
-      <f7-col>
-        <f7-link back> Go Back </f7-link>
-      </f7-col>
     </f7-block>
   </f7-page>
 </template>
 
 <script>
-import { f7, theme } from 'framework7-vue'
+import { theme } from 'framework7-vue'
 
 import ChannelGeneralSettings from '@/pages/settings/things/channel/channel-general-settings.vue'
 import ConfigSheet from '@/components/config/config-sheet.vue'
 import OhNavContent from '@/components/navigation/oh-nav-content.vue'
+
+import { backFromCurrentRoute } from '@/js/navigation'
 
 export default {
   components: {
@@ -71,7 +70,7 @@ export default {
     onPageAfterIn(event) {
       this.config = Object.assign({}, this.channel.configuration)
       this.$oh.api
-        .get(`/rest/config-descriptions/channel:${this.thing.UID}:${encodeURI(this.channelId)}`)
+        .get(`/rest/config-descriptions/channel:${this.thing.UID}:${encodeURIComponent(this.channelId)}`)
         .then((ct) => {
           this.configDescription = ct
         })
@@ -86,7 +85,7 @@ export default {
         configuration: this.config
       })
       this.f7route.route.context.finalChannel = finalChannel
-      this.f7router.back()
+      backFromCurrentRoute(this.f7router)
       // this.$emit('channelAddComplete', finalChannel)
       // f7.view.main.emit('complete', finalChannel)
     }

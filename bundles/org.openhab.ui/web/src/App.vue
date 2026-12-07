@@ -50,7 +50,7 @@
         </f7-list>
 
         <!-- Chat -->
-        <f7-list v-if="!uiOptionsStore.hideChatLink" class="admin-links">
+        <f7-list v-if="!uiOptionsStore.hideChatMenu" class="admin-links">
           <f7-list-item link="/chat" :title="t('chat.title')" no-chevron panel-close :class="{ currentsection: currentPath.chat }">
             <template #media>
               <f7-icon ios="f7:chat_bubble_2" aurora="f7:chat_bubble_2" md="material:chat" />
@@ -259,6 +259,8 @@
       :ios-swipe-back="false"
       :animate="!uiOptionsStore.disablePageTransitionAnimation" />
 
+    <voice-indicator />
+
     <Teleport to="body">
       <div v-if="showDockedLogViewer" class="log-dock" :class="{ fullscreen: logDockFullscreen }" :style="logDockStyle">
         <div class="log-dock-resize-handle" @pointerdown.prevent="startDockResize" />
@@ -460,6 +462,7 @@ import LogViewerEmbedded from '@/pages/developer/log-viewer/log-viewer-embedded.
 import { getPageIcon } from '@/pages/page-type'
 import EmptyStatePlaceholder from '@/components/empty-state-placeholder.vue'
 import SidebarAdminSubmenu from '@/components/navigation/sidebar-admin-submenu.vue'
+import VoiceIndicator from '@/components/voice/voice-indicator.vue'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 
@@ -496,7 +499,8 @@ export default {
     PanelRight,
     LogViewerEmbedded,
     SidebarAdminSubmenu,
-    DeveloperDock: defineAsyncComponent(() => import(/* webpackChunkName: "admin-base" */ '@/components/developer/developer-dock.vue'))
+    VoiceIndicator,
+    DeveloperDock: defineAsyncComponent(() => import('@/components/developer/developer-dock.vue'))
   },
   setup() {
     const { locale, mergeLocaleMessage: globalMergeLocaleMessage } = useI18n({ useScope: 'global' })

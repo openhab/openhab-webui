@@ -36,6 +36,12 @@ source: https://github.com/openhab/openhab-webui/edit/main/bundles/org.openhab.u
 |--------|------|-------------|
 {LayoutWidgets}
 
+## Tabbed Pages & Tabs
+
+| Component | Name | Description |
+|--------|------|-------------|
+{TabsWidgets}
+
 ## Map Page & Markers
 
 | Component | Name | Description |
@@ -54,7 +60,7 @@ source: https://github.com/openhab/openhab-webui/edit/main/bundles/org.openhab.u
 |--------|------|-------------|
 {ChartWidgets}
 
-## Home Page Cards
+## Home Page Components
 
 | Component | Name | Description |
 |--------|------|-------------|

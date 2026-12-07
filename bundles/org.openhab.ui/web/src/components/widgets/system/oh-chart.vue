@@ -8,7 +8,7 @@ import { defineAsyncComponent } from 'vue'
 
 export default {
   components: {
-    'oh-chart-component': defineAsyncComponent(() => import(/* webpackChunkName: "oh-chart-component" */ './oh-chart-component.vue'))
+    'oh-chart-component': defineAsyncComponent(() => import('./oh-chart-component.vue'))
   },
   props: {
     context: Object

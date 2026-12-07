@@ -530,8 +530,8 @@ export default {
   components: {
     RuleGeneralSettings,
     ConfigSheet,
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
-    CodeEditor: defineAsyncComponent(() => import(/* webpackChunkName: "code-editor" */ '@/components/config/controls/code-editor.vue'))
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
+    CodeEditor: defineAsyncComponent(() => import('@/components/config/controls/code-editor.vue'))
   },
   props: {
     ruleId: String,
@@ -1154,6 +1154,9 @@ export default {
           url: 'module-config',
           route: {
             path: 'module-config',
+            options: {
+              browserHistory: false
+            },
             popup
           }
         },
@@ -1217,6 +1220,9 @@ export default {
           url: 'module-config',
           route: {
             path: 'module-config',
+            options: {
+              browserHistory: false
+            },
             popup
           }
         },

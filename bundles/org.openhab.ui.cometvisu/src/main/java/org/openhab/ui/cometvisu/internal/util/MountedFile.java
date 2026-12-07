@@ -15,10 +15,10 @@ package org.openhab.ui.cometvisu.internal.util;
 import java.io.File;
 import java.nio.file.Path;
 
-import javax.ws.rs.core.Response.Status;
-
 import org.openhab.ui.cometvisu.internal.ManagerSettings;
 import org.openhab.ui.cometvisu.internal.MountPoint;
+
+import jakarta.ws.rs.core.Response.Status;
 
 /**
  * A File that can be places in a MountPoint
@@ -27,6 +27,8 @@ import org.openhab.ui.cometvisu.internal.MountPoint;
  *
  */
 public class MountedFile {
+    public static final String HIDDEN_CONFIG_FILENAME = "hidden.php";
+
     private MountPoint mount;
     private Path path;
     private Path relativeTargetPath;
@@ -49,11 +51,21 @@ public class MountedFile {
         if (!getAbsolutePath().normalize().startsWith(base)) {
             throw new FileOperationException("path not allowed", Status.NOT_ACCEPTABLE);
         }
+        // hidden config is only accessible via the admin-only ConfigResource, never via the general file API
+        if (isHiddenConfig(getAbsolutePath())) {
+            throw new FileOperationException("access to hidden configuration is forbidden", Status.FORBIDDEN);
+        }
     }
 
     public MountedFile(MountPoint mount) {
         this.path = mount.getTargetPath();
         this.mount = mount;
+    }
+
+    public static boolean isHiddenConfig(Path absolutePath) {
+        Path hiddenPath = ManagerSettings.getInstance().getConfigPath().normalize().resolve(HIDDEN_CONFIG_FILENAME);
+        Path normalized = absolutePath.normalize();
+        return normalized.equals(hiddenPath) || normalized.toString().equalsIgnoreCase(hiddenPath.toString());
     }
 
     public MountPoint getMount() {

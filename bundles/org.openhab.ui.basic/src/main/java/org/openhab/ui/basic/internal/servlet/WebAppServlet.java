@@ -16,15 +16,9 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
-import javax.servlet.Servlet;
-import javax.servlet.ServletException;
-import javax.servlet.ServletResponse;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.config.core.ConfigurableService;
+import org.openhab.core.io.rest.auth.AuthFilter;
 import org.openhab.core.io.rest.sitemap.SitemapSubscriptionService;
 import org.openhab.core.sitemap.LinkableWidget;
 import org.openhab.core.sitemap.Sitemap;
@@ -40,11 +34,18 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Modified;
 import org.osgi.service.component.annotations.Reference;
-import org.osgi.service.http.whiteboard.propertytypes.HttpWhiteboardServletAsyncSupported;
-import org.osgi.service.http.whiteboard.propertytypes.HttpWhiteboardServletName;
-import org.osgi.service.http.whiteboard.propertytypes.HttpWhiteboardServletPattern;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletAsyncSupported;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletName;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletPattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import jakarta.servlet.Servlet;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * This is the main servlet for the Basic UI.
@@ -77,15 +78,18 @@ public class WebAppServlet extends HttpServlet {
 
     private final PageRenderer renderer;
     private final SitemapSubscriptionService subscriptions;
+    private final AuthFilter authFilter;
     private final WebAppConfig config = new WebAppConfig();
     protected final SitemapRegistry sitemapRegistry;
 
     @Activate
     public WebAppServlet(final @Reference SitemapSubscriptionService subscriptions,
-            final @Reference PageRenderer renderer, final @Reference SitemapRegistry sitemapRegistry) {
+            final @Reference PageRenderer renderer, final @Reference SitemapRegistry sitemapRegistry,
+            final @Reference AuthFilter authFilter) {
         this.subscriptions = subscriptions;
         this.renderer = renderer;
         this.sitemapRegistry = sitemapRegistry;
+        this.authFilter = authFilter;
     }
 
     @Activate
@@ -119,30 +123,36 @@ public class WebAppServlet extends HttpServlet {
             throws ServletException, IOException {
         logger.debug("Servlet request received!");
 
-        // read request parameters
-        String sitemapName = req.getParameter("sitemap");
-        String widgetId = req.getParameter("w");
-        String subscriptionId = req.getParameter("subscriptionId");
-        boolean async = "true".equalsIgnoreCase(req.getParameter("__async"));
-
-        if (sitemapName == null) {
-            sitemapName = config.getDefaultSitemap();
-        }
-
-        StringBuilder result = new StringBuilder();
-        Sitemap sitemap = sitemapRegistry.get(sitemapName);
-
+        res.setHeader("Cache-Control", "no-store");
         try {
+            if (!BasicUIAccess.isAllowed(authFilter, req)) {
+                res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                res.setContentType(CONTENT_TYPE);
+                res.getWriter().append(renderer.renderAccessDenied());
+                return;
+            }
+
             if ("/settings".equals(req.getPathInfo())) {
                 showSettings(res);
                 return;
             }
 
+            String sitemapName = req.getParameter("sitemap");
+            String widgetId = req.getParameter("w");
+            String subscriptionId = req.getParameter("subscriptionId");
+            boolean async = "true".equalsIgnoreCase(req.getParameter("__async"));
+
+            if (sitemapName == null) {
+                sitemapName = config.getDefaultSitemap();
+            }
+
+            Sitemap sitemap = sitemapRegistry.get(sitemapName);
             if (sitemap == null) {
                 showSitemapList(res);
                 return;
             }
 
+            StringBuilder result = new StringBuilder();
             if (widgetId == null || widgetId.isEmpty() || widgetId.equals(sitemapName)) {
                 // we are at the homepage, so we render the children of the sitemap root node
                 if (subscriptionId != null) {
@@ -179,15 +189,11 @@ public class WebAppServlet extends HttpServlet {
                             children, async));
                 }
             }
+            res.setContentType(async ? CONTENT_TYPE_ASYNC : CONTENT_TYPE);
+            res.getWriter().append(result);
+            res.getWriter().close();
         } catch (RenderException e) {
             throw new ServletException(e.getMessage(), e);
         }
-        if (async) {
-            res.setContentType(CONTENT_TYPE_ASYNC);
-        } else {
-            res.setContentType(CONTENT_TYPE);
-        }
-        res.getWriter().append(result);
-        res.getWriter().close();
     }
 }

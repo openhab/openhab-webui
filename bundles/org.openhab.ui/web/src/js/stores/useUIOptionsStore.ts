@@ -4,6 +4,7 @@ import { Dom7 } from 'framework7'
 import { f7, f7ready } from 'framework7-vue'
 import type { CodeEditorType } from '@/assets/definitions/media-types.ts'
 import { isAdminMenuSection, type AdminMenuSection } from '@/js/admin-menu.ts'
+import { NONE_WAKE_WORD } from '@/js/voice/wakeword/wake-words'
 
 type StoredDarkModeType = 'auto' | 'dark' | 'light'
 
@@ -47,7 +48,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
   const disablePageTransitionAnimation = ref<boolean>(localStorage.getItem('openhab.ui:theme.disablepagetransition') === 'true')
 
   const hideChatInput = ref<boolean>(localStorage.getItem('openhab.ui:theme.home.hidechatinput') === 'true')
-  const hideChatLink = ref<boolean>(localStorage.getItem('openhab.ui:theme.hidechatlink') === 'true')
+  const hideChatMenu = ref<boolean>(localStorage.getItem('openhab.ui:theme.hidechatmenu') === 'true')
 
   const disableHideBarsOnScroll = ref<boolean>(localStorage.getItem('openhab.ui:theme.disablehidebarsonscroll') === 'true')
 
@@ -110,6 +111,8 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
   const dialogLocationItem = ref<string>(localStorage.getItem('openhab.ui:dialog.locationItem') || '')
   const dialogConnectOnWindowEvent = ref<boolean>(localStorage.getItem('openhab.ui:dialog.connectOnWindowEvent') === 'true')
   const dialogTriggerOnConnect = ref<boolean>(localStorage.getItem('openhab.ui:dialog.triggerOnLaunch') === 'true')
+  const dialogWakeWord = ref<string>(localStorage.getItem('openhab.ui:dialog.wakeWord') || NONE_WAKE_WORD)
+  const dialogWakeWordUrl = ref<string>(localStorage.getItem('openhab.ui:dialog.wakeWordUrl') || '')
   const assistSelectedLlmTools = ref<string[] | null>(localStorage.getItem('openhab.ui:assist.llmtools.selected')?.split(',') ?? null)
   const assistShowGenericToolVisualisation = ref<boolean>(localStorage.getItem('openhab.ui:assist.showGenericToolVisualisation') === 'true')
 
@@ -213,8 +216,8 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     localStorage.setItem('openhab.ui:theme.home.hidechatinput', newValue.toString())
   })
 
-  watch(hideChatLink, (newValue) => {
-    localStorage.setItem('openhab.ui:theme.hidechatlink', newValue.toString())
+  watch(hideChatMenu, (newValue) => {
+    localStorage.setItem('openhab.ui:theme.hidechatmenu', newValue.toString())
   })
 
   watch(disableHideBarsOnScroll, (newValue) => {
@@ -325,6 +328,14 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     localStorage.setItem('openhab.ui:dialog.triggerOnLaunch', newValue ? 'true' : 'false')
   })
 
+  watch(dialogWakeWord, (newValue) => {
+    localStorage.setItem('openhab.ui:dialog.wakeWord', newValue)
+  })
+
+  watch(dialogWakeWordUrl, (newValue) => {
+    localStorage.setItem('openhab.ui:dialog.wakeWordUrl', newValue)
+  })
+
   watch(
     assistSelectedLlmTools,
     (v) => {
@@ -381,7 +392,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
       blocklyRenderer: blocklyRenderer.value,
       disablePageTransitionAnimation: disablePageTransitionAnimation.value,
       hideChatInput: hideChatInput.value,
-      hideChatLink: hideChatLink.value,
+      hideChatMenu: hideChatMenu.value,
       disableHideBarsOnScroll: disableHideBarsOnScroll.value,
       webAudio: webAudio.value,
       visibleBreakpointDisabled: visibleBreakpointDisabled.value
@@ -400,7 +411,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     disableLeftPanelSwipe,
     disablePageTransitionAnimation,
     hideChatInput,
-    hideChatLink,
+    hideChatMenu,
     disableHideBarsOnScroll,
     webAudio,
     visibleBreakpointDisabled,
@@ -423,6 +434,8 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     dialogLocationItem,
     dialogConnectOnWindowEvent,
     dialogTriggerOnConnect,
+    dialogWakeWord,
+    dialogWakeWordUrl,
     assistSelectedLlmTools,
     assistShowGenericToolVisualisation,
 

@@ -49,6 +49,7 @@
 import ConfigSheet from '@/components/config/config-sheet.vue'
 import ChannelGeneralSettings from '@/pages/settings/things/channel/channel-general-settings.vue'
 import { f7, theme } from 'framework7-vue'
+import { backFromCurrentRoute } from '@/js/navigation'
 
 export default {
   components: {
@@ -88,7 +89,7 @@ export default {
         .catch((err) => {
           console.error('Error loading channel types', err)
           f7.dialog.alert('Error loading channel type: ' + err)
-          this.f7router.back()
+          backFromCurrentRoute(this.f7router)
         })
     },
     save() {
@@ -117,7 +118,7 @@ export default {
       })
       this.f7route.route.context.finalChannel = finalChannel
       // this.f7router.emit('complete', finalChannel)
-      this.f7router.back()
+      backFromCurrentRoute(this.f7router)
     }
   }
 }

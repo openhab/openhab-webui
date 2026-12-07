@@ -128,7 +128,7 @@
   </group-box>
 
   <group-box title="Item Semantic">
-    <semantics-picker v-if="!hideSemantics" :item="item" :createMode="createMode" :hide-none="forceSemantics" />
+    <semantics-picker v-if="!hideSemantics" :createMode="createMode" :hide-none="forceSemantics" />
   </group-box>
   <!-- <semantics-picker v-if="!hideSemantics" :item="item" :createMode="createMode" :hide-none="forceSemantics" /> -->
   <!-- <f7-list inline-labels> -->
@@ -187,6 +187,7 @@
 </style>
 
 <script>
+import { provide } from 'vue'
 import { f7 } from 'framework7-vue'
 
 import WrappedListOutput from '@/components/util/wrapped-list-output.vue'
@@ -219,6 +220,9 @@ export default {
     ItemPicker,
     GroupForm,
     TagInput
+  },
+  setup(props) {
+    provide('item', props.item)
   },
   data() {
     return {

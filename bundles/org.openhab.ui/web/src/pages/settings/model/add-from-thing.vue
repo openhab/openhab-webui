@@ -139,6 +139,7 @@ import cloneDeep from 'lodash/cloneDeep'
 
 import { useSemanticsStore } from '@/js/stores/useSemanticsStore'
 import { showToast } from '@/js/dialog-promises'
+import { backFromCurrentRoute } from '@/js/navigation'
 
 export default {
   mixins: [ItemMixin],
@@ -326,7 +327,7 @@ export default {
                   dialog.setProgress(100)
                   showToast('Items created and linked')
                   dialog.close()
-                  this.f7router.back()
+                  backFromCurrentRoute(this.f7router)
                 })
                 .catch((err) => {
                   dialog.close()
@@ -359,6 +360,9 @@ export default {
           url: 'pick-from-model',
           route: {
             path: 'pick-from-model',
+            options: {
+              browserHistory: false
+            },
             popup
           }
         },

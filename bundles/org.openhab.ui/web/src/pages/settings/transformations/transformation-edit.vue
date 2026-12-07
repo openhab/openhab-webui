@@ -159,10 +159,8 @@ export default {
   components: {
     ClipboardIcon,
     TransformationGeneralSettings,
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
-    'blockly-editor': defineAsyncComponent(
-      () => import(/* webpackChunkName: "blockly-editor" */ '@/components/config/controls/blockly-editor.vue')
-    )
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
+    'blockly-editor': defineAsyncComponent(() => import('@/components/config/controls/blockly-editor.vue'))
   },
   props: {
     transformationId: String,
