@@ -61,7 +61,9 @@
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
                 :checked="selection.allSelected"
-                @change="selection.selectDeselectAll" />
+                @change="selection.selectDeselectAll">
+                <span class="sr-only">Select all</span>
+              </f7-checkbox>
             </template>
             <template #title>
               {{ getListTitle(search.isFiltered, search.filteredResults.length, items.length, 'Item', selection.selected.size) }}
@@ -77,6 +79,7 @@
                 size="1rem"
                 color="theme"
                 @click="load()"
+                aria-label="Refresh item states"
                 tooltip="Item states are not updated in real time. Click to refresh." />
             </template>
           </list-header>

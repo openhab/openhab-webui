@@ -56,19 +56,18 @@
       </f7-col>
 
       <f7-col v-show="transformations.length > 0">
-        <f7-list class="searchbar-not-found">
-          <f7-list-item title="Nothing found" />
-        </f7-list>
         <group-box full-width>
           <list-header>
             <template v-if="selection.selectionMode" #before-title>
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
                 :checked="selection.allSelected"
-                @change="selection.selectDeselectAll" />
+                @change="selection.selectDeselectAll">
+                <span class="sr-only">Select all</span>
+              </f7-checkbox>
             </template>
             <template #title>
-              {{ transformations.length + ' transformations' }}
+               {{ filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found' }}
             </template>
             <template #button>
               <f7-segmented strong class="grouping-switch">
@@ -91,8 +90,8 @@
                 class="transformationlist-item"
                 :checkbox="selection.selectionMode && transformation.editable"
                 :checked="selection.isSelected(transformation.uid)"
-                @click.ctrl="ctrlClick($event, transformation)"
-                @click.meta="ctrlClick($event, transformation)"
+                @click.ctrl="selection.ctrlClick($event, transformation.uid)"
+                @click.meta="selection.ctrlClick($event, transformation.uid)"
                 @click.exact="click($event, transformation)"
                 link=""
                 :title="transformation.label"
@@ -141,7 +140,7 @@
 </style>
 
 <script>
-import { computed, nextTick, reactive, shallowRef } from 'vue'
+import { computed, nextTick, reactive, shallowRef, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { f7, theme } from 'framework7-vue'
 
@@ -238,7 +237,8 @@ export default {
     }
   },
   watch: {
-    groupBy(newValue, oldValue) {
+    async groupBy(newValue, oldValue) {
+      await nextTick()
       if (newValue === 'alphabetical' && this.$refs.listIndex) {
         this.$refs.listIndex.update()
       }

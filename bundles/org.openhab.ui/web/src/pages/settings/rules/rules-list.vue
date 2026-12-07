@@ -143,7 +143,9 @@
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
                 :checked="selection.allSelected"
-                @change="selection.selectDeselectAll" />
+                @change="selection.selectDeselectAll">
+                <span class="sr-only">Select all</span>
+              </f7-checkbox>
             </template>
             <template #title>
               {{ getListTitle(search.isFiltered, search.filteredResults.length, rules.length, showType, selection.selected.size) }}
@@ -604,7 +606,8 @@ export default {
     }
   },
   watch: {
-    groupBy(newValue, oldValue) {
+    async groupBy(newValue, oldValue) {
+      await nextTick()
       if (newValue === 'alphabetical' && this.$refs.listIndex) {
         this.$refs.listIndex.update()
       }

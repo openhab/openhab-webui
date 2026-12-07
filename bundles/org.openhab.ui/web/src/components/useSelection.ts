@@ -9,6 +9,7 @@ export function useSelection(list: Ref<string[]>) {
   const selected = ref(new Set<string>())
   const selectionMode = ref(false)
   const allSelected = computed(() => list.value.length > 0 && list.value.every((id) => selected.value.has(id)))
+  const someSelected = computed(() => selected.value.size > 0 && !allSelected.value)
 
   watch(list, () => {
     const next = new Set<string>()
@@ -66,7 +67,9 @@ export function useSelection(list: Ref<string[]>) {
   return {
     selected,
     selectionMode,
+
     allSelected,
+    someSelected,
     isSelected,
     clearSelection,
     toggleSelectionMode,

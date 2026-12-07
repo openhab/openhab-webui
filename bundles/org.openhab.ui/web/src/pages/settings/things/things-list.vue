@@ -83,7 +83,9 @@
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
                 :checked="selection.allSelected"
-                @change="selection.selectDeselectAll" />
+                @change="selection.selectDeselectAll" >
+                <span class="sr-only">Select all</span>
+              </f7-checkbox>
             </template>
             <template #title>
               {{ getListTitle(search.isFiltered, search.filteredResults.length, things.length, 'Thing', selection.selected.size) }}
@@ -109,7 +111,7 @@
                 @accordion:open="needsAttentionExpanded = true"
                 @accordion:close="needsAttentionExpanded = false">
                 <f7-accordion-content>
-                  <thing-list-item
+                  <things-list-item
                     v-for="({ item: thing, matches }, index) in needsAttention"
                     :key="index"
                     :thing="thing"
@@ -134,7 +136,7 @@
                 @accordion:open="noLocationExpanded = true"
                 @accordion:close="noLocationExpanded = false">
                 <f7-accordion-content>
-                  <thing-list-item
+                  <things-list-item
                     v-for="({ item: thing, matches }, index) in noLocation"
                     :key="index"
                     :thing="thing"
@@ -149,7 +151,7 @@
             </f7-list-group>
             <f7-list-group v-for="(resultsWithInitial, initial) in indexedResults" :key="initial">
               <f7-list-item v-if="resultsWithInitial.length > 0" :title="initial" group-title media-item />
-              <thing-list-item
+              <things-list-item
                 v-for="({ item: thing, matches }, index) in resultsWithInitial"
                 :key="index"
                 :thing="thing"
@@ -257,7 +259,7 @@ import { f7, theme } from 'framework7-vue'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 
-import ThingListItem from '@/components/thing/thing-list-item.vue'
+import ThingsListItem from '@/components/thing/things-list-item.vue'
 import { thingStatusSearchValues } from '@/components/thing/thing-helpers'
 import OhSearchbar from '@/pages/oh-searchbar.vue'
 import ListSelectionActions from '@/components/list/list-selection-actions.vue'
@@ -284,7 +286,7 @@ export default {
   },
   components: {
     EmptyStatePlaceholder,
-    ThingListItem,
+    ThingsListItem,
     OhSearchbar,
     ListSelectionActions,
     ListSelectionActionLink,
@@ -448,7 +450,8 @@ export default {
     }
   },
   watch: {
-    groupBy(newValue, oldValue) {
+    async groupBy(newValue, oldValue) {
+      await nextTick()
       if (newValue === 'alphabetical' && this.$refs.listIndex) {
         this.$refs.listIndex.update()
       }
