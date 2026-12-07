@@ -687,12 +687,12 @@ $confirm-mobile-size: 270px;
 	&__content {
 		display: block;
 		width: $confirm-desktop-size;
-		@media screen and (max-width: $layout-mobile-size-threshold) {
+		@media screen and (max-width: variables.$layout-mobile-size-threshold) {
 			width: $confirm-mobile-size;
 		}
 		text-align: center;
 		padding: 15px;
-		border-bottom: 1px solid $item-separator-color;
+		border-bottom: 1px solid variables.$item-separator-color;
 	}
 	&__buttons {
 		padding: 5px;
@@ -949,7 +949,7 @@ h5 {
 .mdl-modal {
 	&--confirm {
 		max-width: $confirm-desktop-size;
-		@media screen and (max-width: $layout-mobile-size-threshold) {
+		@media screen and (max-width: variables.$layout-mobile-size-threshold) {
 			max-width: $confirm-mobile-size;
 		}
 	}
