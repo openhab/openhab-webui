@@ -29,7 +29,7 @@
     <f7-link
       icon-f7="text_badge_xmark"
       tooltip="Clear the log buffer"
-      :class="{ 'disabled-link': (logViewerCore?.tableData?.length ?? 0) === 0 }"
+      :class="{ 'disabled-link': (logViewerCore?.tableDataLength ?? 0) === 0 }"
       @click="logViewerCore?.clearLog()" />
     <f7-link @click="logViewerCore?.toggleErrorDisplay()" tooltip="Always show error level logs">
       <f7-icon v-if="logViewerCore?.showErrors" f7="exclamationmark_triangle_fill" />

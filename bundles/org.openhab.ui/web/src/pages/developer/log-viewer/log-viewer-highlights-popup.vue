@@ -86,7 +86,7 @@ const currentHighlightIndex = ref<number | null>(null)
 
 const currentHighlightColor = computed(() => {
   if (currentHighlightIndex.value !== null) {
-    return highlightFilters?.value[currentHighlightIndex.value].color
+    return highlightFilters.value[currentHighlightIndex.value]?.color ?? null
   }
   return null
 })

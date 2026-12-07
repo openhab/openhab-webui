@@ -47,7 +47,7 @@
       </div>
     </div>
 
-    <div v-if="!collapsed" class="dock-filter-row searchbar">
+    <div v-show="!collapsed" class="dock-filter-row searchbar">
       <div ref="searchbarContainer" id="searchbar-container" style="flex: 1; display: flex; align-items: center; padding-left: 8px" />
       <div class="dock-stats">
         <f7-badge class="log-period margin-left-half" :color="logViewerCore?.periodRangeColor" :tooltip="logViewerCore?.periodRangeTooltip">
@@ -62,7 +62,8 @@
     <log-viewer-core
       ref="logViewerCore"
       :searchbar-container="searchbarContainerRef"
-      :storage-key-prefix="'org.openhab.ui:logviewer.embedded:'" />
+      :storage-key-prefix="'logviewer.embedded.'"
+      :persist-search-string-key="'logviewer.embedded'" />
 
     <div v-if="!collapsed" class="dock-toolbar">
       <log-viewer-toolbar :log-viewer-core="logViewerCore" />
@@ -201,6 +202,9 @@ const searchbarContainerRef = useTemplateRef('searchbarContainer')
 
 function toggleCollapsed() {
   collapsed.value = !collapsed.value
+  if (collapsed.value) {
+    logViewerCore.value?.persistSearchbarQuery?.()
+  }
 }
 
 onMounted(() => {

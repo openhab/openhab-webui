@@ -54,7 +54,7 @@
     <oh-searchbar
       ref="oh-searchbar"
       class="searchbar-logviewer"
-      :persist-search-string-key="storageKeyPrefix + 'searchbar-search-string'"
+      :persist-search-string-key="persistSearchStringKey"
       :haystack-fields="haystackFields"
       :filters-definitions="filtersDefinitions"
       @update:tokenized-search="onUpdateTokenizedSearch" />
@@ -300,14 +300,17 @@ const TEXT_SIZES = ['small', 'medium', 'large']
 type TextSize = (typeof TEXT_SIZES)[number]
 
 const resizableTableRef = useTemplateRef('resizableTable')
+const searchbarRef = useTemplateRef('oh-searchbar')
 
 const props = withDefaults(
   defineProps<{
     searchbarContainer?: string | HTMLElement | null
     storageKeyPrefix?: string
+    persistSearchStringKey?: string
   }>(),
   {
-    storageKeyPrefix: 'openhab.ui:logviewer.'
+    storageKeyPrefix: 'openhab.ui:logviewer.',
+    persistSearchStringKey: 'logviewer'
   }
 )
 
@@ -404,6 +407,7 @@ const stateProcessing = ref(true)
 const stateConnecting = ref(false)
 const loadingLoggers = ref(true)
 const tableData: EnrichedLogEntry[] = [] // non-reactive to manually updates efficiently
+const tableDataLength = ref(0)
 const logStart = ref('--:--:--')
 const logEnd = ref('--:--:--')
 const lastSequence = ref(0)
@@ -467,7 +471,7 @@ const filterCount = computed(() => {
 })
 
 const countersBadgeColor = computed(() => {
-  if (tableData.length >= maxEntries.value) return 'red'
+  if (tableDataLength.value >= maxEntries.value) return 'red'
   if (filterCount.value < tableData.length) return 'orange'
   return 'green'
 })
@@ -697,6 +701,8 @@ function addLogEntry(logEntry: LogEntry) {
       }
     })
   }
+
+  tableDataLength.value = tableData.length
 }
 
 function loggingPause() {
@@ -719,6 +725,7 @@ function resumeProcessing() {
     forceUpdateFuseIndex()
   }
   stateProcessing.value = true
+  tableDataLength.value = tableData.length
 }
 
 function loggingContinue() {
@@ -752,6 +759,7 @@ function clearLog() {
   selectedLogEntry.value = null
   selectedLogId.value = null
   batchLogs.length = 0
+  tableDataLength.value = tableData.length
 }
 
 function showLatestLogs() {
@@ -907,8 +915,10 @@ defineExpose({
   stateConnecting,
   filterText,
   tableData,
+  tableDataLength,
   textMode,
   showErrors,
+  persistSearchbarQuery: () => searchbarRef?.value?.persistSearchbarQuery(),
   load,
   cleanup,
   loggingContinue,

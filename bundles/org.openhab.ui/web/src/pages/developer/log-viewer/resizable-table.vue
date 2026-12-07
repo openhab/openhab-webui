@@ -465,8 +465,14 @@ function measureRowElement(el: Element | ComponentPublicInstance | null) {
   if (props.fixedLineHeight && hasMeasured) return // Skip measuring if row height is fixed and already measured
 
   if (props.fixedLineHeight && !hasMeasured) {
-    measuredLineHeight = el.getBoundingClientRect().height
+    const newHeight = el.getBoundingClientRect().height
+    const heightChanged = measuredLineHeight !== newHeight
+    measuredLineHeight = newHeight
     hasMeasured = true
+    // If the measured height differs from what was used for estimates, rebuild the index
+    if (heightChanged) {
+      rowVirtualizer.value.measure()
+    }
   } else {
     rowVirtualizer.value.measureElement(el)
   }
