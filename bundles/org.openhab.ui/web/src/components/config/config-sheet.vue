@@ -10,7 +10,7 @@
         :disable-button-text="null"
         @searchbar:search="onSearch"
         @searchbar:clear="clearSearch" />
-      <div class="advanced-filter-container" @keydown.esc.stop="closeAdvancedDropdown">
+      <div class="advanced-filter-container" @keydown.esc="closeAdvancedDropdown">
         <div
           v-if="hasAdvanced"
           class="advanced-split-chip"
@@ -390,6 +390,7 @@ export default {
     closeAdvancedDropdown(event) {
       if (!this.isDropdownOpen) return
       this.isDropdownOpen = false
+      event.stopPropagation()
       event.currentTarget.querySelector('.dropdown-trigger')?.blur()
     },
     onSearch(searchbar, query) {
