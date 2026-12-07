@@ -180,8 +180,12 @@
     display inherit !important
   .item-title
     font-weight inherit !important
+  // Allow selecting and copying the value of disabled inputs (#4167) ...
   .disabled
     pointer-events unset !important
+  // ... but keep disabled smart selects (e.g. Item type) from being opened
+  .disabled .smart-select
+    pointer-events none !important
 </style>
 
 <script>
