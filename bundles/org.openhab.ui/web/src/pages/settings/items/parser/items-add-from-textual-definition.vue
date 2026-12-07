@@ -173,7 +173,7 @@ import { showToast } from '@/js/dialog-promises'
 
 const uiOptionsStore = useUIOptionsStore()
 
-const editor = defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue'))
+const editor = defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue'))
 
 // props
 const props = defineProps<{

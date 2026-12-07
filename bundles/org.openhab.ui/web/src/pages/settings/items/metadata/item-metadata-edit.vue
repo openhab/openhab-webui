@@ -89,7 +89,7 @@ export default {
     f7router: Object
   },
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue'))
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue'))
   },
   setup() {
     const { currentTab, switchTab } = useTabs('config')

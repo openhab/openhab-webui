@@ -16,6 +16,7 @@ import java.io.IOException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.events.EventPublisher;
+import org.openhab.core.io.rest.auth.AuthFilter;
 import org.openhab.core.items.GroupItem;
 import org.openhab.core.items.Item;
 import org.openhab.core.items.ItemNotFoundException;
@@ -65,16 +66,24 @@ public class CmdServlet extends HttpServlet {
 
     private final EventPublisher eventPublisher;
     private final ItemRegistry itemRegistry;
+    private final AuthFilter authFilter;
 
     @Activate
-    public CmdServlet(final @Reference ItemRegistry itemRegistry, final @Reference EventPublisher eventPublisher) {
+    public CmdServlet(final @Reference ItemRegistry itemRegistry, final @Reference EventPublisher eventPublisher,
+            final @Reference AuthFilter authFilter) {
         this.eventPublisher = eventPublisher;
         this.itemRegistry = itemRegistry;
+        this.authFilter = authFilter;
     }
 
     @Override
     protected void service(@NonNullByDefault({}) HttpServletRequest req, @NonNullByDefault({}) HttpServletResponse resp)
             throws ServletException, IOException {
+        if (!BasicUIAccess.isAllowed(authFilter, req)) {
+            resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+
         for (Object key : req.getParameterMap().keySet()) {
             String itemName = key.toString();
 

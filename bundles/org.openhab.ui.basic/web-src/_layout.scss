@@ -44,12 +44,14 @@
 		}
 	}
 	&__button-settings {
-		.navigation-page & {
+		.navigation-page &,
+		.navigation-denied & {
 			display: none;
 		}
 	}
 	&__button-back {
-		.navigation-home & {
+		.navigation-home &,
+		.navigation-denied & {
 			display: none;
 		}
 	}

@@ -467,7 +467,7 @@ export default {
     WidgetDetails,
     AttributeDetails,
     SitemapTreeviewItem,
-    CodeEditor: defineAsyncComponent(() => import(/* webpackChunkName: "code-editor" */ '@/components/config/controls/code-editor.vue'))
+    CodeEditor: defineAsyncComponent(() => import('@/components/config/controls/code-editor.vue'))
   },
   props: {
     createMode: Boolean,

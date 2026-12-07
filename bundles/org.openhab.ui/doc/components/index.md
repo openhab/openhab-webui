@@ -99,7 +99,16 @@ Refer to the [`oh-card` Style](./oh-card.html#style) documentation to learn abou
 | [`oh-grid-col`](./oh-grid-col.html) |  [Layout Grid Column](./oh-grid-col.html) | A column in a grid layout |
 | [`oh-grid-layout`](./oh-grid-layout.html) |  [Fixed Grid Layout](./oh-grid-layout.html) | Arranges widgets on a grid of squares with user-defined sizes |
 | [`oh-grid-row`](./oh-grid-row.html) |  [Layout Grid Row](./oh-grid-row.html) | A row in a grid layout |
+| [`oh-layout-page`](./oh-layout-page.html) |  [Layout Page](./oh-layout-page.html) | Root component for responsive and fixed layout pages |
 | [`oh-masonry`](./oh-masonry.html) |  [Masonry Layout](./oh-masonry.html) | Arranges widgets automatically depending on the screen size |
+
+
+## Tabbed Pages & Tabs
+
+| Component | Name | Description |
+|--------|------|-------------|
+| [`oh-tabs-page`](./oh-tabs-page.html) |  [Tabbed page](./oh-tabs-page.html) | Displays pages in a tabbed layout |
+| [`oh-tab`](./oh-tab.html) |  [Tab](./oh-tab.html) | Displays a widget in a tab |
 
 
 ## Map Page & Markers
@@ -142,10 +151,11 @@ Refer to the [`oh-card` Style](./oh-card.html#style) documentation to learn abou
 | [`oh-chart-toolbox`](./oh-chart-toolbox.html) |  [Toolbox](./oh-chart-toolbox.html) |  |
 
 
-## Home Page Cards
+## Home Page Components
 
 | Component | Name | Description |
 |--------|------|-------------|
+| [`oh-home-page`](./oh-home-page.html) |  [Home page](./oh-home-page.html) | The root component for the openHAB home page |
 | [`oh-location-card`](./oh-location-card.html) |  [Location Card](./oh-location-card.html) | A card showing model items in a certain location |
 | [`oh-equipment-card`](./oh-equipment-card.html) |  [Equipment Card](./oh-equipment-card.html) | A card showing model items belonging to a certain equipment class |
 | [`oh-property-card`](./oh-property-card.html) |  [Property Card](./oh-property-card.html) | A card showing model items related to a certain property |

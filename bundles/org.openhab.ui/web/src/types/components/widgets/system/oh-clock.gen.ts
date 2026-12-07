@@ -9,9 +9,9 @@ import {
 
 
 export interface Config {
-  timeFormat?: TimeFormat
-  timezone?: Timezone
-  dateFormat?: DateFormat
+  timeFormat?: TimeFormat | string
+  timezone?: Timezone | string
+  dateFormat?: DateFormat | string
 }
 export interface Component {
   component: 'oh-clock'

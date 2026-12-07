@@ -260,7 +260,7 @@ const ModelTabComponents = {
 export default {
   mixins: [PageDesigner, HomeCards],
   components: {
-    editor: defineAsyncComponent(() => import(/* webpackChunkName: "script-editor" */ '@/components/config/controls/script-editor.vue')),
+    editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     ConfigSheet,
     ModelTab,
     NotEditableNotice

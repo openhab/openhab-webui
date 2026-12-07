@@ -37,9 +37,7 @@ import { validate } from './cronexpression-editor.utils'
 
 export default {
   components: {
-    CronexpressionEditor: defineAsyncComponent(
-      () => import(/* webpackChunkName: "cronexpression-editor" */ '@/components/config/controls/cronexpression-editor.vue')
-    )
+    CronexpressionEditor: defineAsyncComponent(() => import('@/components/config/controls/cronexpression-editor.vue'))
   },
   props: {
     configDescription: Object,

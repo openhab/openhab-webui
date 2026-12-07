@@ -94,7 +94,7 @@ export default {
   components: {
     ItemForm,
     NotEditableNotice,
-    CodeEditor: defineAsyncComponent(() => import(/* webpackChunkName: "code-editor" */ '@/components/config/controls/code-editor.vue'))
+    CodeEditor: defineAsyncComponent(() => import('@/components/config/controls/code-editor.vue'))
   },
   setup() {
     const { dirty, dirtyIndicator } = useDirty('item-edit-page')

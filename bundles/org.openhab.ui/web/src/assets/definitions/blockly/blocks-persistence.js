@@ -370,8 +370,8 @@ export default function defineOHBlocks_Persistence(f7, persistenceServices) {
     let skipPrevious = valueToCode(block, 'skipPrevious', javascriptGenerator.ORDER_NONE)
     skipPrevious = skipPrevious === 'undefined' ? false : skipPrevious
 
-    let riemannType = block.getFieldValue('riemannType')
-    riemannType = riemannType === 'undefined' ? '' : `, items.${riemannType}`
+    const riemannTypeValue = block.getFieldValue('riemannType')
+    const riemannType = riemannTypeValue ? `, items.${riemannTypeValue}` : ''
 
     const persistenceExtension = persistenceName === "'default'" ? '' : `, ${persistenceName}`
 

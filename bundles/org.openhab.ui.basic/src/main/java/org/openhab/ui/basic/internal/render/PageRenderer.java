@@ -262,6 +262,20 @@ public class PageRenderer extends AbstractWidgetRenderer {
                 .replace("%content%", listSnippet);
     }
 
+    public CharSequence renderAccessDenied() throws RenderException {
+        String content = getSnippet("access_denied") //
+                .replace("%access-denied.title%", escapeHtml(localizeText("@text/access-denied.title"))) //
+                .replace("%access-denied.info%", escapeHtml(localizeText("@text/access-denied.info")));
+
+        return getSnippet("main_static") //
+                .replace("%title%", "Basic UI") //
+                .replace("%htmlclass%", "") //
+                .replace("%relpath%", "/basicui/") //
+                .replace("%script%", "static.js") //
+                .replace("%navigation%", "navigation-denied") //
+                .replace("%content%", content);
+    }
+
     public CharSequence renderSettings() throws RenderException {
         StringBuilder sb = new StringBuilder();
 

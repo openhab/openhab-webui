@@ -91,7 +91,7 @@ export default {
   components: {
     OhLayoutPage,
     EmptyStatePlaceholder,
-    habot: defineAsyncComponent(() => import(/* webpackChunkName: "habot" */ '../../components/home/habot.vue'))
+    habot: defineAsyncComponent(() => import('../../components/home/habot.vue'))
   },
   setup() {
     return { f7, BREAKPOINTS }
