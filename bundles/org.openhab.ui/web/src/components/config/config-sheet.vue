@@ -457,6 +457,12 @@ export default {
         defaultValue = defaultValue(this.configuration)
       } else if (parameter.multiple && defaultValue == null) {
         defaultValue = parameter.defaultValues
+      } else if (parameter.multiple && typeof defaultValue === 'string') {
+        // Core provides multi-value defaults as a comma-separated string
+        defaultValue = defaultValue
+          .split(',')
+          .map((v) => v.trim())
+          .filter((v) => v !== '')
       }
 
       // If both are empty/null, they match.
