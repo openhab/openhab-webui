@@ -83,7 +83,7 @@
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
                 :checked="selection.allSelected"
-                @change="selection.selectDeselectAll" >
+                @change="selection.selectDeselectAll">
                 <span class="sr-only">Select all</span>
               </f7-checkbox>
             </template>

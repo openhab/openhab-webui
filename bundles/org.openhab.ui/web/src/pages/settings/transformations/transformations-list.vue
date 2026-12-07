@@ -67,7 +67,7 @@
               </f7-checkbox>
             </template>
             <template #title>
-               {{ filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found' }}
+              {{ filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found' }}
             </template>
             <template #button>
               <f7-segmented strong class="grouping-switch">
