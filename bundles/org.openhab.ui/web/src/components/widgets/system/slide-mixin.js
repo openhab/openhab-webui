@@ -32,7 +32,7 @@ export default {
       if (this.pendingCommand !== null) return this.pendingCommand // to keep the control reactive when operating
       const value = this.itemState
       // use as a brightness control for HSB values
-      if (value.split && value.split(',').length === 3) {
+      if (value?.split?.(',').length === 3) {
         return parseFloat(value.split(',')[2])
       }
       return parseFloat(value)
