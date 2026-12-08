@@ -356,7 +356,7 @@ export default {
     displayedParameters() {
       if (this.advancedMode === 'all') return this.allParameters
       if (this.advancedMode === 'hidden') return this.baseParameters
-      return [...this.baseParameters, ...this.advancedParameters.filter((p) => this.isNonDefault(p) || this.retainedKeys.includes(p.name))]
+      return this.allParameters.filter((p) => !p.advanced || this.isNonDefault(p) || this.retainedKeys.includes(p.name))
     },
     filteredDisplayedParameters() {
       const query = this.searchQuery.trim().toLowerCase()
