@@ -2,12 +2,14 @@ import { ref } from 'vue'
 
 const SCROLL_INPUT_TIMEOUT = 500
 const SCROLL_GUARD = 100
+const BOTTOM_TOLERANCE = 20
 
 /**
  * Scroll events also fire for programmatic scrolling and layout changes, so they
  * cannot alone indicate that the user wants to stop following the log. Track
  * recent input and touch momentum separately, and pause only after the viewport
- * moves beyond the guard band. Programmatic scrolls reset the position baseline.
+ * moves beyond the guard band. Following resumes once the user scrolls back to the
+ * bottom. Programmatic scrolls reset the position baseline.
  */
 export function useLogScroll() {
   const autoScroll = ref(true)
@@ -71,7 +73,8 @@ export function useLogScroll() {
 
     if (isUserScrolling()) {
       if (lastBottom !== null && bottom < lastBottom) noteInput()
-      if (bottom < previousMax - SCROLL_GUARD) autoScroll.value = false
+      if (bottom >= scrollHeight - BOTTOM_TOLERANCE) autoScroll.value = true
+      else if (bottom < previousMax - SCROLL_GUARD) autoScroll.value = false
     }
 
     maxScrollHeight = Math.max(previousMax, bottom)

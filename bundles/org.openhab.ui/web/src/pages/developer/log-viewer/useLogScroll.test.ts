@@ -44,6 +44,22 @@ describe('log viewer auto-scroll', () => {
     expect(state.autoScroll.value).toBe(true)
   })
 
+  it('resumes following when a user scrolls back to the bottom', () => {
+    const state = useLogScroll()
+    const container = document.createElement('div')
+    state.onScroll(scroll(container, 1600))
+    state.onWheel(new WheelEvent('wheel', { deltaY: -10 }))
+    state.onScroll(scroll(container, 1000))
+    expect(state.autoScroll.value).toBe(false)
+
+    // new entries were appended while not following
+    state.onWheel(new WheelEvent('wheel', { deltaY: 10 }))
+    state.onScroll(scroll(container, 1800, 2400))
+    expect(state.autoScroll.value).toBe(false)
+    state.onScroll(scroll(container, 1990, 2400))
+    expect(state.autoScroll.value).toBe(true)
+  })
+
   it('records the viewport when input starts before any scroll event', () => {
     const state = useLogScroll()
     const container = document.createElement('div')
