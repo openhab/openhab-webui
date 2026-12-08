@@ -154,6 +154,7 @@
     position relative
     display flex
     align-items center
+    margin-left auto
 
     .advanced-split-chip
       display inline-flex
@@ -165,7 +166,6 @@
       color var(--f7-text-color, inherit)
       overflow hidden
       user-select none
-      margin-left auto
       transition background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease
 
       &.is-active
