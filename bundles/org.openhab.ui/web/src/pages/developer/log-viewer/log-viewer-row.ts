@@ -12,7 +12,7 @@ interface LogTableRowProps {
 /**
  * Utility to escape unsafe HTML characters and prevent XSS from log payloads.
  */
-function escapeHtml(unsafe: string): string {
+export function escapeHtml(unsafe: string): string {
   if (!unsafe) return ''
   return unsafe.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }

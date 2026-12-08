@@ -283,7 +283,7 @@ import LogViewerHighlightsPopup from './log-viewer-highlights-popup.vue'
 import LogViewerDetailsPopup from './log-viewer-details-popup.vue'
 import OhSearchbar from '@/pages/oh-searchbar.vue'
 import { useSearch } from '@/components/useSearch'
-import { LogTableRow } from './log-viewer-row'
+import { LogTableRow, escapeHtml } from './log-viewer-row'
 import { useLogScroll } from './useLogScroll'
 
 // @ts-expect-error-next-line
@@ -844,12 +844,15 @@ function copyTableToClipboard() {
     return
   }
 
-  const table = resizableTableRef.value?.getTableElement()
-  if (!table) {
-    return
-  }
-
-  const tableHTML = table.outerHTML
+  // Build the table from the filtered entries, as the rendered table only contains the rows visible in the virtualized list
+  const headerHTML = TABLE_COLUMN_DEFS.map((column) => `<th>${column.label}</th>`).join('')
+  const rowsHTML = filteredList.value
+    .map(
+      (log) =>
+        `<tr><td>${log.time}</td><td>${escapeHtml(log.level)}</td><td>${escapeHtml(log.loggerName)}</td><td>${escapeHtml(log.message)}</td></tr>`
+    )
+    .join('')
+  const tableHTML = `<table><thead><tr>${headerHTML}</tr></thead><tbody>${rowsHTML}</tbody></table>`
 
   // Create a Blob with the HTML content and define the MIME type
   const blobHtml = new Blob([tableHTML], { type: 'text/html' })
