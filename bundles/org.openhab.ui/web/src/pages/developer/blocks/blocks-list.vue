@@ -48,15 +48,20 @@
         </f7-list>
       </f7-col>
       <f7-col v-if="ready">
-        <group-box
-          v-if="ready"
-          :title="getListTitle(isFiltered, filteredBlocks.length, blocks.length, 'Block Library', selection.selected.size)">
-          <template #after-title>
-            <f7-link
-              v-if="selection.selectionMode && filteredBlocks.length > 0"
-              @click="selection.selectDeselectAll"
-              :text="selection.allSelected ? 'Deselect all' : 'Select all'" />
-          </template>
+        <group-box v-if="ready && blocks.length > 0">
+          <list-header>
+            <template v-if="selection.selectionMode" #before-title>
+              <f7-checkbox
+                :indeterminate="selection.someSelected && !selection.allSelected"
+                :checked="selection.allSelected"
+                @change="selection.selectDeselectAll">
+                <span class="sr-only">Select all</span>
+              </f7-checkbox>
+            </template>
+            <template #title>
+              {{ getListTitle(isFiltered, filteredBlocks.length, blocks.length, 'Block Library', selection.selected.size) }}
+            </template>
+          </list-header>
           <f7-list v-show="filteredBlocks.length > 0" class="searchbar-found col blocks-list" ref="blocksList" media-list>
             <f7-list-item
               v-for="(b, index) in filteredBlocks"
@@ -115,13 +120,15 @@ import { toFileYAMLSyntax } from '@/pages/yaml-file-format'
 import { useSelection } from '@/components/useSelection'
 import ListSelectionActions from '@/components/list/list-selection-actions.vue'
 import { getListTitle } from '@/pages/list-helpers'
+import ListHeader from '@/components/list/list-header.vue'
 
 export default {
   props: {
     f7router: Object
   },
   components: {
-    ListSelectionActions
+    ListSelectionActions,
+    ListHeader
   },
   setup() {
     const blocks = shallowRef([])

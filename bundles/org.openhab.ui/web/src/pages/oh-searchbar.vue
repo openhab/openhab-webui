@@ -181,7 +181,7 @@ type F7SearchbarInstance = {
 
 const { lessThan } = useBreakpoints()
 
-const storagePrefix = 'openhab.ui:search:'
+const storagePrefix = 'openhab.ui:search.'
 
 const f7SearchbarRef = useTemplateRef<F7SearchbarInstance>('f7searchbar')
 const searchbarFilterButtonEl = ref<HTMLElement | null>(null)

@@ -316,7 +316,7 @@ import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 
-const storagePrefix = 'openhab.ui:search:'
+const storagePrefix = 'openhab.ui:search.'
 
 export default {
   props: {
