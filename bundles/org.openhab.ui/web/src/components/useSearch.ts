@@ -192,6 +192,8 @@ export function useSearch<TItem>(list: Ref<TItem[]> | TItem[], options: UseSearc
 
   function addBatchToFuse(items: TItem[], maxSize?: number) {
     if (isRef(list) || items.length === 0) return
+    // A batch larger than maxSize can only contribute its newest items
+    if (maxSize && items.length > maxSize) items = items.slice(-maxSize)
 
     let results = filteredResults.value
     const currentLen = fuse.value.getIndex().docs.length

@@ -442,6 +442,22 @@ it('evicts all existing items when a batch meets or exceeds maxSize', async () =
   expect(search.filteredIndices.value).toEqual([0, 1])
 })
 
+it('keeps only the newest items when a batch exceeds maxSize', async () => {
+  const list: Item[] = [items[0], items[1]]
+  const search = createSearch(list)
+  search.onUpdateTokenizedSearch(tokenizeString('name:light'))
+  await nextTick()
+
+  const replacement1: Item = { id: 'rep1', name: 'Desk Light', type: 'Dimmer' }
+  const replacement2: Item = { id: 'rep2', name: 'Table Light', type: 'Dimmer' }
+  const replacement3: Item = { id: 'rep3', name: 'Floor Light', type: 'Dimmer' }
+  search.addBatchToFuse([replacement1, replacement2, replacement3], 2)
+
+  expect(list).toEqual([replacement2, replacement3])
+  expect(search.filteredUids.value).toEqual(['rep2', 'rep3'])
+  expect(search.filteredIndices.value).toEqual([0, 1])
+})
+
 it('handles empty batch calls as a no-op without searching or mutating results', async () => {
   const list: Item[] = [items[0], items[1]]
   const search = createSearch(list)
