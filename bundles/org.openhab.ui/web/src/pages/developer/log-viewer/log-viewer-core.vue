@@ -62,8 +62,20 @@
 </template>
 
 <style lang="stylus">
-// shared styles fo r log viewer page and embedded component
+// shared styles for log viewer page and embedded component
+.log-viewer
+  .log-period
+    white-space nowrap !important
+  .disabled-link
+    pointer-events none
+    opacity 0.5
+    cursor not-allowed
+
 .log-viewer .table-block
+  padding 0
+  margin 0
+  padding-left var(--f7-safe-area-left)
+  padding-right var(--f7-safe-area-right)
   background #F8F9FA !important
   color #343A40
   .resizable-table-header-cell
@@ -130,18 +142,6 @@
 
     td span.filter-highlight
       font-weight bold
-
-  .log-period
-    white-space nowrap !important
-  .disabled-link
-    pointer-events none
-    opacity 0.5
-    cursor not-allowed
-  .table-block
-    padding 0
-    margin 0
-    padding-left var(--f7-safe-area-left)
-    padding-right var(--f7-safe-area-right)
 
   .dock-scroll-button
     position absolute
