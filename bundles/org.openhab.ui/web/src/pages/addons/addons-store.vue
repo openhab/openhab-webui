@@ -153,7 +153,7 @@
                 a.contentType !== 'application/vnd.openhab.uicomponent;type=blocks'
             )
           "
-          :featured="['automation-jsscripting', 'automation-pythonscripting', 'automation-jrubyscripting', 'automation-groovyscripting']"
+          :featured="Featured.automation"
           :title="'Languages &amp; Technologies'"
           :subtitle="'Use your preferred scripting language and other automation functionality'" />
         <addons-section
@@ -204,7 +204,7 @@
           :show-all="true"
           @addon-button-click="addonButtonClick"
           :addons="unsuggestedAddons.filter((a) => a.type === 'misc')"
-          :featured="['misc-openhabcloud', 'misc-homekit', 'misc-metrics']"
+          :featured="Featured.misc"
           :subtitle="'Integrate openHAB with external systems'" />
       </f7-tab>
 
@@ -222,7 +222,7 @@
           @addon-button-click="addonButtonClick"
           :addons="unsuggestedAddons.filter((a) => a.type === 'persistence')"
           :show-all="true"
-          :featured="['persistence-rrd4j', 'persistence-influxdb', 'persistence-mapdb']"
+          :featured="Featured.persistence"
           :title="'Persistence Services'"
           :subtitle="'Backend connectors to store historical data'" />
       </f7-tab>
@@ -241,7 +241,7 @@
           @addon-button-click="addonButtonClick"
           :addons="unsuggestedAddons.filter((a) => a.type === 'transformation')"
           :show-all="true"
-          :featured="['transformation-jsonpath', 'transformation-map', 'transformation-regex']"
+          :featured="Featured.transformation"
           :title="'Transformation Add-ons'"
           :subtitle="'Translate raw values into processed or human-readable representations'" />
       </f7-tab>
@@ -260,7 +260,7 @@
           :show-all="true"
           @addon-button-click="addonButtonClick"
           :addons="unsuggestedAddons.filter((a) => a.type === 'voice')"
-          :featured="['voice-googletts', 'voice-pollytts', 'voice-voicerss']"
+          :featured="Featured.voice"
           :subtitle="'Convert between text and speech, interpret human language queries'" />
       </f7-tab>
     </f7-tabs>
@@ -294,7 +294,14 @@ import { mapStores } from 'pinia'
 
 import AddonStoreMixin from './addon-store-mixin'
 import AddonsSection from '@/components/addons/addons-section.vue'
-import { AddonIcons, AddonTitles, AddonSuggestionLabels, AddonConnectionTypes, AddonRegionTypes } from '@/assets/addon-store.ts'
+import {
+  AddonIcons,
+  AddonTitles,
+  AddonSuggestionLabels,
+  AddonFeatured,
+  AddonConnectionTypes,
+  AddonRegionTypes
+} from '@/assets/addon-store.ts'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
@@ -546,6 +553,7 @@ export default {
     this.AddonIcons = AddonIcons
     this.AddonTitles = AddonTitles
     this.SuggestionLabels = AddonSuggestionLabels
+    this.Featured = AddonFeatured
     this.AddonConnectionTypes = AddonConnectionTypes
     this.AddonRegionTypes = AddonRegionTypes
   }
