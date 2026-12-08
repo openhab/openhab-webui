@@ -62,7 +62,7 @@
     <log-viewer-core
       ref="logViewerCore"
       :searchbar-container="searchbarContainerRef"
-      :storage-key-prefix="'logviewer.embedded.'"
+      :storage-key-prefix="'openhab.ui:logviewer.embedded.'"
       :persist-search-string-key="'logviewer.embedded'" />
 
     <div v-if="!collapsed" class="dock-toolbar">
