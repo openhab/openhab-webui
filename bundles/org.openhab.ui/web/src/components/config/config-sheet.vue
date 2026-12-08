@@ -39,10 +39,10 @@
               link
               no-chevron
               :disabled="advancedNonDefaultCount === 0"
-              :class="{ 'selected-item': advancedMode === 'modified' && advancedNonDefaultCount > 0 }"
+              :class="{ 'selected-item': advancedMode === 'modified' }"
               @click="setAdvancedMode('modified')">
               <template #media>
-                <span class="selection-dot" :style="{ opacity: advancedMode === 'modified' && advancedNonDefaultCount > 0 ? 1 : 0 }" />
+                <span class="selection-dot" :style="{ opacity: advancedMode === 'modified' ? 1 : 0 }" />
               </template>
             </f7-list-item>
 
