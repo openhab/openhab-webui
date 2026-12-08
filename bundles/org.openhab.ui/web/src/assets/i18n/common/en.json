@@ -49,6 +49,8 @@
   "home.pinToHome": "Pin to Home",
   "home.exitToApp": "Return to App",
   "home.triggerVoice": "Trigger voice dialog",
+  "voice.notice.inUse": "The voice dialog is open in another tab. Close it to use the dialog here.",
+  "voice.notice.replaced": "The voice dialog was opened elsewhere. Tap the microphone to use it here.",
   "home.tip.otherApps": "Open the apps panel to launch other interfaces",
   "sidebar.noPages": "No pages",
   "sidebar.administration": "Administration",
