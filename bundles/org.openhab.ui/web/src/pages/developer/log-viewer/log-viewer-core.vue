@@ -472,7 +472,7 @@ const filterCount = computed(() => {
 
 const countersBadgeColor = computed(() => {
   if (tableDataLength.value >= maxEntries.value) return 'red'
-  if (filterCount.value < tableData.length) return 'orange'
+  if (filterCount.value < tableDataLength.value) return 'orange'
   return 'green'
 })
 
@@ -691,6 +691,7 @@ function addLogEntry(logEntry: LogEntry) {
       if (stateProcessing.value) {
         addBatchToFuse(batchLogs, cap)
         batchLogs.length = 0
+        tableDataLength.value = tableData.length
       }
       // If paused, leave batchLogs intact to accumulate
 
@@ -701,8 +702,6 @@ function addLogEntry(logEntry: LogEntry) {
       }
     })
   }
-
-  tableDataLength.value = tableData.length
 }
 
 function loggingPause() {

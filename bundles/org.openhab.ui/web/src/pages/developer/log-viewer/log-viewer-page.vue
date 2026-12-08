@@ -43,7 +43,7 @@
             {{ logViewerCore?.logStart }}&nbsp;>&nbsp;{{ logViewerCore?.logEnd }}
           </f7-badge>
           <f7-badge class="log-count margin-horizontal" :color="logViewerCore?.countersBadgeColor" tooltip="Log entries filtered/total">
-            {{ logViewerCore?.filterCount }}/{{ logViewerCore?.tableData.length }}
+            {{ logViewerCore?.filterCount }}/{{ logViewerCore?.tableDataLength }}
           </f7-badge>
         </div>
       </f7-subnavbar>
