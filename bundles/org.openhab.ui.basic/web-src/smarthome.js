@@ -269,6 +269,59 @@
 		};
 	}
 
+	function openConfirmModal(message, callback) {
+		var
+			modal = new Modal(renderTemplate("template-confirm")),
+			yesButton,
+			noButton,
+			resolved = false;
+
+		function onYes() {
+			resolved = true;
+			modal.hide();
+			callback(true);
+		}
+
+		function onNo() {
+			resolved = true;
+			modal.hide();
+			callback(false);
+		}
+
+		function onKeyDown(event) {
+			var keyCode = event.keyCode || event.which;
+			if (keyCode === 13) {
+				if (event.target && event.target.tagName === "BUTTON") {
+					return;
+				}
+				event.preventDefault();
+				onYes();
+			}
+		}
+
+		modal.show();
+		modal.container.classList.add(o.confirmModalClass);
+		modal.container.querySelector("#confirmContent").textContent = message;
+
+		yesButton = modal.container.querySelector("#confirmYes");
+		noButton = modal.container.querySelector("#confirmNo");
+		yesButton.addEventListener("click", onYes);
+		noButton.addEventListener("click", onNo);
+		yesButton.focus();
+
+		document.addEventListener("keydown", onKeyDown);
+
+		modal.onHide = function() {
+			yesButton.removeEventListener("click", onYes);
+			noButton.removeEventListener("click", onNo);
+			document.removeEventListener("keydown", onKeyDown);
+			if (!resolved) {
+				resolved = true;
+				callback(false);
+			}
+		};
+	}
+
 	function WaitingTimer(callback, waitingTime) {
 		var
 			_t = this,
@@ -2171,9 +2224,7 @@
 			if (_t.interval !== null) {
 				clearInterval(_t.interval);
 				_t.interval = null;
-				if (_t.commandConfirmMessage) {
-					callback(_t.hsvValue);
-				}
+				callback(_t.hsvValue);
 			}
 
 			_t.isBeingChanged = false;
@@ -2400,12 +2451,12 @@
 			}
 		};
 
-		function emitEvent(value) {
+		function emitEvent(value, skipConfirm) {
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
 					value: value,
-					commandConfirmMessage: _t.commandConfirmMessage
+					commandConfirmMessage: skipConfirm ? null : _t.commandConfirmMessage
 			}));
 		}
 
@@ -2437,43 +2488,48 @@
 		}
 
 		function onPick() {
-			var
-				button,
-				latestColor = null;
-
 			function formatColor(color) {
 				return (Math.round(color.h * 360) % 360) + "," +
 					Math.round(color.s * 100) + "," +
 					Math.round(color.v * 100);
 			}
 
-			function onClick() {
-				_t.modal.hide();
-				if (_t.commandConfirmMessage && latestColor !== null) {
-					emitEvent(formatColor(latestColor));
+			function openPickerModal() {
+				var
+					button;
+
+				function onClick() {
+					_t.modal.hide();
 				}
+
+				_t.modal = new Modal(renderTemplate("template-colorpicker"));
+				_t.modal.show();
+				_t.modal.container.classList.add(o.colorpicker.modalClass);
+				_t.modal.onHide = function() {
+					button.removeEventListener("click", onClick);
+					_t.modalControl.destroy();
+					_t.modalControl = null;
+					_t.modal = null;
+				};
+
+				_t.modalControl = new Colorpicker(_t.modal.container, _t.value, function(color) {
+					_t.value = Colorpicker.hsv2rgb(color);
+					emitEvent(formatColor(color), true);
+				});
+
+				button = _t.modal.container.querySelector(o.colorpicker.button);
+				button.addEventListener("click", onClick);
 			}
 
-			_t.modal = new Modal(renderTemplate("template-colorpicker"));
-			_t.modal.show();
-			_t.modal.container.classList.add(o.colorpicker.modalClass);
-			_t.modal.onHide = function() {
-				button.removeEventListener("click", onClick);
-				_t.modalControl.destroy();
-				_t.modalControl = null;
-				_t.modal = null;
-			};
-
-			_t.modalControl = new Colorpicker(_t.modal.container, _t.value, function(color) {
-				_t.value = Colorpicker.hsv2rgb(color);
-				latestColor = color;
-				if (!_t.commandConfirmMessage) {
-					emitEvent(formatColor(color));
-				}
-			});
-
-			button = _t.modal.container.querySelector(o.colorpicker.button);
-			button.addEventListener("click", onClick);
+			if (_t.commandConfirmMessage) {
+				openConfirmModal(_t.commandConfirmMessage, function(confirmed) {
+					if (confirmed) {
+						openPickerModal();
+					}
+				});
+			} else {
+				openPickerModal();
+			}
 		}
 
 		var
@@ -2666,16 +2722,11 @@
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
-					value: command,
-					commandConfirmMessage: _t.commandConfirmMessage
+					value: command
 			}));
 		}
 
 		function onPick() {
-			var
-				button,
-				latestColortemperature = null;
-
 			function formatColortemperature(valueKelvin) {
 				var
 					value = valueKelvin;
@@ -2688,34 +2739,43 @@
 				return value;
 			}
 
-			function onClick() {
-				_t.modal.hide();
-				if (_t.commandConfirmMessage && latestColortemperature !== null) {
-					emitEvent(formatColortemperature(latestColortemperature));
+			function openPickerModal() {
+				var
+					button;
+
+				function onClick() {
+					_t.modal.hide();
 				}
-			}
 
-			_t.modal = new Modal(renderTemplate("template-colortemppicker"));
-			_t.modal.show();
-			_t.modal.container.classList.add(o.colortemppicker.modalClass);
-			_t.modal.onHide = function() {
-				button.removeEventListener("click", onClick);
-				_t.modalControl.destroy();
-				_t.modalControl = null;
-				_t.modal = null;
-			};
+				_t.modal = new Modal(renderTemplate("template-colortemppicker"));
+				_t.modal.show();
+				_t.modal.container.classList.add(o.colortemppicker.modalClass);
+				_t.modal.onHide = function() {
+					button.removeEventListener("click", onClick);
+					_t.modalControl.destroy();
+					_t.modalControl = null;
+					_t.modal = null;
+				};
 
-			_t.modalControl = new Colortemppicker(_t.modal.container, _t.min, _t.max, _t.value, _t.gradientColors,
-				function(valueKelvin) {
-					latestColortemperature = valueKelvin;
-					if (!_t.commandConfirmMessage) {
+				_t.modalControl = new Colortemppicker(_t.modal.container, _t.min, _t.max, _t.value, _t.gradientColors,
+					function(valueKelvin) {
 						emitEvent(formatColortemperature(valueKelvin));
 					}
-				}
-			);
+				);
 
-			button = _t.modal.container.querySelector(o.colortemppicker.button);
-			button.addEventListener("click", onClick);
+				button = _t.modal.container.querySelector(o.colortemppicker.button);
+				button.addEventListener("click", onClick);
+			}
+
+			if (_t.commandConfirmMessage) {
+				openConfirmModal(_t.commandConfirmMessage, function(confirmed) {
+					if (confirmed) {
+						openPickerModal();
+					}
+				});
+			} else {
+				openPickerModal();
+			}
 		}
 
 		var
@@ -3223,62 +3283,6 @@
 						"X-OpenHAB-Source": "org.openhab.ui.basic$" + smarthome.UI.sitemap + ":" + smarthome.UI.page
 					}
 		});
-	}
-
-	function openConfirmModal(message, callback) {
-		var
-			modal = new Modal(renderTemplate("template-confirm")),
-			yesButton,
-			noButton,
-			resolved = false;
-
-		function resolve(confirmed) {
-			if (resolved) {
-				return;
-			}
-			resolved = true;
-			callback(confirmed);
-		}
-
-		function onYes() {
-			resolve(true);
-			modal.hide();
-		}
-
-		function onNo() {
-			resolve(false);
-			modal.hide();
-		}
-
-		function onKeyDown(event) {
-			var keyCode = event.keyCode || event.which;
-			if (keyCode === 13) {
-				if (event.target && event.target.tagName === "BUTTON") {
-					return;
-				}
-				event.preventDefault();
-				onYes();
-			}
-		}
-
-		modal.show();
-		modal.container.classList.add(o.confirmModalClass);
-		modal.container.querySelector("#confirmContent").textContent = message;
-
-		yesButton = modal.container.querySelector("#confirmYes");
-		noButton = modal.container.querySelector("#confirmNo");
-		yesButton.addEventListener("click", onYes);
-		noButton.addEventListener("click", onNo);
-		yesButton.focus();
-
-		document.addEventListener("keydown", onKeyDown);
-
-		modal.onHide = function() {
-			yesButton.removeEventListener("click", onYes);
-			noButton.removeEventListener("click", onNo);
-			document.removeEventListener("keydown", onKeyDown);
-			resolve(false);
-		};
 	}
 
 	function controlChangeHandler(event) {
