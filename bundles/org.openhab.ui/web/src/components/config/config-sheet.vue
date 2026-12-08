@@ -20,6 +20,7 @@
           }">
           <button type="button" class="chip-label-btn" @click="toggleAdvancedMode">Advanced</button>
           <button
+            ref="dropdownTrigger"
             type="button"
             class="dropdown-trigger"
             aria-label="Filter options"
@@ -391,7 +392,7 @@ export default {
       if (!this.isDropdownOpen) return
       this.isDropdownOpen = false
       event.stopPropagation()
-      event.currentTarget.querySelector('.dropdown-trigger')?.blur()
+      this.$refs.dropdownTrigger?.blur()
     },
     onSearch(searchbar, query) {
       this.searchQuery = (query || '').trim()
