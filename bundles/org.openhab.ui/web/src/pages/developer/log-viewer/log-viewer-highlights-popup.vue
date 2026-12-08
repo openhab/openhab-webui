@@ -10,10 +10,17 @@
         <f7-list class="col wide">
           <f7-list-item v-for="(highlightFilter, index) in highlightFilters" :key="index">
             <template #media>
-              <input type="checkbox" v-model="highlightFilter.active" />
+              <input
+                type="checkbox"
+                :checked="highlightFilter.active"
+                @change="updateHighlight(index, { active: ($event.target as HTMLInputElement).checked })" />
             </template>
             <template #title>
-              <f7-input v-model:value="highlightFilter.text" type="text" placeholder="Enter text to highlight..." />
+              <f7-input
+                :value="highlightFilter.text"
+                @update:value="(text: string) => updateHighlight(index, { text })"
+                type="text"
+                placeholder="Enter text to highlight..." />
             </template>
 
             <!-- Color Picker -->
@@ -99,19 +106,27 @@ function openColorPopover(index: number, event: Event) {
 function selectHighlightColor(color: Color | null) {
   f7.popover.close('#color-picker-popover')
   if (color !== null && currentHighlightIndex.value !== null) {
-    highlightFilters.value[currentHighlightIndex.value].color = color
+    updateHighlight(currentHighlightIndex.value, { color })
   }
 }
 
+// Assign new arrays instead of mutating the model, so updates are emitted to the parent
+function updateHighlight(index: number, changes: Partial<LogHighlightFilter>) {
+  highlightFilters.value = highlightFilters.value.map((filter, i) => (i === index ? { ...filter, ...changes } : filter))
+}
+
 function removeHighlight(index: number) {
-  highlightFilters.value.splice(index, 1)
+  highlightFilters.value = highlightFilters.value.filter((_, i) => i !== index)
 }
 
 function addNewHighlight() {
-  highlightFilters.value.push({
-    text: '',
-    color: Color.yellow,
-    active: true
-  } satisfies LogHighlightFilter)
+  highlightFilters.value = [
+    ...highlightFilters.value,
+    {
+      text: '',
+      color: Color.yellow,
+      active: true
+    } satisfies LogHighlightFilter
+  ]
 }
 </script>
