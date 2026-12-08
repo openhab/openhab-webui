@@ -305,6 +305,10 @@
 
 		yesButton = modal.container.querySelector("#confirmYes");
 		noButton = modal.container.querySelector("#confirmNo");
+		componentHandler.upgradeElement(yesButton, "MaterialButton");
+		componentHandler.upgradeElement(yesButton, "MaterialRipple");
+		componentHandler.upgradeElement(noButton, "MaterialButton");
+		componentHandler.upgradeElement(noButton, "MaterialRipple");
 		yesButton.addEventListener("click", onYes);
 		noButton.addEventListener("click", onNo);
 		yesButton.focus();
@@ -312,6 +316,7 @@
 		document.addEventListener("keydown", onKeyDown);
 
 		modal.onHide = function() {
+			componentHandler.downgradeElements([ yesButton, noButton ]);
 			yesButton.removeEventListener("click", onYes);
 			noButton.removeEventListener("click", onNo);
 			document.removeEventListener("keydown", onKeyDown);

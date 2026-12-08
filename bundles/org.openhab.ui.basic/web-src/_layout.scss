@@ -680,24 +680,30 @@ html.flexbox-legacy {
 }
 
 // Confirm dialog
-$confirm-desktop-size: 300px;
+$confirm-desktop-size: 320px;
 $confirm-mobile-size: 270px;
 
 .confirm {
 	&__content {
 		display: block;
+		box-sizing: border-box;
 		width: $confirm-desktop-size;
 		@media screen and (max-width: variables.$layout-mobile-size-threshold) {
 			width: $confirm-mobile-size;
 		}
-		text-align: center;
-		padding: 15px;
-		border-bottom: 1px solid variables.$item-separator-color;
+		padding: 24px 24px 20px;
+		text-align: left;
+		font-size: 16px;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+		html.ui-bigger-font & {
+			font-size: 18px;
+		}
 	}
 	&__buttons {
-		padding: 5px;
+		padding: 8px;
 		display: flex;
-		justify-content: center;
+		justify-content: flex-end;
 		gap: 8px;
 	}
 	position: relative;
