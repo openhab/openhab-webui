@@ -691,7 +691,7 @@ function addLogEntry(logEntry: LogEntry) {
       if (stateProcessing.value) {
         addBatchToFuse(batchLogs, cap)
         batchLogs.length = 0
-        tableDataLength.value = tableData.length
+        syncBufferState()
       }
       // If paused, leave batchLogs intact to accumulate
 
@@ -702,6 +702,13 @@ function addLogEntry(logEntry: LogEntry) {
       }
     })
   }
+}
+
+// Keep the entry count and period start in sync with the buffer after entries were added or evicted
+function syncBufferState() {
+  tableDataLength.value = tableData.length
+  const oldest = tableData[0]
+  if (oldest) logStart.value = oldest.time.slice(0, 8)
 }
 
 function loggingPause() {
@@ -724,7 +731,7 @@ function resumeProcessing() {
     forceUpdateFuseIndex()
   }
   stateProcessing.value = true
-  tableDataLength.value = tableData.length
+  syncBufferState()
 }
 
 function loggingContinue() {
