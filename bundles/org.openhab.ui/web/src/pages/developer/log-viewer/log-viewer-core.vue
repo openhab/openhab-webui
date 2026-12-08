@@ -321,7 +321,6 @@ const wrapMessages = useStorage<boolean>(props.storageKeyPrefix + 'wrapMessages'
   flush: 'sync',
   writeDefaults: false
 })
-const filterText = useStorage<string>(props.storageKeyPrefix + 'logFilterText', '', localStorage, { flush: 'sync', writeDefaults: false })
 const textSize = useStorage<TextSize>(props.storageKeyPrefix + 'textSize', 'medium', localStorage, { flush: 'sync', writeDefaults: false })
 const maxEntries = useStorage<number>(props.storageKeyPrefix + 'maxEntries', 2000, localStorage, { flush: 'sync', writeDefaults: false })
 const highlightFilters = useStorage<LogHighlightFilter[]>(props.storageKeyPrefix + 'logHighlightFilters', [], localStorage, {
@@ -919,7 +918,6 @@ defineExpose({
   stateConnected,
   stateProcessing,
   stateConnecting,
-  filterText,
   tableData,
   tableDataLength,
   textMode,
