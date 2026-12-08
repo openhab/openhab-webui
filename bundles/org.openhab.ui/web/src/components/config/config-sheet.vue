@@ -472,8 +472,11 @@ export default {
         return false
       }
 
-      // If a value is configured, but no default exists at all, it's custom
+      // If a non-empty value is configured, but no default exists at all, it's custom
       if (configValue != null && defaultValue == null) {
+        if (configValue === '' || (Array.isArray(configValue) && configValue.length === 0)) {
+          return false
+        }
         return true
       }
 
