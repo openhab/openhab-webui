@@ -8,6 +8,7 @@
 		refreshKey = "openhab.ui.basic:refreshToken",
 		returnKey = "openhab.ui.basic:returnTo",
 		retryKey = "openhab.ui.basic:sessionRestored",
+		tokenHeader = /(?:^|;\s*)X-OPENHAB-AUTH-HEADER=/.test(document.cookie) ? "X-OPENHAB-TOKEN" : "Authorization",
 		accessToken = null,
 		refresh,
 		refreshTimer,
@@ -38,6 +39,13 @@
 		}).then(checked);
 	}
 
+	function updateLogoutButton() {
+		var button = document.getElementById("basic-logout");
+		if (button) {
+			button.hidden = !accessToken || !localStorage.getItem(refreshKey);
+		}
+	}
+
 	function installToken(data, previousRefreshToken) {
 		if (signingOut || (previousRefreshToken !== null && localStorage.getItem(refreshKey) !== previousRefreshToken)) {
 			return Promise.resolve(false);
@@ -56,6 +64,7 @@
 			}
 			localStorage.setItem(refreshKey, data.refresh_token);
 			accessToken = data.access_token;
+			updateLogoutButton();
 			clearTimeout(refreshTimer);
 			// Refresh before the token expires or the servlet session becomes idle.
 			var refreshDelay = Math.min(20 * 60, data.expires_in - 60);
@@ -92,6 +101,7 @@
 			if (status === 400 || status === 401 || status === 403) {
 				localStorage.removeItem(refreshKey);
 				accessToken = null;
+				updateLogoutButton();
 				return requestSession("DELETE").then(function() {
 					window.location.reload();
 					return false;
@@ -111,21 +121,29 @@
 		return refreshing;
 	};
 
-	function authorizationHeaders(url) {
+	function hasRestToken(url) {
 		var target = new URL(url, window.location.href);
-		if (accessToken && target.origin === window.location.origin && target.pathname.startsWith("/rest/")) {
-			return { Authorization: "Bearer " + accessToken };
+		return accessToken && target.origin === window.location.origin && target.pathname.startsWith("/rest/");
+	}
+
+	function tokenHeaderValue() {
+		if (!accessToken) {
+			return "";
 		}
-		return {};
+		return tokenHeader === "Authorization" ? "Bearer " + accessToken : accessToken;
+	}
+
+	function authorizationHeaders(url) {
+		return hasRestToken(url) ? { [tokenHeader]: tokenHeaderValue() } : {};
 	}
 
 	function openEventSource(url) {
-		if (authorizationHeaders(url).Authorization) {
+		if (hasRestToken(url)) {
 			return new window.EventSourcePolyfill(url, {
 				headers: {
 					// The polyfill reads the headers again on each connection attempt.
-					get Authorization() {
-						return accessToken ? "Bearer " + accessToken : "";
+					get [tokenHeader]() {
+						return tokenHeaderValue();
 					}
 				}
 			});
@@ -204,12 +222,8 @@
 			sessionStorage.removeItem(retryKey);
 		}
 		if (logoutButton) {
-			ready.then(function() {
-				if (accessToken && localStorage.getItem(refreshKey)) {
-					logoutButton.hidden = false;
-					logoutButton.addEventListener("click", function() { logout(logoutButton); });
-				}
-			});
+			logoutButton.addEventListener("click", function() { logout(logoutButton); });
+			updateLogoutButton();
 		}
 	});
 
