@@ -51,8 +51,8 @@
             :f7router
             @updated="dirty = true" />
           <f7-col>
-            <f7-block-footer class="padding-horizontal margin-bottom">
-              Note: After saving this page, you can view the page settings by clicking Settings
+            <f7-block-footer class="padding-horizontal bottom-toolbar-margin">
+              Save this page to open the layout editor. You can reopen these settings by clicking Settings
               <f7-icon color="theme-alt" f7="gear_alt" /> at the bottom right corner of the screen, next to "Run mode"
             </f7-block-footer>
           </f7-col>
@@ -60,7 +60,7 @@
 
         <oh-layout-page
           v-else-if="ready"
-          class="layout-page"
+          class="layout-page bottom-toolbar-margin"
           :context="context"
           :key="pageKey"
           :style="page.config.style"
@@ -136,9 +136,10 @@
       height 100%
     .layout-editor-design-tab
       .layout-page
-        margin-bottom calc(var(--f7-toolbar-height) + 1rem)
         .oh-masonry
           z-index inherit
+    .bottom-toolbar-margin
+      margin-bottom calc(var(--f7-toolbar-height) + 1rem)
   .code-editor-fit.page-code-editor
     position absolute
     height calc(100% - var(--f7-navbar-height) - 2*var(--f7-toolbar-height))
