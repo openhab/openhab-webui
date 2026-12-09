@@ -236,6 +236,9 @@ export default {
     }
   },
   methods: {
+    mounted() {
+      f7.on('analyzer:itemMetadataSaved', this.load())
+    },
     onPageBeforeIn() {
       this.load()
     },

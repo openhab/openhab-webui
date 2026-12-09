@@ -53,7 +53,7 @@ const calendarCoordSystem: CoordSystem = {
   ): CalendarSeriesOptions {
     const options: CalendarSeriesOptions = {
       name: item.label || item.name || '',
-      type: SeriesType.none,
+      type: SeriesType.heatmap,
       typeOptions: [],
       aggregation: AggregationFunction.average
     }

@@ -1,13 +1,17 @@
 <template>
   <f7-page class="analyzer-content">
     <f7-navbar>
-      <oh-nav-content
-        :title="titleDisplayText"
-        :menu-icon="false"
-        :back-link="t('analyzer.back')"
-        :save-link="userStore.isAdmin() ? t('analyzer.save') : undefined"
-        @save="savePage"
-        :f7router />
+      <oh-nav-content :title="titleDisplayText" :menu-icon="false" :back-link="t('analyzer.back')" :f7router>
+        <template #right>
+          <f7-link v-if="editableItems.size > 0" popover-open=".save-popover">Save</f7-link>
+          <f7-popover class="save-popover" close-on-backdrop-click close-on-escape>
+            <f7-list>
+              <f7-list-item link="#" popover-close title="Save item(s) analyzer settings" no-chevron @click="saveItemSettings" />
+              <f7-list-item link="#" popover-close title="Save as Chart Page" no-chevron @click="savePage" />
+            </f7-list>
+          </f7-popover>
+        </template>
+      </oh-nav-content>
     </f7-navbar>
 
     <f7-toolbar bottom>
@@ -190,7 +194,7 @@
                 <f7-block-header>{{ t('analyzer.coords.coordSystem') }}</f7-block-header>
                 <f7-segmented strong class="margin-bottom">
                   <f7-button
-                    v-for="cs in coordSystemsName"
+                    v-for="cs in CoordSystemsName"
                     :key="cs"
                     :disabled="coordSettings.chartType === ChartType.dynamic"
                     :active="coordSystemName === cs"
@@ -226,7 +230,7 @@
 
           <!-- ranges control tab -->
           <f7-tab id="tab-ranges" class="no-margin no-padding">
-            <f7-row v-if="'visualMap' in coordSettings && dimensions === 2">
+            <f7-row v-if="'visualMap' in coordSettings && (dimensions === 2 || coordSystemName === CoordSystemsName.calendar)">
               <f7-col :width="100" :medium="50">
                 <f7-list class="no-margin-vertical">
                   <f7-list-item divider>
@@ -400,21 +404,17 @@ import {
   ValueAxisSplitOptions,
   type CoordSystem,
   type SeriesOptions,
-  type VisualMap,
   type SeriesType,
-  type ValueAxisOptions
+  type ValueAxisOptions,
+  CoordSystemsName,
+  type AnalyzerMetadataConfig
 } from './types'
-import { AggregationFunction, ChartType, Orient, OhChartVisualmap } from '@/types/components/widgets'
+import { AggregationFunction, ChartType, Orient, OhChartVisualmap, PeriodType } from '@/types/components/widgets'
 import type { TimeCoordSettings, TimeSeriesOptions } from './chart-time'
 import type { CalendarSeriesOptions } from './chart-calendar'
 import { showToast } from '@/js/dialog-promises'
 import type { Framework7Events } from '@/types/framework7-extensions'
-
-enum CoordSystemsName {
-  time = 'time',
-  aggregate = 'aggregate',
-  calendar = 'calendar'
-}
+import { validateAnalyzerConfig, isMarker, isAggregationFunction, getYAxis } from './analyzer-helpers'
 
 const COORD_SYSTEMS: Record<string, CoordSystem> = {
   [CoordSystemsName.time]: ChartTime,
@@ -494,8 +494,8 @@ export default {
     dimensions() {
       return 'dimensions' in this.coordSettings ? this.coordSettings.dimensions : 1
     },
-    coordSystemsName() {
-      return CoordSystemsName
+    editableItems() {
+      return new Set(this.items.filter((item) => item.editable != false))
     },
     ...mapStores(useUserStore)
   },
@@ -506,23 +506,43 @@ export default {
     openControls() {
       this.controlsOpened = true
     },
-    initChart() {
-      if (this.f7route?.query.period) (this.coordSettings as TimeCoordSettings).period = this.f7route.query.period
+    async initChart() {
       if (this.f7route?.query.items === '') {
         this.invalidConfiguration = true
         return
       }
-      this.updateItems(this.f7route?.query.items.split(',')).then(() => {
-        if (this.f7route?.query.chartType) this.changeChartType(this.f7route.query.chartType)
-        if (this.f7route?.query.coordSystem) this.changeCoordSystem(this.f7route.query.coordSystem)
-        if (this.f7route?.query.aggregation) {
-          for (const [key, options] of Object.entries(this.seriesOptions)) {
-            if ('aggregation' in options) {
-              options.aggregation = this.f7route.query.aggregation
-            }
-          }
-        }
-      })
+
+      await this.loadItems(this.f7route?.query.items.split(','))
+
+      const queryConfig = validateAnalyzerConfig(this.f7route?.query)
+      const itemConfig = validateAnalyzerConfig((this.items[0].metadata?.analyzer?.config as Record<string, unknown>) ?? {})
+      const config = { ...itemConfig, ...queryConfig }
+
+      this.changeCoordSystem(config.coordSystem ?? CoordSystemsName.time)
+      this.changeChartType(config.chartType ?? ChartType.dynamic)
+
+      if (config.orientation !== undefined && 'orientation' in this.coordSettings) {
+        this.coordSettings.orientation = config.orientation
+      }
+      if (config.dimensions !== undefined && 'dimensions' in this.coordSettings) {
+        this.coordSettings.dimensions = config.dimensions
+      }
+      if (config.period !== undefined && 'period' in this.coordSettings) {
+        this.coordSettings.period = config.period
+      }
+      if (config.visualMap !== undefined && 'visualMap' in this.coordSettings) {
+        this.coordSettings.visualMap = config.visualMap
+      }
+
+      this.initItemsSeries(true)
+
+      // Set the axis parameters after the value axes options are initialized
+      if ('valueAxesOptions' in this.coordSettings && this.coordSettings.valueAxesOptions?.[0]) {
+        this.coordSettings.valueAxesOptions[0].scale = config.scale ?? false
+        this.coordSettings.valueAxesOptions[0].min = config.min ?? undefined
+        this.coordSettings.valueAxesOptions[0].max = config.max ?? undefined
+        this.coordSettings.valueAxesOptions[0].split = config.split ?? undefined
+      }
     },
     refreshChart(fn: () => void) {
       this.showChart = false
@@ -541,27 +561,39 @@ export default {
       }
       coordSystem.initAxes(this.coordSettings)
       for (const item of this.items) {
-        const seriesOption = this.seriesOptions[item.name]
-        this.seriesOptions[item.name] = coordSystem.initSeries(item, this.coordSettings, freshInit || !seriesOption ? {} : seriesOption)
+        let seriesOption = {} as Partial<SeriesOptions>
+        if (freshInit) {
+          const metadata = validateAnalyzerConfig(item.metadata?.analyzer?.config as Record<string, any>) ?? {}
+          Object.assign(seriesOption, {
+            ...(metadata.type !== undefined && { type: metadata.type }),
+            ...(metadata.marker !== undefined && { marker: metadata.marker }),
+            ...(metadata.aggregation !== undefined && { aggregation: metadata.aggregation })
+          })
+        } else {
+          seriesOption = this.seriesOptions[item.name] || {}
+        }
+        this.seriesOptions[item.name] = coordSystem.initSeries(item, this.coordSettings, seriesOption)
       }
+    },
+    async loadItems(itemNames: Array<string>) {
+      const promises = itemNames.map((n) => api.getItemByName({ itemName: n }).then((data) => data as api.EnrichedItem))
+      await Promise.all(promises).then((resp) => {
+        this.items = [...resp]
+      })
     },
     async updateItems(itemNames: Array<string>) {
       this.itemNames = itemNames
       this.showChart = false
-      const promises = itemNames.map((n) => api.getItemByName({ itemName: n }).then((data) => data as api.EnrichedItem))
-      return Promise.all(promises).then((resp) => {
-        this.items = [...resp]
-        this.initItemsSeries(false)
-        for (let optionKey in this.seriesOptions) {
-          if (this.itemNames.indexOf(optionKey) < 0) {
-            delete this.seriesOptions[optionKey]
-          }
+      await this.loadItems(itemNames)
+      this.initItemsSeries(false)
+      for (let optionKey in this.seriesOptions) {
+        if (this.itemNames.indexOf(optionKey) < 0) {
+          delete this.seriesOptions[optionKey]
         }
-        nextTick(() => {
-          this.showChart = true
-        })
+      }
 
-        return
+      nextTick(() => {
+        this.showChart = true
       })
     },
     changeSeriesType(options: SeriesOptions, type: SeriesType) {
@@ -749,6 +781,66 @@ export default {
         }
         f7.emit('sidebarRefresh' as Framework7Events, null)
       })
+    },
+    saveItemSettings() {
+      const settings = this.coordSettings
+      const chartConfig: AnalyzerMetadataConfig = {
+        coordSystem: this.coordSystemName,
+        chartType: settings.chartType,
+        ...('orientation' in settings && settings.orientation !== undefined ? { orientation: settings.orientation } : {}),
+        ...('dimensions' in settings && settings.dimensions !== undefined ? { dimensions: settings.dimensions } : {}),
+        ...('period' in settings && settings.period !== undefined ? { period: settings.period } : {}),
+        ...('visualMap' in settings && settings.visualMap !== undefined ? { visualMap: settings.visualMap } : {})
+      }
+
+      const promiseArray: Promise<any>[] = []
+      for (const item of this.items) {
+        if (item.editable === false) {
+          continue
+        }
+        const seriesOption: SeriesOptions = this.seriesOptions[item.name] || {}
+
+        const yAxisIndex = getYAxis(item, this.coordSettings)
+        const yAxis = yAxisIndex >= 0 ? (settings as TimeCoordSettings | AggregateCoordSettings).valueAxesOptions[yAxisIndex] : undefined
+
+        const itemConfig: AnalyzerMetadataConfig = {
+          ...chartConfig,
+          ...('type' in seriesOption && seriesOption.type !== undefined ? { type: seriesOption.type } : {}),
+          ...('marker' in seriesOption && isMarker(seriesOption.marker) ? { marker: seriesOption.marker } : {}),
+          ...('aggregation' in seriesOption && isAggregationFunction(seriesOption.aggregation)
+            ? { aggregation: seriesOption.aggregation }
+            : {}),
+          ...(yAxis && {
+            ...('scale' in yAxis && yAxis.scale !== undefined ? { scale: yAxis.scale } : {}),
+            ...('min' in yAxis && yAxis.min != null && yAxis.min !== '' ? { min: Number(yAxis.min) } : {}),
+            ...('max' in yAxis && yAxis.max != null && yAxis.max !== '' ? { max: Number(yAxis.max) } : {}),
+            ...('split' in yAxis && yAxis.split !== undefined ? { split: yAxis.split } : {})
+          })
+        }
+
+        promiseArray.push(
+          api.addMetadataToItem({
+            itemName: item.name,
+            namespace: 'analyzer',
+            metadata: {
+              editable: true,
+              value: ' ',
+              config: itemConfig as Record<string, any>
+            }
+          })
+        )
+      }
+      Promise.all(promiseArray)
+        .then(() => {
+          f7.emit(
+            'analyzer:itemMetadataSaved' as Framework7Events,
+            this.items.filter((i) => i.editable !== false).map((i) => i.name)
+          )
+          showToast(this.t('analyzer.itemSettings.saved'))
+        })
+        .catch((error) => {
+          showToast(this.t('analyzer.itemSettings.error'))
+        })
     }
   },
   mounted() {
