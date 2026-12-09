@@ -1,4 +1,4 @@
-// Helpers for the thing status health pages; the data comes from /rest/health/things.
+// Helpers for the thing status health pages; the data comes from /rest/things/health.
 
 import dayjs from 'dayjs'
 

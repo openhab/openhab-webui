@@ -118,7 +118,7 @@ export default {
     loadCounters() {
       if (!this.apiEndpoints) return
       if (useRuntimeStore().apiEndpoint('health')) {
-        this.$oh.api.get('/rest/health/things').then((data) => {
+        this.$oh.api.get('/rest/things/health').then((data) => {
           this.thingStatusIssueCount = data.issueCount || 0
         })
       }

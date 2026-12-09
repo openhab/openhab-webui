@@ -300,7 +300,7 @@ export default {
       this.clockTimer = null
     },
     load() {
-      return this.$oh.api.get('/rest/health/things').then((data) => {
+      return this.$oh.api.get('/rest/things/health').then((data) => {
         this.trackingStart = data.trackingStart
         this.activeMaintenance = data.activeMaintenance || []
         this.things = data.things || []
@@ -370,10 +370,10 @@ export default {
       this.selected = this.allSelected ? [] : [...this.selectableUIDs]
     },
     requestDismiss(uid) {
-      return this.$oh.api.postPlain(`/rest/health/things/${encodeURIComponent(uid)}/dismiss`, '')
+      return this.$oh.api.postPlain(`/rest/things/health/${encodeURIComponent(uid)}/dismiss`, '')
     },
     requestSilenced(uid, silenced) {
-      return this.$oh.api.putPlain(`/rest/health/things/${encodeURIComponent(uid)}/silenced`, silenced.toString())
+      return this.$oh.api.putPlain(`/rest/things/health/${encodeURIComponent(uid)}/silenced`, silenced.toString())
     },
     applyToSelected(request, failureText) {
       if (!this.selected.length) return

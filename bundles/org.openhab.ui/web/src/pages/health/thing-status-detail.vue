@@ -110,6 +110,13 @@
                   <f7-badge :color="thingStatusBadgeColor(status)">{{ status.status }}</f7-badge>
                   <div v-if="status.statusDetail !== 'NONE'" class="status-detail">{{ status.statusDetail }}</div>
                   <div v-if="status.description" class="status-description">{{ status.description }}</div>
+                  <div v-if="status === transition.to && transition.descriptionChanges > 0" class="status-description">
+                    Latest: {{ transition.latestDescription || '-' }}
+                    <span class="text-color-gray"
+                      >({{ formatDate(transition.latestDescriptionAt) }}, changed {{ transition.descriptionChanges }}
+                      {{ transition.descriptionChanges === 1 ? 'time' : 'times' }})</span
+                    >
+                  </div>
                 </td>
                 <td class="numeric-cell nowrap">{{ formatDuration(transition.duration, 3000) }}</td>
               </tr>
@@ -236,7 +243,7 @@ export default {
     },
     load() {
       return this.$oh.api
-        .get(`/rest/health/things/${encodeURIComponent(this.thingUID)}`)
+        .get(`/rest/things/health/${encodeURIComponent(this.thingUID)}`)
         .then((data) => {
           this.thing = data
           this.notFound = false
@@ -258,13 +265,13 @@ export default {
     dismiss() {
       if (!this.hasUnacknowledged) return
       this.$oh.api
-        .postPlain(`/rest/health/things/${encodeURIComponent(this.thingUID)}/dismiss`, '')
+        .postPlain(`/rest/things/health/${encodeURIComponent(this.thingUID)}/dismiss`, '')
         .then(() => this.load())
         .catch((err) => f7.dialog.alert('Could not dismiss: ' + err))
     },
     setSilenced(silenced) {
       this.$oh.api
-        .putPlain(`/rest/health/things/${encodeURIComponent(this.thingUID)}/silenced`, silenced.toString())
+        .putPlain(`/rest/things/health/${encodeURIComponent(this.thingUID)}/silenced`, silenced.toString())
         .then(() => this.load())
         .catch((err) => f7.dialog.alert('Could not change silenced: ' + err))
     }

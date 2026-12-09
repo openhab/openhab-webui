@@ -165,7 +165,7 @@ export default {
   },
   methods: {
     load() {
-      return this.$oh.api.get('/rest/health/things/maintenance').then((data) => {
+      return this.$oh.api.get('/rest/things/health/maintenance').then((data) => {
         this.windows = data
         this.ready = true
       })
@@ -205,8 +205,8 @@ export default {
         Object.assign(window, { start: dayjs(form.start).valueOf(), end: dayjs(form.end).valueOf() })
       }
       const request = form.id
-        ? this.$oh.api.put(`/rest/health/things/maintenance/${encodeURIComponent(form.id)}`, { ...window, id: form.id })
-        : this.$oh.api.post('/rest/health/things/maintenance', window)
+        ? this.$oh.api.put(`/rest/things/health/maintenance/${encodeURIComponent(form.id)}`, { ...window, id: form.id })
+        : this.$oh.api.post('/rest/things/health/maintenance', window)
       request
         .then(() => {
           this.editing = false
@@ -216,7 +216,7 @@ export default {
     },
     remove(window) {
       return this.$oh.api
-        .delete(`/rest/health/things/maintenance/${encodeURIComponent(window.id)}`)
+        .delete(`/rest/things/health/maintenance/${encodeURIComponent(window.id)}`)
         .catch((err) => f7.dialog.alert('Could not remove the maintenance window: ' + err))
         .finally(() => this.load())
     },
