@@ -662,7 +662,7 @@ export default {
     },
     healthMenuEntries() {
       return [
-        { id: 'things', path: 'things/', titleKey: 'sidebar.health.thingStatus', icon: 'lightbulb', endpoint: 'health' },
+        { id: 'things', path: 'things/', titleKey: 'sidebar.health.thingStatus', icon: 'lightbulb', endpoint: 'things/health' },
         { id: 'orphanlinks', path: 'orphanlinks', titleKey: 'sidebar.health.orphanLinks', icon: 'link', endpoint: 'links' },
         { id: 'semantics', path: 'semantics', titleKey: 'sidebar.health.semantics', icon: 'list_bullet_indent', endpoint: 'items' },
         { id: 'persistence', path: 'persistence', titleKey: 'sidebar.health.persistence', icon: 'download_circle', endpoint: 'persistence' }

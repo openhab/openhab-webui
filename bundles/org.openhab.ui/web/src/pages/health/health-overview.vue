@@ -72,7 +72,7 @@ export default {
       return [
         {
           id: 'things',
-          endpoint: 'health',
+          endpoint: 'things/health',
           link: 'things/',
           title: 'Thing Status',
           icon: 'lightbulb',
@@ -117,7 +117,7 @@ export default {
   methods: {
     loadCounters() {
       if (!this.apiEndpoints) return
-      if (useRuntimeStore().apiEndpoint('health')) {
+      if (useRuntimeStore().apiEndpoint('things/health')) {
         this.$oh.api.get('/rest/things/health').then((data) => {
           this.thingStatusIssueCount = data.issueCount || 0
         })

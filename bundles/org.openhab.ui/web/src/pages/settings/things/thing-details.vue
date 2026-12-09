@@ -559,7 +559,7 @@ export default {
       return this.thing.statusInfo.status === 'OFFLINE' && this.thing.statusInfo.statusDetail === 'FIRMWARE_UPDATING'
     },
     hasStatusHistory() {
-      return !!useRuntimeStore().apiEndpoint('health')
+      return !!useRuntimeStore().apiEndpoint('things/health')
     },
     bridgeHasProblem() {
       return this.thing && this.thing.bridgeUID && ['BRIDGE_OFFLINE', 'BRIDGE_UNINITIALIZED'].includes(this.thing.statusInfo?.statusDetail)
