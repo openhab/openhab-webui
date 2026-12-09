@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   availability,
+  bridgeAndChildren,
   describeMaintenanceWindow,
   formatDuration,
   formatTimestamp,
@@ -123,6 +124,23 @@ describe('groupByBridge', () => {
     const groups = groupByBridge(listed)
     expect(groups).toHaveLength(1)
     expect(groups[0].things.map((t) => t.UID)).toEqual(['bridge', 'child'])
+  })
+})
+
+describe('bridgeAndChildren', () => {
+  it('returns the bridge, its children and the things of its sub-bridges', () => {
+    const things = [
+      thing('child', { bridgeUID: 'bridge' }),
+      thing('sub-bridge', { bridgeUID: 'bridge' }),
+      thing('grandchild', { bridgeUID: 'sub-bridge' }),
+      thing('other-child', { bridgeUID: 'other-bridge' }),
+      thing('standalone')
+    ]
+    expect(bridgeAndChildren('bridge', [thing('bridge'), ...things])).toEqual(['bridge', 'child', 'sub-bridge', 'grandchild'])
+  })
+
+  it('returns the children of a bridge that has no entry itself', () => {
+    expect(bridgeAndChildren('bridge', [thing('child', { bridgeUID: 'bridge' })])).toEqual(['bridge', 'child'])
   })
 })
 

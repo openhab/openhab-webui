@@ -184,6 +184,20 @@ export function groupByBridge(things: ThingHealth[], allThings: ThingHealth[] = 
   return result
 }
 
+/**
+ * The UIDs of a bridge and of all things below it, including the things of its sub-bridges.
+ */
+export function bridgeAndChildren(bridgeUID: string, allThings: ThingHealth[]): string[] {
+  const result = [bridgeUID]
+  for (let index = 0; index < result.length; index++) {
+    const parent = result[index]
+    for (const thing of allThings) {
+      if (thing.bridgeUID === parent && !result.includes(thing.UID)) result.push(thing.UID)
+    }
+  }
+  return result
+}
+
 export interface Transition {
   timestamp: number
   from: ThingStatusInfo

@@ -102,8 +102,20 @@
                     <f7-link :href="`/health/things/${encodeURIComponent(group.bridgeUID)}`" class="bridge-group-label">
                       Bridge: {{ group.bridge?.label || group.bridgeUID }}
                     </f7-link>
+                    <f7-button
+                      v-if="section.id === 'unstable' && !selecting"
+                      small
+                      fill
+                      color="blue"
+                      class="bridge-dismiss"
+                      :tooltip="`Dismiss the bridge and its ${bridgeAndChildren(group.bridgeUID).length - 1} thing(s)`"
+                      @click="dismissBridge(group.bridgeUID)">
+                      Dismiss all
+                    </f7-button>
                     <f7-badge
                       v-if="group.bridge"
+                      class="bridge-group-badge"
+                      :class="{ 'without-chevron': selecting }"
                       :color="thingStatusBadgeColor(group.bridge.statusInfo)"
                       :tooltip="group.bridge.statusInfo.description || null">
                       {{ thingStatusBadgeText(group.bridge.statusInfo) }}
@@ -173,6 +185,7 @@
     padding-bottom 8px
     white-space normal
   .bridge-group-heading
+    align-self stretch
     display flex
     align-items center
     gap 8px
@@ -181,6 +194,14 @@
     color var(--f7-text-color)
   .bridge-group-label
     color inherit
+    margin-right auto
+  .bridge-dismiss
+    width auto
+  // in line with the status badges of the things, whose links leave room for a chevron
+  .bridge-group-badge
+    margin-right var(--f7-list-chevron-icon-area)
+    &.without-chevron
+      margin-right 0
   .bridge-group-uid
     margin-top 2px
     font-size 12px
@@ -198,7 +219,7 @@ import { f7, theme } from 'framework7-vue'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { thingStatusBadgeColor, thingStatusBadgeText } from '@/components/thing/thing-helpers'
-import { formatDuration, groupByBridge, thingsForList, unacknowledgedOutages } from '@/pages/health/thing-health'
+import { bridgeAndChildren, formatDuration, groupByBridge, thingsForList, unacknowledgedOutages } from '@/pages/health/thing-health'
 
 const LIST_TITLES = {
   notOnline: 'Not online',
@@ -390,6 +411,15 @@ export default {
     },
     silenceSelected() {
       this.applyToSelected((uid) => this.requestSilenced(uid, true), 'Could not silence all selected things')
+    },
+    bridgeAndChildren(bridgeUID) {
+      return bridgeAndChildren(bridgeUID, this.things)
+    },
+    dismissBridge(bridgeUID) {
+      // all things of the bridge, also those that are only offline at the moment
+      Promise.all(this.bridgeAndChildren(bridgeUID).map((uid) => this.requestDismiss(uid)))
+        .catch((err) => f7.dialog.alert('Could not dismiss all things of the bridge: ' + err))
+        .finally(() => this.load())
     },
     dismiss(thing) {
       this.requestDismiss(thing.UID)
