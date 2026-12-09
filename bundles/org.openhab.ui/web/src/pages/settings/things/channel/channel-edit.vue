@@ -53,6 +53,7 @@ export default {
     channel: Object,
     channelType: Object,
     channelId: String,
+    onSave: Function,
     f7router: Object,
     f7route: Object
   },
@@ -84,10 +85,8 @@ export default {
       let finalChannel = Object.assign({}, this.channel, {
         configuration: this.config
       })
-      this.f7route.route.context.finalChannel = finalChannel
+      this.onSave?.(finalChannel)
       backFromCurrentRoute(this.f7router)
-      // this.$emit('channelAddComplete', finalChannel)
-      // f7.view.main.emit('complete', finalChannel)
     }
   }
 }
