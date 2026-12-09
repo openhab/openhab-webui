@@ -44,8 +44,11 @@ export default {
     })
 
     watch(
-      [useOpenhabSession, () => config.value.src, () => userStore.user?.name],
-      async ([useSession, src], _previous, onCleanup) => {
+      [useOpenhabSession, () => config.value.src, () => userStore.user?.name, () => userStore.user],
+      async ([useSession, src, username], [previousUseSession, previousSrc, previousUsername], onCleanup) => {
+        // Keep an open frame across token refreshes for the same user.
+        if (frameUrl.value && useSession === previousUseSession && src === previousSrc && username === previousUsername) return
+
         frameUrl.value = null
         if (!useSession) return
 

@@ -1,8 +1,10 @@
 // @vitest-environment-options {"url":"https://openhab.test/"}
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { computed, reactive, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OhWebFrame from './oh-webframe.vue'
+
+enableAutoUnmount(afterEach)
 
 const { getAccessToken, fetchFrameSession } = vi.hoisted(() => ({
   getAccessToken: vi.fn(),
@@ -50,7 +52,6 @@ describe('Web Frame session', () => {
     const wrapper = mountFrame({ src: 'https://example.org/page' })
     expect(wrapper.get('iframe').attributes('src')).toBe('https://example.org/page')
     expect(fetchFrameSession).not.toHaveBeenCalled()
-    wrapper.unmount()
   })
 
   it('uses the Main UI token and loads the frame only after a session is established', async () => {
@@ -73,7 +74,6 @@ describe('Web Frame session', () => {
     completeSession(new Response(null, { status: 204 }))
     await flushPromises()
     expect(wrapper.get('iframe').attributes('src')).toBe('https://openhab.test/homekit/camera/front-door/?layout=small#video')
-    wrapper.unmount()
   })
 
   it('can load a frame when the endpoint permits anonymous access', async () => {
@@ -82,7 +82,6 @@ describe('Web Frame session', () => {
     await flushPromises()
     expect(fetchFrameSession.mock.calls[0][0].headers.has('Authorization')).toBe(false)
     expect(wrapper.find('iframe').exists()).toBe(true)
-    wrapper.unmount()
   })
 
   it('retries session setup after the user signs in to Main UI', async () => {
@@ -97,7 +96,68 @@ describe('Web Frame session', () => {
     await flushPromises()
     expect(fetchFrameSession.mock.calls[1][0].headers.get('Authorization')).toBe('Bearer main-ui-token')
     expect(wrapper.find('iframe').exists()).toBe(true)
-    wrapper.unmount()
+  })
+
+  it('retries failed session setup after a token refresh for the same user', async () => {
+    userState.user = { name: 'User' }
+    fetchFrameSession.mockResolvedValueOnce(new Response(null, { status: 401 }))
+    const wrapper = mountFrame({ src: '/homekit/camera/front-door', openhabSession: true })
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('webframe.session.signIn')
+    expect(fetchFrameSession.mock.calls[0][0].headers.has('Authorization')).toBe(false)
+
+    fetchFrameSession.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    getAccessToken.mockReturnValue('refreshed-token')
+    userState.user = { name: 'User' }
+    await flushPromises()
+    expect(fetchFrameSession).toHaveBeenCalledTimes(2)
+    expect(fetchFrameSession.mock.calls[1][0].headers.get('Authorization')).toBe('Bearer refreshed-token')
+    expect(wrapper.get('iframe').attributes('src')).toBe('https://openhab.test/homekit/camera/front-door')
+  })
+
+  it('restarts pending session setup for a new URL after a token refresh for the same user', async () => {
+    userState.user = { name: 'User' }
+    getAccessToken.mockReturnValue('main-ui-token')
+    fetchFrameSession.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const wrapper = mountFrame({ src: '/homekit/camera/front-door', openhabSession: true })
+    await flushPromises()
+    expect(wrapper.get('iframe').attributes('src')).toBe('https://openhab.test/homekit/camera/front-door')
+
+    const { promise, resolve: completeOldRequest } = Promise.withResolvers<Response>()
+    fetchFrameSession.mockReturnValueOnce(promise)
+    getAccessToken.mockReturnValue(null)
+    await wrapper.setProps({ context: { config: { src: '/homekit/camera/back-door', openhabSession: true } } })
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('webframe.session.loading')
+    const [oldRequest] = fetchFrameSession.mock.calls[1]
+    expect(oldRequest.headers.has('Authorization')).toBe(false)
+
+    fetchFrameSession.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    getAccessToken.mockReturnValue('refreshed-token')
+    userState.user = { name: 'User' }
+    await flushPromises()
+    expect(oldRequest.signal.aborted).toBe(true)
+    expect(fetchFrameSession).toHaveBeenCalledTimes(3)
+    expect(fetchFrameSession.mock.calls[2][0].headers.get('Authorization')).toBe('Bearer refreshed-token')
+
+    completeOldRequest(new Response(null, { status: 401 }))
+    await flushPromises()
+    expect(wrapper.get('iframe').attributes('src')).toBe('https://openhab.test/homekit/camera/back-door')
+  })
+
+  it('keeps the existing iframe after a token refresh for the same user', async () => {
+    userState.user = { name: 'User' }
+    getAccessToken.mockReturnValue('main-ui-token')
+    fetchFrameSession.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const wrapper = mountFrame({ src: '/homekit/camera/front-door', openhabSession: true })
+    await flushPromises()
+    const { element } = wrapper.get('iframe')
+
+    getAccessToken.mockReturnValue('refreshed-token')
+    userState.user = { name: 'User' }
+    await flushPromises()
+    expect(fetchFrameSession).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('iframe').element).toBe(element)
   })
 
   it.each(['https://example.org/page', 'http://openhab.test/page', 'https://user:secret@openhab.test/page'])(
@@ -107,7 +167,6 @@ describe('Web Frame session', () => {
       await flushPromises()
       expect(fetchFrameSession).not.toHaveBeenCalled()
       expect(wrapper.find('iframe').exists()).toBe(false)
-      wrapper.unmount()
     }
   )
 
@@ -120,6 +179,5 @@ describe('Web Frame session', () => {
     await flushPromises()
     expect(wrapper.find('iframe').exists()).toBe(false)
     expect(wrapper.get('[role="status"]').text()).toBe(message)
-    wrapper.unmount()
   })
 })
