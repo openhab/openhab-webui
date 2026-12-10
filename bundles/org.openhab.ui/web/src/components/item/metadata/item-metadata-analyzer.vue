@@ -1,5 +1,5 @@
 <template>
-  <config-sheet title="Analyzer Metadata" :parameters="parameters" :configuration="metadata.config" :editable="editable" />
+  <config-sheet title="Analyzer Metadata" :parameters="parameters" :configuration="metadata.config" :read-only="!editable" />
 </template>
 
 <script setup lang="ts">
@@ -8,7 +8,7 @@ import ConfigSheet from '@/components/config/config-sheet.vue'
 import { AggregationFunction, Orient } from '@/types/components/widgets'
 import { SeriesType, Marker, CoordSystemsName, ValueAxisSplitOptions } from '@/pages/analyzer/types'
 
-import { po, pb, pt, pd } from '@/assets/definitions/widgets/helpers'
+import { po, pb, pt, pd, pn } from '@/assets/definitions/widgets/helpers'
 
 import * as api from '@/api'
 
@@ -23,7 +23,7 @@ function capitalize(value: string) {
 function isValueAxis(configuration: Record<string, any>) {
   return (
     configuration.coordSystem === CoordSystemsName.time ||
-    (configuration.coordSystem === CoordSystemsName.aggregate && configuration.dimensions !== '2') ||
+    (configuration.coordSystem === CoordSystemsName.aggregate && Number(configuration.dimensions) !== 2) ||
     configuration.coordSystem === undefined ||
     configuration.coordSystem === null
   )
@@ -102,12 +102,14 @@ const parameters = [
   ]).v((value, configuration, configDescription, parameters) => {
     return ['aggregate', 'calendar'].includes(configuration.coordSystem as string)
   }),
-  po('dimensions', 'Dimensions', 'Select the number of dimensions for the chart', [
-    { value: '1', label: '1' },
-    { value: '2', label: '2' }
-  ]).v((value, configuration, configDescription, parameters) => {
-    return configuration.coordSystem === CoordSystemsName.aggregate
-  }),
+  pn('dimensions', 'Dimensions', 'Select the number of dimensions for the chart')
+    .o([
+      { value: '1', label: '1' },
+      { value: '2', label: '2' }
+    ])
+    .v((value, configuration, configDescription, parameters) => {
+      return configuration.coordSystem === CoordSystemsName.aggregate
+    }),
   pb('scale', 'Scale Axis', 'Scale axis for the chart').v((value, configuration, configDescription, parameters) => {
     return isValueAxis(configuration)
   }),

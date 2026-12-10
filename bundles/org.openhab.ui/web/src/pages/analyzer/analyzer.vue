@@ -542,7 +542,7 @@ export default {
         this.coordSettings.visualMap = config.visualMap
       }
 
-      this.initItemsSeries(true, config)
+      this.initItemsSeries(true, queryConfig)
     },
     refreshChart(fn: () => void) {
       this.showChart = false
@@ -552,21 +552,24 @@ export default {
       })
     },
     initItemsSeries(freshInit = true, config?: AnalyzerMetadataConfig) {
-      if (freshInit) {
-        this.seriesOptions = {}
-      }
       const coordSystem = this.coordSystem
       if (!coordSystem) {
         return
       }
+      if (freshInit) {
+        this.seriesOptions = {}
+      }
       coordSystem.initAxes(this.coordSettings)
       for (const item of this.items) {
+        const itemConfig = validateAnalyzerConfig((item.metadata?.analyzer?.config as Record<string, unknown>) ?? {})
+        const newConfig = { ...itemConfig, ...config }
+
         let seriesOption = {} as Partial<SeriesOptions>
-        if (freshInit && config) {
+        if (freshInit) {
           Object.assign(seriesOption, {
-            ...(config.type !== undefined && { type: config.type }),
-            ...(config.marker !== undefined && { marker: config.marker }),
-            ...(config.aggregation !== undefined && { aggregation: config.aggregation })
+            ...(newConfig.type !== undefined && { type: newConfig.type }),
+            ...(newConfig.marker !== undefined && { marker: newConfig.marker }),
+            ...(newConfig.aggregation !== undefined && { aggregation: newConfig.aggregation })
           })
         } else {
           seriesOption = this.seriesOptions[item.name] || {}
@@ -574,16 +577,16 @@ export default {
         const seriesOption2 = coordSystem.initSeries(item, this.coordSettings, seriesOption)
         this.seriesOptions[item.name] = seriesOption2
 
-        if (freshInit && config && 'valueAxisIndex' in seriesOption2) {
-          // note, this will update the y-axis settings based on the config and the "last" item iterated
+        // Last item wins in setting the axis options, this is a deliberate simplification
+        if (freshInit && 'valueAxisIndex' in seriesOption2) {
           const yAxis = (this.coordSettings as TimeCoordSettings | AggregateCoordSettings).valueAxesOptions[
             seriesOption2.valueAxisIndex as number
           ]
           if (yAxis) {
-            yAxis.scale = config.scale ?? false
-            yAxis.min = config.min ?? undefined
-            yAxis.max = config.max ?? undefined
-            yAxis.split = config.split ?? undefined
+            if (newConfig.scale !== undefined) yAxis.scale = newConfig.scale
+            if (newConfig.min !== undefined) yAxis.min = newConfig.min
+            if (newConfig.max !== undefined) yAxis.max = newConfig.max
+            if (newConfig.split !== undefined) yAxis.split = newConfig.split
           }
         }
       }

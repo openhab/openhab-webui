@@ -415,7 +415,7 @@ export function useWidgetAction(context: Ref<WidgetContext>, config: Ref<WidgetA
                 actionAnalyzerItems = actionAnalyzerItems.join(',')
               }
               f7.views.main.router.navigate(
-                `/analyzer/?items=${actionAnalyzerItems || ''}&chartType=${actionAnalyzerChartType || ''}&coordSystem=${actionAnalyzerCoordSystem || ''}&aggregation=${actionAnalyzerAggregation || ''}`
+                `/analyzer/?items=${actionAnalyzerItems || ''}${actionAnalyzerChartType != null ? `&chartType=${actionAnalyzerChartType}` : ''}&coordSystem=${actionAnalyzerCoordSystem || ''}&aggregation=${actionAnalyzerAggregation || ''}`
               )
               console.log('Opening the analyzer')
               break
