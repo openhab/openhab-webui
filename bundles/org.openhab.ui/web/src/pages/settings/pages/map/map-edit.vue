@@ -41,58 +41,59 @@
               :f7router
               @updated="dirty = true" />
 
-            <f7-block-title>Markers</f7-block-title>
-            <f7-menu v-if="clipboardType === 'oh-map-marker'">
-              <f7-menu-item style="margin-left: auto" icon-f7="map" dropdown>
-                <f7-menu-dropdown right>
-                  <f7-menu-dropdown-item @click="pasteWidget(page, null)" href="#" text="Paste" />
-                </f7-menu-dropdown>
-              </f7-menu-item>
-            </f7-menu>
+            <group-box title="Markers">
+              <f7-menu v-if="clipboardType === 'oh-map-marker'">
+                <f7-menu-item style="margin-left: auto" icon-f7="map" dropdown>
+                  <f7-menu-dropdown right>
+                    <f7-menu-dropdown-item @click="pasteWidget(page, null)" href="#" text="Paste" />
+                  </f7-menu-dropdown>
+                </f7-menu-item>
+              </f7-menu>
 
-            <f7-list media-list class="markers-list">
-              <f7-list-item
-                v-for="(marker, idx) in page.slots.default"
-                media-item
-                :key="idx"
-                :title="marker.config.label"
-                :subtitle="marker.config.item || marker.config.location"
-                link="#"
-                @click="(ev) => configureMarker(ev, marker, context)">
-                <template #media>
-                  <oh-icon
-                    v-if="marker.config.icon && marker.config.icon.indexOf('oh:') === 0"
-                    :icon="marker.config.icon.substring(3)"
-                    height="32"
-                    width="32" />
-                  <f7-icon v-else :f7="markerDefaultIcon(marker)" :size="32" />
-                </template>
-                <template #content-start>
-                  <f7-menu v-if="isEditable" class="configure-layout-menu">
-                    <f7-menu-item icon-f7="list_bullet" dropdown>
-                      <f7-menu-dropdown>
-                        <f7-menu-dropdown-item @click="configureWidget(marker, { component: page })" href="#" text="Marker Settings" />
-                        <f7-menu-dropdown-item @click="editWidgetCode(marker, { component: page })" href="#" text="Edit YAML" />
-                        <f7-menu-dropdown-item divider />
-                        <f7-menu-dropdown-item @click="cutWidget(marker, { component: page })" href="#" text="Cut" />
-                        <f7-menu-dropdown-item @click="copyWidget(marker, { component: page })" href="#" text="Copy" />
-                        <f7-menu-dropdown-item divider />
-                        <f7-menu-dropdown-item @click="moveWidgetUp(marker, { component: page })" href="#" text="Move Up" />
-                        <f7-menu-dropdown-item @click="moveWidgetDown(marker, { component: page })" href="#" text="Move Down" />
-                        <f7-menu-dropdown-item divider />
-                        <f7-menu-dropdown-item @click="removeWidget(marker, { component: page })" href="#" text="Remove marker" />
-                      </f7-menu-dropdown>
-                    </f7-menu-item>
-                  </f7-menu>
-                </template>
-              </f7-list-item>
-              <f7-list-button v-if="isEditable" color="theme-alt" title="Add marker" @click="addWidget(page, 'oh-map-marker')" />
-              <f7-list-button
-                v-if="isEditable"
-                color="theme-alt"
-                title="Add circle marker"
-                @click="addWidget(page, 'oh-map-circle-marker')" />
-            </f7-list>
+              <f7-list media-list class="markers-list">
+                <f7-list-item
+                  v-for="(marker, idx) in page.slots.default"
+                  media-item
+                  :key="idx"
+                  :title="marker.config.label"
+                  :subtitle="marker.config.item || marker.config.location"
+                  link="#"
+                  @click="(ev) => configureMarker(ev, marker, context)">
+                  <template #media>
+                    <oh-icon
+                      v-if="marker.config.icon && marker.config.icon.indexOf('oh:') === 0"
+                      :icon="marker.config.icon.substring(3)"
+                      height="32"
+                      width="32" />
+                    <f7-icon v-else :f7="markerDefaultIcon(marker)" :size="32" />
+                  </template>
+                  <template #content-start>
+                    <f7-menu v-if="isEditable" class="configure-layout-menu">
+                      <f7-menu-item icon-f7="list_bullet" dropdown>
+                        <f7-menu-dropdown>
+                          <f7-menu-dropdown-item @click="configureWidget(marker, { component: page })" href="#" text="Marker Settings" />
+                          <f7-menu-dropdown-item @click="editWidgetCode(marker, { component: page })" href="#" text="Edit YAML" />
+                          <f7-menu-dropdown-item divider />
+                          <f7-menu-dropdown-item @click="cutWidget(marker, { component: page })" href="#" text="Cut" />
+                          <f7-menu-dropdown-item @click="copyWidget(marker, { component: page })" href="#" text="Copy" />
+                          <f7-menu-dropdown-item divider />
+                          <f7-menu-dropdown-item @click="moveWidgetUp(marker, { component: page })" href="#" text="Move Up" />
+                          <f7-menu-dropdown-item @click="moveWidgetDown(marker, { component: page })" href="#" text="Move Down" />
+                          <f7-menu-dropdown-item divider />
+                          <f7-menu-dropdown-item @click="removeWidget(marker, { component: page })" href="#" text="Remove marker" />
+                        </f7-menu-dropdown>
+                      </f7-menu-item>
+                    </f7-menu>
+                  </template>
+                </f7-list-item>
+                <f7-list-button v-if="isEditable" color="theme-alt" title="Add marker" @click="addWidget(page, 'oh-map-marker')" />
+                <f7-list-button
+                  v-if="isEditable"
+                  color="theme-alt"
+                  title="Add circle marker"
+                  @click="addWidget(page, 'oh-map-circle-marker')" />
+              </f7-list>
+            </group-box>
           </f7-col>
         </f7-block>
       </f7-tab>
