@@ -86,6 +86,17 @@ function newSSEConnection(
   // Number of consecutive keepalive expiries without a heartbeat in between, used for the backoff
   let keepaliveExpiries = 0
   let streamLost = false
+  // Set when the server rejected our credentials (401): automatic reconnects must not retry them
+  let authRejected = false
+
+  // Single place that schedules a reconnect: cancels an already scheduled one first
+  function queueReconnect(delayMs: number) {
+    if (connection.reconnectTimeout) clearTimeout(connection.reconnectTimeout)
+    connection.reconnectTimeout = setTimeout(() => {
+      connection.reconnectTimeout = null
+      connection.reconnect()
+    }, delayMs)
+  }
 
   const connection: SSEConnection = {
     url: '',
@@ -110,20 +121,22 @@ function newSSEConnection(
           // The TCP connection is often dead without the browser noticing (sleep, network change),
           // so do not wait for the browser: replace the EventSource. The first expiry reconnects
           // right away, repeated expiries back off up to 10 seconds.
+          // Nothing to gain while offline or hidden: the online/visibilitychange handlers pick up the
+          // stale connection (streamLost is set) as soon as that changes
+          if (!navigator.onLine || document.visibilityState === 'hidden') {
+            console.debug('SSE: keepalive expired while offline/hidden, waiting for online/visibilitychange')
+            return
+          }
           keepaliveExpiries++
           const delay = keepaliveExpiries <= 1 ? 0 : Math.min(Math.pow(2, keepaliveExpiries - 1), 10) * 1000
           console.debug(`SSE: reconnecting after keepalive timeout in ${delay} ms (expiry #${keepaliveExpiries})`)
-          if (connection.reconnectTimeout) clearTimeout(connection.reconnectTimeout)
-          connection.reconnectTimeout = setTimeout(() => {
-            connection.reconnectTimeout = null
-            connection.reconnect()
-          }, delay)
+          queueReconnect(delay)
         },
         (seconds + 2) * 1000
       )
     },
     isStale() {
-      if (this.closed) return false
+      if (this.closed || authRejected) return false
       if (streamLost) return true
       return this.lastAlive > 0 && Date.now() - this.lastAlive > (this.keepaliveSeconds + 2) * 1000
     },
@@ -140,9 +153,15 @@ function newSSEConnection(
         this.currentEventSource = null
       }
       this.lastAlive = 0
+      // The newly armed keepalive detects failure of the new stream
+      streamLost = false
+      authRejected = false
       this.currentEventSource = initEventSource()
-      // Make sure a connection attempt that hangs silently is retried too
-      this.setKeepalive(this.keepaliveSeconds)
+      // Make sure a connection attempt that hangs silently is retried too. The first heartbeat can take up
+      // to a full interval after the stream opened, so allow twice the usual time without changing the interval.
+      const interval = this.keepaliveSeconds
+      this.setKeepalive(interval * 2)
+      this.keepaliveSeconds = interval
     },
     clearKeepalive() {
       if (this.keepaliveTimer) {
@@ -182,16 +201,19 @@ function newSSEConnection(
       newEventSource = new NativeEventSource(path)
     }
 
+    // Callbacks and timers of an EventSource that has been replaced must not act on the connection
+    const isCurrent = () => !connection.closed && connection.currentEventSource === newEventSource
+
     // Event handlers
     if (readyCallback) {
       newEventSource.addEventListener('ready', (e: MessageEvent) => {
-        if (connection.closed) return
+        if (!isCurrent()) return
         readyCallback(e.data as string)
       })
     }
 
     newEventSource.addEventListener('alive', (e: MessageEvent) => {
-      if (connection.closed) return
+      if (!isCurrent()) return
       // Type 'e.data' is string, parse to get the object with 'interval'
       let evt: { interval: number }
       try {
@@ -210,7 +232,7 @@ function newSSEConnection(
     })
 
     newEventSource.onmessage = (event: MessageEvent) => {
-      if (connection.closed) return
+      if (!isCurrent()) return
       let evt: unknown
       try {
         evt = JSON.parse(event.data as string)
@@ -222,12 +244,12 @@ function newSSEConnection(
     }
 
     newEventSource.onopen = (event: Event) => {
-      if (connection.closed) return
+      if (!isCurrent()) return
       reconnectSeconds = 1 // Reset reconnection delay on successful open
     }
 
     newEventSource.onerror = (event: Event) => {
-      if (connection.closed) return
+      if (!isCurrent()) return
       console.warn('SSE error')
       streamLost = true
       connection.clearKeepalive()
@@ -237,21 +259,9 @@ function newSSEConnection(
 
       const scheduleReconnect = () => {
         console.debug(`Attempting SSE reconnection in ${reconnectSeconds} seconds...`)
-
-        connection.reconnectTimeout = setTimeout(() => {
-          if (connection.closed) return
-          // Check state again before reconnecting
-          if (newEventSource.readyState === 2) {
-            reconnectSeconds = reconnectSeconds * 2
-            if (reconnectSeconds > 10) reconnectSeconds = 10
-            // Close the current broken connection
-            newEventSource.close()
-            connection.clearKeepalive()
-            // Reinitialize the connection
-            connection.reconnectTimeout = null
-            connection.currentEventSource = initEventSource()
-          }
-        }, reconnectSeconds * 1000)
+        const delay = reconnectSeconds * 1000
+        reconnectSeconds = Math.min(reconnectSeconds * 2, 10)
+        queueReconnect(delay)
       }
 
       // Handle reconnection logic
@@ -262,9 +272,10 @@ function newSSEConnection(
         // Since SSE hides the response status, do a regular fetch to figure out if our credentials are rejected or not
         fetch(path, { method: 'HEAD', headers: headers })
           .then((response) => {
-            if (connection.closed) return
+            if (!isCurrent()) return
             if (response.status === 401) {
               console.debug(`SSE: The server responded with "${response.status}", aborting reconnect.`)
+              authRejected = true
               newEventSource.close()
               connection.clearKeepalive()
             } else {
@@ -272,7 +283,7 @@ function newSSEConnection(
             }
           })
           .catch((err) => {
-            if (connection.closed) return
+            if (!isCurrent()) return
             console.debug(`SSE: Couldn't connect to the server, scheduling reconnect: ${err}`)
             scheduleReconnect()
           })
@@ -309,10 +320,17 @@ function reconnectStaleConnections(reason: string) {
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') reconnectStaleConnections('page visible')
+  // Wait a moment after waking up, buffered alive events may not have been processed yet
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') setTimeout(() => reconnectStaleConnections('page visible'), 1000)
+  }
+  const onOnline = () => reconnectStaleConnections('browser online')
+  document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('online', onOnline)
+  import.meta.hot?.dispose(() => {
+    document.removeEventListener('visibilitychange', onVisible)
+    window.removeEventListener('online', onOnline)
   })
-  window.addEventListener('online', () => reconnectStaleConnections('browser online'))
 }
 
 const SSEService = {
