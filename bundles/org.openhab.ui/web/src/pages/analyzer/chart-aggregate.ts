@@ -79,7 +79,7 @@ const aggregateCoordSystem: CoordSystem = {
 
     const options: AggregateSeriesOptions = {
       name: item.label || item.name,
-      type: SeriesType.none,
+      type: seriesOptions.type ?? SeriesType.bar,
       typeOptions: [],
       valueAxisIndex: 0
     }
@@ -87,12 +87,12 @@ const aggregateCoordSystem: CoordSystem = {
     if (isNumericSeriesItem(item)) {
       options.aggregation = seriesOptions.aggregation || OhAggregateSeries.AggregationFunction.average
 
-      if (aggregateCoordSettings.dimensions === 2) {
+      if (Number(aggregateCoordSettings.dimensions) === 2) {
         options.typeOptions = [SeriesType.heatmap]
         options.type = SeriesType.heatmap
       } else {
         options.typeOptions = [SeriesType.bar, SeriesType.line, SeriesType.area]
-        options.marker = Marker.none
+        options.marker = seriesOptions.marker ?? Marker.none
         options.type = seriesOptions.type && options.typeOptions.includes(seriesOptions.type) ? seriesOptions.type : SeriesType.bar
         options.showAxesOptions = true
         options.valueAxisIndex = getYAxis(item, aggregateCoordSettings)

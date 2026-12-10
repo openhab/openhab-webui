@@ -2,7 +2,7 @@
   <f7-page ref="item-metadata-edit-page" @page:beforein="onPageBeforeIn">
     <f7-navbar no-hairline>
       <oh-nav-content
-        :title="`${editable ? 'Edit' : 'View'} Item Metadata: ${namespace} ${dirtyIndicator}`"
+        :title="`${editable ? 'Edit' : 'View'} Item: ${itemName} - Metadata: ${namespace} ${dirtyIndicator}`"
         :save-link="`Save${$device.desktop ? ' (Ctrl-S)' : ''}`"
         @save="save()"
         :f7router />
@@ -76,6 +76,7 @@ import ItemMetadataHomeKit from '@/components/item/metadata/item-metadata-homeki
 import ItemMetadataMatter from '@/components/item/metadata/item-metadata-matter.vue'
 import ItemMetadataGa from '@/components/item/metadata/item-metadata-ga.vue'
 import ItemMetadataLinktomore from '@/components/item/metadata/item-metadata-linktomore.vue'
+import ItemMetadataAnalyzer from '@/components/item/metadata/item-metadata-analyzer.vue'
 import ItemMixin from '@/components/item/item-mixin.js'
 import { showToast } from '@/js/dialog-promises'
 import { useDirty } from '@/pages/useDirty'
@@ -150,6 +151,8 @@ export default {
           return ItemMetadataGa
         case 'link_to_more':
           return ItemMetadataLinktomore
+        case 'analyzer':
+          return ItemMetadataAnalyzer
         default:
           return null
       }

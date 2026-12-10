@@ -39,7 +39,7 @@
               '10Y'
             ] as Period[]"
             :key="p"
-            @click="setPeriod(p)"
+            @click="onSetPeriod(p)"
             href="#"
             :text="p" />
         </f7-menu-dropdown>
@@ -128,6 +128,10 @@ const echartsLocalesGlob = import.meta.glob('../../../../node_modules/echarts/li
 
 const props = defineProps<{
   context: WidgetContext
+}>()
+
+const emits = defineEmits<{
+  (e: 'update:period', period: Period): void
 }>()
 
 const uiOptionsStore = useUIOptionsStore()
@@ -265,6 +269,11 @@ const forceRerender = () => {
   nextTick(() => {
     ready.value = true
   })
+}
+
+const onSetPeriod = (period: Period) => {
+  setPeriod(period)
+  emits('update:period', period)
 }
 
 defineExpose({

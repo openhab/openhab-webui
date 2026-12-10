@@ -235,6 +235,12 @@ export default {
       return this.item?.parents?.toSorted((a, b) => (a.label || a.name).localeCompare(b.label || b.name))
     }
   },
+  mounted() {
+    f7.on('analyzer:itemMetadataSaved', this.onAnalyzerItemMetadataSaved)
+  },
+  beforeUnmount() {
+    f7.off('analyzer:itemMetadataSaved', this.onAnalyzerItemMetadataSaved)
+  },
   methods: {
     onPageBeforeIn() {
       this.load()
@@ -307,6 +313,9 @@ export default {
       const valueArray = value.split('_')
       if (valueArray.length === 0) return null
       return valueArray[valueArray.length - 1]
+    },
+    onAnalyzerItemMetadataSaved(itemNames) {
+      if (itemNames.includes(this.itemName)) this.load()
     }
   }
 }

@@ -70,5 +70,7 @@
   "analyzer.page.updated": "Chart page updated",
   "analyzer.page.created": "Chart page created",
   "analyzer.invalid-configuration.title": "Invalid configuration",
-  "analyzer.invalid-configuration.text": "Please make sure all required query parameters are passed/the configuration is valid."
+  "analyzer.invalid-configuration.text": "Please make sure all required query parameters are passed/the configuration is valid.",
+  "analyzer.itemSettings.saved": "Analyzer item metadata saved",
+  "analyzer.itemSettings.error": "Error saving Analyzer item metadata"
 }

@@ -1,4 +1,4 @@
-import { ChartType, OhChartVisualmap } from '@/types/components/widgets'
+import { ChartType, OhChartVisualmap, AggregationFunction, Orient, type Period } from '@/types/components/widgets'
 import type { TimeCoordSettings } from './chart-time'
 import type { AggregateCoordSettings } from './chart-aggregate'
 import type { CalendarCoordSettings } from './chart-calendar'
@@ -27,8 +27,13 @@ export interface CoordSystem {
 
 export type CoordSettings = TimeCoordSettings | AggregateCoordSettings | CalendarCoordSettings
 
+export enum CoordSystemsName {
+  time = 'time',
+  aggregate = 'aggregate',
+  calendar = 'calendar'
+}
+
 export enum SeriesType {
-  none = '',
   line = 'line',
   bar = 'bar',
   area = 'area',
@@ -46,8 +51,8 @@ export interface ValueAxisOptions {
   name: string
   unit: string
   split?: ValueAxisSplitOptions
-  min?: string
-  max?: string
+  min?: number | string
+  max?: number | string
   scale?: boolean
 }
 
@@ -75,4 +80,20 @@ export enum Marker {
   max = 'max',
   min_max = 'min-max',
   all = 'all'
+}
+
+export type AnalyzerMetadataConfig = {
+  chartType?: ChartType
+  coordSystem?: CoordSystemsName
+  aggregation?: AggregationFunction
+  type?: SeriesType
+  scale?: boolean
+  marker?: Marker
+  orientation?: Orient
+  dimensions?: number
+  period?: Period
+  visualMap?: VisualMap
+  min?: number
+  max?: number
+  split?: ValueAxisSplitOptions
 }

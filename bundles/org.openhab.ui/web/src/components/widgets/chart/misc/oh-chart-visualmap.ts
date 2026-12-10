@@ -5,6 +5,7 @@ import type { VisualMapComponentOption } from 'echarts'
 import { OhChartVisualmapDefinition } from '@/assets/definitions/widgets/chart'
 
 const presetPalettes = {
+  yellowred: ['#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#b10026'],
   greenred: ['#50a3ba', '#eac736', '#d94e5d'],
   whiteblue: ['#ffffff', '#4c9ffb'],
   bluered: ['#313695', '#4575b4', '#74add1', '#abd9e9', '#e0f3f8', '#fee090', '#fdae61', '#f46d43', '#d73027', '#a50026']
@@ -20,8 +21,7 @@ const chartVisualMap: MiscChartComponent = {
     if (options.presetPalette && (!options.inRange || !options.inRange.color)) {
       if (options.presetPalette in presetPalettes) {
         if (!options.inRange) options.inRange = {}
-        // @ts-expect-error access to custom presetPalettes
-        options.inRange.color = presetPalettes[options.presetPalette] as string[]
+        options.inRange.color = presetPalettes[options.presetPalette]
       }
     }
     if (options.min === undefined && context.series && context.series[0]) {
