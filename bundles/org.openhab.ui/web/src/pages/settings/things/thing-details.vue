@@ -30,6 +30,16 @@
           <f7-col class="padding-horizontal">
             <div v-show="!error" class="float-right align-items-flex-start align-items-center">
               <f7-link
+                v-if="hasStatusHistory"
+                class="margin-right-half"
+                tooltip="Status history"
+                icon-ios="f7:waveform_path_ecg"
+                icon-md="f7:waveform_path_ecg"
+                icon-aurora="f7:waveform_path_ecg"
+                icon-size="32"
+                color="gray"
+                :href="`/health/things/${encodeURIComponent(thing.UID)}`" />
+              <f7-link
                 :icon-color="thing?.statusInfo?.statusDetail === 'DISABLED' ? 'orange' : 'gray'"
                 :tooltip="(thing?.statusInfo?.statusDetail === 'DISABLED' ? 'Enable' : 'Disable') + ($device.desktop ? ' (Ctrl-D)' : '')"
                 icon-ios="f7:pause_circle"
@@ -400,6 +410,7 @@ p.action-description
 import { nextTick, defineAsyncComponent } from 'vue'
 import { f7 } from 'framework7-vue'
 import { useStatesStore } from '@/js/stores/useStatesStore'
+import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 
 import cloneDeep from 'lodash/cloneDeep'
 import fastDeepEqual from 'fast-deep-equal/es6'
@@ -546,6 +557,9 @@ export default {
     },
     firmwareUpdating() {
       return this.thing.statusInfo.status === 'OFFLINE' && this.thing.statusInfo.statusDetail === 'FIRMWARE_UPDATING'
+    },
+    hasStatusHistory() {
+      return !!useRuntimeStore().apiEndpoint('things/health')
     },
     bridgeHasProblem() {
       return this.thing && this.thing.bridgeUID && ['BRIDGE_OFFLINE', 'BRIDGE_UNINITIALIZED'].includes(this.thing.statusInfo?.statusDetail)

@@ -92,6 +92,44 @@
             </transition>
           </li>
 
+          <!-- Health -->
+          <f7-list-item
+            no-chevron
+            link="/health/"
+            :title="t('sidebar.health')"
+            view=".view-main"
+            :animate="false"
+            :class="{ currentsection: currentPath.health?.$end }">
+            <template #media>
+              <f7-icon ios="f7:heart_fill" aurora="f7:heart_fill" md="material:monitor_heart" color="gray" />
+            </template>
+            <template #after>
+              <f7-link class="section-toggle" @click.prevent="toggleSection('health', $event)">
+                <f7-icon :f7="sectionChevron('health')" />
+              </f7-link>
+            </template>
+          </f7-list-item>
+          <li>
+            <transition name="submenu">
+              <ul v-show="isOpen('health')" class="menu-sublinks">
+                <f7-list-item
+                  v-for="entry in healthMenuEntries"
+                  :key="entry.id"
+                  :link="`/health/${entry.path}`"
+                  :title="t(entry.titleKey)"
+                  view=".view-main"
+                  panel-close
+                  :animate="false"
+                  no-chevron
+                  :class="{ currentsection: currentPath.health?.[entry.id] }">
+                  <template #media>
+                    <f7-icon :f7="entry.icon" color="gray" />
+                  </template>
+                </f7-list-item>
+              </ul>
+            </transition>
+          </li>
+
           <!-- Add-on Store -->
           <f7-list-item
             no-chevron
@@ -621,6 +659,14 @@ export default {
           },
           { $end: true }
         )
+    },
+    healthMenuEntries() {
+      return [
+        { id: 'things', path: 'things/', titleKey: 'sidebar.health.thingStatus', icon: 'lightbulb', endpoint: 'things/health' },
+        { id: 'orphanlinks', path: 'orphanlinks', titleKey: 'sidebar.health.orphanLinks', icon: 'link', endpoint: 'links' },
+        { id: 'semantics', path: 'semantics', titleKey: 'sidebar.health.semantics', icon: 'list_bullet_indent', endpoint: 'items' },
+        { id: 'persistence', path: 'persistence', titleKey: 'sidebar.health.persistence', icon: 'download_circle', endpoint: 'persistence' }
+      ].filter((entry) => this.runtimeStore.apiEndpoint(entry.endpoint))
     },
     serverDisplayUrl() {
       return window.location.origin
