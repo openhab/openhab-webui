@@ -216,8 +216,8 @@ export function isVisualMap(value: unknown): value is VisualMap {
   const { palette, min, max, type } = value as Partial<VisualMap>
   return (
     (palette === undefined || Object.values(OhChartVisualmap.PresetPalette).includes(palette)) &&
-    (min === undefined || typeof min === 'number') &&
-    (max === undefined || typeof max === 'number') &&
+    (min == null || min === '' || ((typeof min === 'number' || typeof min === 'string') && Number.isFinite(Number(min)))) &&
+    (max == null || max === '' || ((typeof max === 'number' || typeof max === 'string') && Number.isFinite(Number(max)))) &&
     (type === undefined || Object.values(OhChartVisualmap.Type).includes(type))
   )
 }

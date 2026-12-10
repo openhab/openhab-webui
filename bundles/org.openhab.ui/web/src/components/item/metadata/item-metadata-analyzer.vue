@@ -8,7 +8,7 @@ import ConfigSheet from '@/components/config/config-sheet.vue'
 import { AggregationFunction, Orient } from '@/types/components/widgets'
 import { SeriesType, Marker, CoordSystemsName, ValueAxisSplitOptions } from '@/pages/analyzer/types'
 
-import { po, pb, pt, pn } from '@/assets/definitions/widgets/helpers'
+import { po, pb, pt, pd } from '@/assets/definitions/widgets/helpers'
 
 import * as api from '@/api'
 
@@ -111,10 +111,10 @@ const parameters = [
   pb('scale', 'Scale Axis', 'Scale axis for the chart').v((value, configuration, configDescription, parameters) => {
     return isValueAxis(configuration)
   }),
-  pn('min', 'Minimum', 'Set the minimum value for the chart').v((value, configuration, configDescription, parameters) => {
+  pd('min', 'Minimum', 'Set the minimum value for the chart').v((value, configuration, configDescription, parameters) => {
     return isValueAxis(configuration)
   }),
-  pn('max', 'Maximum', 'Set the maximum value for the chart').v((value, configuration, configDescription, parameters) => {
+  pd('max', 'Maximum', 'Set the maximum value for the chart').v((value, configuration, configDescription, parameters) => {
     return isValueAxis(configuration)
   }),
   po(

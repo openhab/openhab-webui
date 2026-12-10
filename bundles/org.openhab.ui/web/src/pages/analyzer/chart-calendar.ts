@@ -55,7 +55,7 @@ const calendarCoordSystem: CoordSystem = {
       name: item.label || item.name || '',
       type: SeriesType.heatmap,
       typeOptions: [],
-      aggregation: AggregationFunction.average
+      aggregation: seriesOptions.aggregation ?? AggregationFunction.average
     }
 
     if (isNumericSeriesItem(item)) {
