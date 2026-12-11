@@ -856,7 +856,6 @@ export default {
       }
     },
     addChannel() {
-      const self = this
       this.f7router.navigate(
         {
           url: 'channels/new',
@@ -868,26 +867,22 @@ export default {
             },
             context: {
               operation: 'add-channel'
-            },
-            on: {
-              pageAfterOut(event, page) {
-                const context = page.route.route.context
-                const finalChannel = context.finalChannel
-                if (finalChannel) {
-                  self.thing.channels.push(finalChannel)
-                  self.save()
-                  self.onChannelsUpdated(true)
-                } else {
-                  self.onChannelsUpdated(false)
-                }
-              }
             }
           }
         },
         {
           props: {
             thing: this.thing,
-            thingType: this.thingType
+            thingType: this.thingType,
+            onAdd: (channel) => {
+              if (channel) {
+                this.thing.channels.push(channel)
+                this.save()
+                this.onChannelsUpdated(true)
+              } else {
+                this.onChannelsUpdated(false)
+              }
+            }
           }
         }
       )
@@ -902,10 +897,7 @@ export default {
             options: {
               browserHistory: false
             },
-            props: {},
-            on: {
-              pageAfterOut(event, page) {}
-            }
+            props: {}
           }
         },
         {

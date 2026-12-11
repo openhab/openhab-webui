@@ -566,10 +566,7 @@ export default {
             options: {
               browserHistory: false
             },
-            props: {},
-            on: {
-              pageAfterOut(event, page) {}
-            }
+            props: {}
           }
         },
         {
