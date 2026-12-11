@@ -124,14 +124,6 @@ export default function defineOHBlocks_Scripts(f7, transformationServices) {
       this.updateShape(xmlElement.getAttribute('mode') === 'SYNC')
     },
 
-    saveExtraState: function () {
-      return { mode: this.getFieldValue('MODE') }
-    },
-
-    loadExtraState: function (state) {
-      this.updateShape(state?.mode === 'SYNC')
-    },
-
     updateShape: function (sync) {
       if (sync) {
         this.setPreviousStatement(false)
