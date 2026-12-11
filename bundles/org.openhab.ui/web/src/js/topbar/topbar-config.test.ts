@@ -1,7 +1,7 @@
+import { HOUSE_KINDS } from './house-status'
 import { describe, expect, it } from 'vitest'
 
 import {
-  HOUSE_PRESET_KINDS,
   inAudience,
   PRESETS,
   chipFromConfig,
@@ -16,9 +16,9 @@ describe('chipFromConfig', () => {
     expect(chipFromConfig({}, 3)).toMatchObject({ id: 'chip-3', kind: 'item' })
     expect(chipFromConfig({ kind: 'nonsense' }, 0).kind).toBe('item')
   })
-  it('reads numbers written as text and lists written as lines or semicolons', () => {
+  it('reads numbers written as text', () => {
     const chip = chipFromConfig(
-      { id: 'a', kind: 'item', decimals: '1', priority: '4', colorRules: '> 1 : red; < 0 : blue', valueMap: ['ON=Yes'] },
+      { id: 'a', kind: 'item', decimals: '1', priority: '4', colorRules: ['> 1 : red', '< 0 : blue'], valueMap: ['ON=Yes'] },
       0
     )
     expect(chip.decimals).toBe(1)
@@ -47,11 +47,11 @@ describe('the stored component', () => {
     expect(component.slots?.chips[0].config).toEqual({ id: 'x', kind: 'item', item: 'Ping', colorRules: ['> 1 : red'] })
     expect(definitionFromComponent(component)?.chips[0]).toEqual({ id: 'x', kind: 'item', item: 'Ping', colorRules: ['> 1 : red'] })
   })
-  it('keeps where the bar shows, what a phone does with the overflow, and a pinned chip', () => {
+  it('keeps where the bar shows, what a phone does with the overflowand ', () => {
     const definition = {
       showOn: 'home' as const,
       phoneOverflow: 'more' as const,
-      chips: [chipFromConfig({ id: 'x', kind: 'item', item: 'Ping', phoneFirst: true }, 0)]
+      chips: [chipFromConfig({ id: 'x', kind: 'item', item: 'Ping', attention: ['> 100 : alert'] }, 0)]
     }
     const component = componentFromDefinition(definition)
     expect(component.config).toEqual({ showOn: 'home', phoneOverflow: 'more' })
@@ -61,6 +61,10 @@ describe('the stored component', () => {
     expect(componentFromDefinition({ showOn: 'all', phoneOverflow: 'scroll', chips: [] }).config).toEqual({})
     const read = definitionFromComponent({ config: { showOn: 'nowhere', phoneOverflow: 'x' }, slots: { chips: [] } })
     expect(read).toEqual({ chips: [] })
+  })
+  it('turns a pinned chip of an older bar into a priority ahead of the rest', () => {
+    expect(chipFromConfig({ phoneFirst: true }, 0)).toMatchObject({ priority: -1 })
+    expect(chipFromConfig({ phoneFirst: true, priority: 5 }, 0)).toMatchObject({ priority: -1 })
     expect('phoneFirst' in chipFromConfig({ phoneFirst: false }, 0)).toBe(false)
   })
   it('has no definition when the component has no chips slot', () => {
@@ -70,11 +74,10 @@ describe('the stored component', () => {
 })
 
 describe('presets and priorities', () => {
-  it('starts with the counts of the house, without presence', () => {
+  it('starts with the counts of the house', () => {
     const chips = defaultDefinition().chips
-    expect(chips.map((c) => c.preset)).toEqual(HOUSE_PRESET_KINDS)
+    expect(chips.map((c) => c.preset)).toEqual(HOUSE_KINDS.map((k) => k.id))
     expect(chips.every((c) => c.kind === 'semantic')).toBe(true)
-    expect(HOUSE_PRESET_KINDS).not.toContain('presence')
   })
   it('gives every network chip its own id', () => {
     const chips = PRESETS.find((p) => p.id === 'network')!.chips()

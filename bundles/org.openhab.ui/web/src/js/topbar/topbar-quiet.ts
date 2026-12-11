@@ -4,19 +4,13 @@ import type { ResolvedChip } from './topbar-resolve'
 export const STATE_THROTTLE_MS = 1000
 
 export interface StateThrottle<T> {
-  /** Takes a state: applied now when the Item has been quiet for the interval, otherwise kept (the latest wins) for later. */
   push: (name: string, state: T) => void
-  /** Applies what is waiting; used when the page comes back to the foreground. */
+  /** Applies what is waiting, for when the page comes back to the foreground. */
   flush: () => void
-  /** Drops everything that is waiting and stops the timer. */
   dispose: () => void
 }
 
-/**
- * Coalesces the state updates of the Items behind the bar. Each Item is applied at most once per `interval`; a state that
- * arrives sooner replaces the waiting one and is applied when the interval is over. While `paused()` nothing is applied
- * and nothing is timed: the latest state of each Item waits for `flush`.
- */
+/** Applies each Item's state at most once per `interval`; a state that arrives sooner replaces the waiting one. Nothing is applied while `paused()`. */
 export function createStateThrottle<T>(
   apply: (name: string, state: T) => void,
   options: { interval?: number; now?: () => number; paused?: () => boolean } = {}
@@ -73,27 +67,10 @@ export function createStateThrottle<T>(
   }
 }
 
-function sameChip(a: ResolvedChip, b: ResolvedChip): boolean {
-  return (
-    a.id === b.id &&
-    a.chip === b.chip &&
-    a.kind === b.kind &&
-    a.icon === b.icon &&
-    a.color === b.color &&
-    a.value === b.value &&
-    a.word === b.word &&
-    a.label === b.label &&
-    a.aria === b.aria &&
-    a.priority === b.priority &&
-    a.hidden === b.hidden &&
-    a.error === b.error
-  )
-}
+const plain = (chip: ResolvedChip): string => JSON.stringify({ ...chip, chip: null })
+const sameChip = (a: ResolvedChip, b: ResolvedChip): boolean => a.chip === b.chip && plain(a) === plain(b)
 
-/**
- * The chips of the last pass where nothing changed, so that a refresh that brings the same chips redraws nothing. A chip
- * that did not change keeps its object; the list is the old one when no chip changed.
- */
+/** Keeps the old chip objects, and the old list when nothing changed, so that a refresh with the same chips redraws nothing. */
 export function stableChips(previous: readonly ResolvedChip[], next: readonly ResolvedChip[]): readonly ResolvedChip[] {
   const byId = new Map(previous.map((c) => [c.id, c]))
   let same = previous.length === next.length
@@ -106,10 +83,7 @@ export function stableChips(previous: readonly ResolvedChip[], next: readonly Re
   return same ? previous : merged
 }
 
-/**
- * What the layout of the bar depends on: the chips, their order, and the length of each value and word. A new value of the
- * same length does not change it, so the chips are not measured again for it.
- */
+/** What the layout depends on: the chips and the length of each value and word, so that a new value of the same length is not measured again. */
 export function layoutSignature(chips: readonly ResolvedChip[], iconOnly: (chip: ResolvedChip) => boolean): string {
   return chips.map((c) => `${c.id}:${c.value.length}:${c.word.length}:${iconOnly(c) ? 1 : 0}:${c.icon}`).join('|')
 }

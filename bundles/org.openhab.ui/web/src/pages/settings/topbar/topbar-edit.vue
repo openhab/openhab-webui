@@ -31,29 +31,15 @@
               </div>
               <f7-list>
                 <f7-list-input
+                  v-for="option in OPTIONS"
+                  :key="option.key"
                   type="select"
-                  :label="$t('settings.topbar.showTo')"
-                  :value="draft.showTo ?? 'users'"
-                  @change="(e: Event) => setShowTo((e.target as HTMLSelectElement).value)">
-                  <option value="all">{{ $t('settings.topbar.showTo.all') }}</option>
-                  <option value="users">{{ $t('settings.topbar.showTo.users') }}</option>
-                  <option value="admins">{{ $t('settings.topbar.showTo.admins') }}</option>
-                </f7-list-input>
-                <f7-list-input
-                  type="select"
-                  :label="$t('settings.topbar.showOn')"
-                  :value="draft.showOn ?? 'all'"
-                  @change="(e: Event) => setShowOn((e.target as HTMLSelectElement).value)">
-                  <option value="all">{{ $t('settings.topbar.showOn.all') }}</option>
-                  <option value="home">{{ $t('settings.topbar.showOn.home') }}</option>
-                </f7-list-input>
-                <f7-list-input
-                  type="select"
-                  :label="$t('settings.topbar.phoneOverflow')"
-                  :value="draft.phoneOverflow ?? 'scroll'"
-                  @change="(e: Event) => setPhoneOverflow((e.target as HTMLSelectElement).value)">
-                  <option value="scroll">{{ $t('settings.topbar.phoneOverflow.scroll') }}</option>
-                  <option value="more">{{ $t('settings.topbar.phoneOverflow.more') }}</option>
+                  :label="$t(`settings.topbar.${option.key}`)"
+                  :value="draft[option.key] ?? option.values[0]"
+                  @change="(e: Event) => (draft = { ...draft, [option.key]: (e.target as HTMLSelectElement).value })">
+                  <option v-for="value in option.values" :key="value" :value="value">
+                    {{ $t(`settings.topbar.${option.key}.${value}`) }}
+                  </option>
                 </f7-list-input>
                 <f7-list-item>
                   <span>{{ $t('settings.topbar.show') }}</span>
@@ -79,17 +65,16 @@
                   link="#"
                   :title="titleOf(chip)"
                   :subtitle="summaryOf(chip)"
-                  :footer="warningOf(chip)"
+                  :footer="emptyOf(chip) ? $t('settings.topbar.warn') : ''"
                   @click="edit(chip)">
                   <template #media>
-                    <oh-icon :icon="iconOf(chip)" :width="28" :height="28" color="gray" />
+                    <oh-icon :icon="chipIcon(chip)" :width="28" :height="28" color="gray" />
                   </template>
                 </f7-list-item>
               </f7-list>
               <f7-list>
                 <f7-list-button color="theme-alt" :title="$t('settings.topbar.add')" @click="addChip" />
                 <f7-list-button color="theme-alt" :title="$t('settings.topbar.presets')" @click="choosePreset" />
-                <f7-list-button color="red" :title="$t('settings.topbar.clear')" @click="clearChips" />
                 <f7-list-button color="red" :title="$t('settings.topbar.reset')" @click="resetToDefaults" />
               </f7-list>
             </group-box>
@@ -181,16 +166,13 @@ import { chipParameterGroups, chipParameters } from '@/assets/definitions/topbar
 import ConfigSheet from '@/components/config/config-sheet.vue'
 import TopStatusBar from '@/components/topbar/top-status-bar.vue'
 import { showConfirmDialog, showToast } from '@/js/dialog-promises'
-import { HOUSE_KINDS } from '@/js/topbar/house-status'
+import { chipIcon } from '@/js/topbar/topbar-resolve'
 import {
   chipFromConfig,
   componentFromDefinition,
   definitionFromComponent,
   defaultDefinition,
   newChip,
-  type Audience,
-  type PhoneOverflow,
-  type ShowOn,
   PRESETS,
   type ChipKind,
   type TopBarChip,
@@ -244,6 +226,13 @@ function onAfterIn() {
   editing.value = null
 }
 
+// the first value of each is the default, which is not stored
+const OPTIONS = [
+  { key: 'showTo', values: ['users', 'all', 'admins'] },
+  { key: 'showOn', values: ['all', 'home'] },
+  { key: 'phoneOverflow', values: ['scroll', 'more'] }
+] as const
+
 const KIND_LABELS: Record<ChipKind, string> = {
   item: 'Item',
   semantic: 'House status',
@@ -270,40 +259,11 @@ function summaryOf(chip: TopBarChip): string {
   }
 }
 
-function warningOf(chip: TopBarChip): string {
-  if (chip.kind === 'item' && !chip.item) return t('settings.topbar.warn.item')
-  if (chip.kind === 'semantic' && !chip.preset) return t('settings.topbar.warn.preset')
-  if (chip.kind === 'group' && !chip.group) return t('settings.topbar.warn.group')
-  if (chip.kind === 'expression' && !chip.expression) return t('settings.topbar.warn.expression')
-  return ''
-}
-
-function iconOf(chip: TopBarChip): string {
-  if (chip.icon) return chip.icon
-  const info = chip.kind === 'semantic' ? HOUSE_KINDS.find((k) => k.id === chip.preset) : undefined
-  return info
-    ? `f7:${info.icon}`
-    : chip.kind === 'expression'
-      ? 'f7:function'
-      : chip.kind === 'group'
-        ? 'f7:square_stack_3d_up'
-        : 'f7:circle_fill'
-}
+const emptyOf = (chip: TopBarChip): boolean =>
+  !{ item: chip.item, semantic: chip.preset, group: chip.group, expression: chip.expression }[chip.kind]
 
 function edit(chip: TopBarChip) {
   editing.value = chip
-}
-
-function setShowTo(value: string) {
-  draft.value = { ...draft.value, showTo: value as Audience }
-}
-
-function setShowOn(value: string) {
-  draft.value = { ...draft.value, showOn: value as ShowOn }
-}
-
-function setPhoneOverflow(value: string) {
-  draft.value = { ...draft.value, phoneOverflow: value as PhoneOverflow }
 }
 
 function onChipUpdated() {
@@ -361,12 +321,6 @@ function removeEditing() {
   const id = editing.value.id
   draft.value = { ...draft.value, chips: draft.value.chips.filter((c) => c.id !== id) }
   editing.value = null
-  listKey.value++
-}
-
-async function clearChips() {
-  if (!(await showConfirmDialog(t('settings.topbar.clear.confirm'), t('settings.topbar.clear')))) return
-  draft.value = { ...draft.value, chips: [] }
   listKey.value++
 }
 

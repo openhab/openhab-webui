@@ -26,14 +26,8 @@
           </template>
         </f7-list-item>
       </f7-list>
-      <template v-else>
-        <f7-segmented v-if="showToggle" strong class="top-bar-sheet-toggle">
-          <f7-button :active="!all" :text="$t('topbar.sheet.active')" @click="all = false" />
-          <f7-button :active="all" :text="$t('topbar.sheet.all')" @click="all = true" />
-        </f7-segmented>
-        <generic-widget-component v-if="rows.length" :context="listContext" :key="barSheet.title + String(all) + rows.length" />
-        <div v-else class="top-bar-sheet-empty">{{ $t('topbar.sheet.empty') }}</div>
-      </template>
+      <generic-widget-component v-else-if="fetched.length" :context="listContext" :key="barSheet.title + fetched.length" />
+      <div v-else class="top-bar-sheet-empty">{{ $t('topbar.sheet.empty') }}</div>
     </div>
   </f7-sheet>
 </template>
@@ -56,8 +50,6 @@
     overflow-y auto
     max-height calc(75vh - 60px)
     padding-bottom var(--f7-safe-area-bottom)
-    .top-bar-sheet-toggle
-      margin 8px 16px
     .top-bar-sheet-empty
       padding 24px 16px
       text-align center
@@ -72,47 +64,16 @@ import GenericWidgetComponent from '@/components/widgets/generic-widget-componen
 import itemDefaultListComponent from '@/components/widgets/standard/list/default-list-item'
 import type { WidgetContext } from '@/components/widgets/types'
 import { useStatesStore } from '@/js/stores/useStatesStore'
-import { summarize } from '@/js/topbar/house-status'
-import { barSheet, semanticEntries } from '@/js/topbar/topbar-live'
+import { barSheet } from '@/js/topbar/topbar-live'
 
 const MAX_ITEMS = 60
 
-const all = ref(false)
 const fetched = ref<api.EnrichedItem[]>([])
 
-const kind = computed(() => (barSheet.mode === 'items' ? barSheet.kind : ''))
-const summary = computed(() =>
-  kind.value ? summarize(semanticEntries.value, (name) => useStatesStore().itemStates.get(name)?.state) : null
-)
-const isAverage = computed(() => kind.value === 'temperature' || kind.value === 'humidity')
-const showToggle = computed(
-  () =>
-    !!kind.value && !isAverage.value && (summary.value?.entries[kind.value]?.length ?? 0) > (summary.value?.active[kind.value]?.length ?? 0)
-)
-
-interface Row {
-  node: unknown
-  label: string
-  room: string
-}
-
-const rows = computed<Row[]>(() => {
-  if (barSheet.mode !== 'items') return []
-  if (kind.value && summary.value) {
-    const k = kind.value
-    const list = isAverage.value || all.value ? summary.value.entries[k] : summary.value.active[k]
-    return [...list]
-      .sort((a, b) => a.room.localeCompare(b.room) || a.label.localeCompare(b.label))
-      .map((e) => ({ node: e.node, label: e.label, room: e.room }))
-  }
-  return fetched.value.map((item) => ({ node: item, label: item.label || item.name, room: '' }))
-})
-
 const listContext = computed<WidgetContext>(() => {
-  const slots = rows.value.map((row) => {
-    const component = itemDefaultListComponent(row.node)
-    component.config.title = row.label
-    if (row.room) component.config.footer = row.room
+  const slots = fetched.value.map((item) => {
+    const component = itemDefaultListComponent(item)
+    component.config.title = item.label || item.name
     return component
   })
   return {
@@ -124,8 +85,7 @@ const listContext = computed<WidgetContext>(() => {
 watch(
   () => [barSheet.mode, barSheet.names.join(',')],
   async () => {
-    all.value = false
-    if (barSheet.mode !== 'items' || barSheet.kind || !barSheet.names.length) {
+    if (barSheet.mode !== 'items' || !barSheet.names.length) {
       fetched.value = []
       return
     }

@@ -1,4 +1,5 @@
-import { HOUSE_KINDS, type HouseKind, type HouseSummary } from './house-status'
+import { HOUSE_ATTENTION, HOUSE_KINDS, type HouseKind, type HouseSummary } from './house-status'
+import { parseAttentionRules, pickLevel, type AttentionLevel } from './topbar-attention'
 import { priorityOf, type Audience, type TopBarChip } from './topbar-config'
 import {
   aggregate,
@@ -41,6 +42,7 @@ export interface ResolvedChip {
   word: string
   label: string
   aria: string
+  level: AttentionLevel
   priority: number
   hidden: boolean
   error?: string
@@ -61,10 +63,11 @@ export function namesOf(chip: TopBarChip, env: Pick<ResolveEnv, 'members'>, sema
       if (chip.group) names.push(...(env.members(chip.group) ?? []))
       break
     case 'expression':
-      names.push(...extractItemNames(chip.expression, chip.trackItems))
+      names.push(...extractItemNames(chip.expression))
       break
   }
-  if (chip.showWhen === 'expression') names.push(...extractItemNames(chip.showExpression, chip.trackItems))
+  if (chip.showWhen === 'expression') names.push(...extractItemNames(chip.showExpression))
+  for (const rule of parseAttentionRules(chip.attention)) if (typeof rule.test === 'string') names.push(...extractItemNames(rule.test))
   return names
 }
 
@@ -75,10 +78,13 @@ const DEFAULT_ICON: Record<TopBarChip['kind'], string> = {
   expression: 'f7:function'
 }
 
-function readingOf(
-  chip: TopBarChip,
-  env: ResolveEnv
-): { reading: Reading; error?: string; tone?: string; icon?: string; averageUnit?: string } {
+/** The icon of a chip that has none set. */
+export function chipIcon(chip: TopBarChip): string {
+  const info = chip.kind === 'semantic' ? HOUSE_KINDS.find((k) => k.id === chip.preset) : undefined
+  return chip.icon || (info ? `f7:${info.icon}` : DEFAULT_ICON[chip.kind])
+}
+
+function readingOf(chip: TopBarChip, env: ResolveEnv): { reading: Reading; error?: string } {
   switch (chip.kind) {
     case 'semantic': {
       const info = HOUSE_KINDS.find((k) => k.id === chip.preset)
@@ -86,14 +92,10 @@ function readingOf(
       if (info.average) {
         const avg = info.id === 'temperature' ? env.semantic.temperature : env.semantic.humidity
         const unit = info.id === 'temperature' ? '°' : '%'
-        return {
-          reading: avg === null ? readState(undefined) : { text: String(avg), number: avg, unit },
-          tone: info.tone,
-          icon: `f7:${info.icon}`
-        }
+        return { reading: avg === null ? readState(undefined) : { text: String(avg), number: avg, unit } }
       }
       const count = env.semantic.active[info.id].length
-      return { reading: { text: String(count), number: count, unit: '' }, tone: info.tone, icon: `f7:${info.icon}` }
+      return { reading: { text: String(count), number: count, unit: '' } }
     }
     case 'group': {
       const names = chip.group ? env.members(chip.group) : undefined
@@ -125,6 +127,8 @@ function readingOf(
   }
 }
 
+const LEVEL_COLOR: Partial<Record<AttentionLevel, string>> = { attention: 'var(--f7-color-orange)', alert: 'var(--f7-color-red)' }
+
 function isHidden(chip: TopBarChip, reading: Reading, env: ResolveEnv): boolean {
   const rule =
     chip.showWhen ?? (chip.kind === 'semantic' ? (HOUSE_KINDS.find((k) => k.id === chip.preset)?.average ? 'known' : 'nonzero') : 'always')
@@ -149,43 +153,43 @@ function isForbidden(chip: TopBarChip, env: ResolveEnv): boolean {
   if (!env.allowed(chip.audience)) return true
   if (chip.kind === 'item') return !!chip.item && env.denied(chip.item)
   if (chip.kind === 'group') return !!chip.group && env.denied(chip.group)
-  if (chip.kind === 'expression') return extractItemNames(chip.expression, chip.trackItems).some(env.denied)
+  if (chip.kind === 'expression') return extractItemNames(chip.expression).some(env.denied)
   return false
 }
 
 export function resolveChip(chip: TopBarChip, env: ResolveEnv): ResolvedChip {
-  const { reading, error, tone, icon } = readingOf(chip, env)
+  const { reading, error } = readingOf(chip, env)
   const info = chip.kind === 'semantic' ? HOUSE_KINDS.find((k) => k.id === chip.preset) : undefined
   const decimals =
     chip.decimals ??
     (info?.id === 'temperature' ? 1 : info?.id === 'humidity' ? 0 : chip.kind === 'group' && chip.aggregate === 'count' ? 0 : undefined)
-  let value = formatReading(reading, { decimals, unit: chip.unit, format: chip.format, map: parseValueMap(chip.valueMap) })
-  if (info?.id === 'temperature' && reading.number !== null && chip.unit === undefined && !chip.format)
-    value = `${reading.number.toFixed(decimals ?? 1)}°`
-  if (info?.id === 'humidity' && reading.number !== null && chip.unit === undefined && !chip.format)
-    value = `${reading.number.toFixed(decimals ?? 0)}%`
+  let value = formatReading(reading, { decimals, unit: chip.unit, map: parseValueMap(chip.valueMap) })
+  if (info?.id === 'temperature' && reading.number !== null && chip.unit === undefined) value = `${reading.number.toFixed(decimals ?? 1)}°`
+  if (info?.id === 'humidity' && reading.number !== null && chip.unit === undefined) value = `${reading.number.toFixed(decimals ?? 0)}%`
   if (error) value = '!'
   const picked = pickColor(parseColorRules(chip.colorRules), reading)
-  const color = colorValue(picked) ?? colorValue(chip.color) ?? (tone ? `var(--f7-color-${tone})` : undefined)
+  const rules = parseAttentionRules(chip.attention)
+  // a count of a house kind has its own meaning unless the chip sets rules
+  const level = rules.length
+    ? pickLevel(rules, reading, (expression) => env.evaluate(chip, expression))
+    : (info && (reading.number ?? 0) > 0 && HOUSE_ATTENTION[info.id]) || 'info'
+  const color = LEVEL_COLOR[level] ?? colorValue(picked) ?? (info ? `var(--f7-color-${info.tone})` : undefined)
   const label = chip.label || (info ? env.text(`topbar.kind.${info.id}.title`) : chip.item || chip.group || '')
   const word = chip.word ?? (info && !info.average ? env.text(`topbar.kind.${info.id}.word`) : '')
-  let aria: string
-  if (error) aria = `${label}: ${error}`
-  else if (info && !chip.label) {
-    const count = reading.number ?? 0
-    aria = env.text(`topbar.kind.${info.id}.aria`, { n: count, value }, count)
-  } else aria = label ? `${label}: ${value}` : value
+  const said = error ?? [value, word].filter(Boolean).join(' ')
+  const aria = [label ? `${label}: ${said}` : said, level === 'info' ? '' : env.text(`topbar.level.${level}`)].filter(Boolean).join(', ')
   return {
     id: chip.id,
     kind: chip.kind,
-    icon: chip.icon || icon || DEFAULT_ICON[chip.kind],
+    icon: chipIcon(chip),
     color,
     value,
     word,
     label,
     aria,
+    level,
     priority: priorityOf(chip),
-    hidden: isForbidden(chip, env) || isHidden(chip, reading, env),
+    hidden: isForbidden(chip, env) || (level === 'info' && isHidden(chip, reading, env)),
     error,
     chip
   }

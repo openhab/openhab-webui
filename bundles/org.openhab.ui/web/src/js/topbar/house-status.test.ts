@@ -110,9 +110,8 @@ describe('buildEntries and summarize', () => {
   const entries = buildEntries(house())
   const byKind = (kind: string) => entries.filter((e) => e.kind === kind)
 
-  it('finds a kind only when the house has it', () => {
+  it('finds the lights of the house', () => {
     expect(byKind('lights')).toHaveLength(2)
-    expect(byKind('presence')).toHaveLength(0)
   })
 
   it('counts a light with a switch and a dimmer once', () => {

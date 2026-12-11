@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { isCompact, isPhone, isTextual, phoneOrder, planBar, PHONE_BELOW_PX, type BarItem } from './topbar-plan'
+import { orderChips } from './topbar-attention'
+import { isCompact, isPhone, isTextual, planBar, PHONE_BELOW_PX, type BarItem } from './topbar-plan'
 
 const item = (key: string, priority: number, value = '1', word = ''): BarItem => ({ key, value, word, priority })
 
@@ -90,25 +91,35 @@ describe('planBar with measured widths', () => {
 describe('the order on a phone', () => {
   it('lists the lowest priority numbers first and keeps the order of equal ones', () => {
     const list = [item('x', 9), item('y', 2), item('z', 9), item('w', 1)]
-    expect(phoneOrder(list).map((i) => i.key)).toEqual(['w', 'y', 'x', 'z'])
+    expect(orderChips(list).map((i) => i.key)).toEqual(['w', 'y', 'x', 'z'])
   })
 
-  it('puts pinned chips before everything else, in priority order among themselves', () => {
-    const list = [item('x', 1), { ...item('y', 20), pinned: true }, { ...item('z', 10), pinned: true }, item('w', 2)]
-    expect(phoneOrder(list).map((i) => i.key)).toEqual(['z', 'y', 'x', 'w'])
+  it('puts alerts before attention before the calm chips, then by priority', () => {
+    const list = [
+      item('x', 1),
+      { ...item('y', 20), level: 'attention' as const },
+      { ...item('z', 30), level: 'alert' as const },
+      item('w', 2)
+    ]
+    expect(orderChips(list).map((i) => i.key)).toEqual(['z', 'y', 'x', 'w'])
   })
 
   it('does not change the list it is given', () => {
     const list = [item('b', 2), item('a', 1)]
-    phoneOrder(list)
+    orderChips(list)
     expect(list.map((i) => i.key)).toEqual(['b', 'a'])
   })
 
-  it('keeps a pinned chip when the +N layout has to drop chips', () => {
-    const list = [item('a', 1, '100'), item('b', 2, '100'), { ...item('c', 30, '100'), pinned: true }]
+  it('keeps a chip that needs attention when the +N layout has to drop chips', () => {
+    const list = [item('a', 1, '100'), item('b', 2, '100'), { ...item('c', 30, '100'), level: 'attention' as const }]
     const plan = planBar(list, 90, true)
     expect(plan.keys.has('c')).toBe(true)
     expect(plan.keys.has('b')).toBe(false)
+  })
+
+  it('keeps every chip that needs attention even when they do not all fit', () => {
+    const list = ['a', 'b', 'c'].map((k) => ({ ...item(k, 5, '100'), level: 'alert' as const }))
+    expect(planBar(list, 40, true).keys.size).toBe(3)
   })
 })
 

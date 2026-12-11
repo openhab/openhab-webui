@@ -1,3 +1,5 @@
+import { orderChips, type AttentionLevel } from './topbar-attention'
+
 /** What the planner needs to know of a chip to size it. */
 export interface BarItem {
   key: string
@@ -6,8 +8,8 @@ export interface BarItem {
   word: string
   /** The lower, the sooner the chip is kept when the bar is narrow; chips of equal priority keep their order. */
   priority: number
-  /** Kept ahead of every other chip on a phone, whatever its priority. */
-  pinned?: boolean
+  /** A chip that needs attention comes first and is never folded away. */
+  level?: AttentionLevel
 }
 
 interface Metrics {
@@ -32,14 +34,6 @@ export const isPhone = (viewport: number): boolean => viewport < PHONE_BELOW_PX
 
 /** Regular navbars carry the bar only from this viewport width on. */
 export const REGULAR_NAVBAR_FROM_PX = 1024
-
-/** What a phone shows first, and what stays when the bar is short of room: pinned chips, then the lowest priority number, then the order of setup. */
-export function phoneOrder<T extends { priority: number; pinned?: boolean }>(items: readonly T[]): T[] {
-  return items
-    .map((item, at) => ({ item, at }))
-    .sort((a, b) => Number(!!b.item.pinned) - Number(!!a.item.pinned) || a.item.priority - b.item.priority || a.at - b.at)
-    .map((e) => e.item)
-}
 
 /** A value without a digit, such as "Online": on a phone its chip shows the icon alone. */
 export const isTextual = (value: string): boolean => value.trim() !== '' && !/\d/.test(value)
@@ -68,16 +62,17 @@ export interface BarPlan {
   hidden: number
 }
 
-/** Which chips fit in `width` pixels: all of them, else the most important ones with a "+N" chip for the rest. No scrolling. */
+/** Which chips fit in `width` pixels: all of them, else the most important ones (always those that need attention) with a "+N" chip for the rest. */
 export function planBar(items: readonly BarItem[], width: number, compact: boolean, measured?: MeasuredWidths): BarPlan {
   const m = compact ? COMPACT : NORMAL
   const all = new Set(items.map((i) => i.key))
   if (!items.length) return { keys: all, words: false, hidden: 0 }
   if (total(items, true, m, measured) <= width) return { keys: all, words: true, hidden: 0 }
   if (total(items, false, m, measured) <= width) return { keys: all, words: false, hidden: 0 }
-  const ordered = phoneOrder(items)
+  const ordered = orderChips(items)
   let kept = ordered.length
-  while (kept > 0 && total(ordered.slice(0, kept), false, m, measured) + m.gap + moreWidth(ordered.length - kept, m) > width) kept--
+  const urgent = ordered.filter((i) => i.level && i.level !== 'info').length
+  while (kept > urgent && total(ordered.slice(0, kept), false, m, measured) + m.gap + moreWidth(ordered.length - kept, m) > width) kept--
   const shown = ordered.slice(0, kept)
   if (!shown.length && moreWidth(ordered.length, m) > width) return { keys: new Set(), words: false, hidden: 0 }
   return { keys: new Set(shown.map((i) => i.key)), words: false, hidden: ordered.length - kept }

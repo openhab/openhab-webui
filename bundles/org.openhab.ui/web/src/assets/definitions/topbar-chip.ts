@@ -3,7 +3,7 @@ import type { ConfigDescriptionParameterGroup } from '@/api'
 import { HOUSE_KINDS } from '@/js/topbar/house-status'
 
 import { actionGroup, actionParams } from './widgets/actions.ts'
-import { pb, pg, pi, pn, po, pt, type Parameter } from './widgets/helpers.ts'
+import { pg, pi, pn, po, pt, type Parameter } from './widgets/helpers.ts'
 
 const kindIs =
   (...kinds: string[]) =>
@@ -14,6 +14,7 @@ export const chipParameterGroups = (): ConfigDescriptionParameterGroup[] => [
   pg('source', 'Source', 'What the chip shows'),
   pg('format', 'Value', 'How the value reads'),
   pg('look', 'Look', 'Icon, words and colours'),
+  pg('attention', 'Attention', 'What makes the chip stand out'),
   pg('visibility', 'Visibility', 'When the chip shows and how soon it is kept on a narrow screen'),
   actionGroup(undefined, 'Tap action', 'What happens when the chip is tapped; without one the chip opens its Items')
 ]
@@ -62,21 +63,7 @@ export const chipParameters = (): Parameter[] =>
     )
       .g('source')
       .v(kindIs('expression')),
-    pt(
-      'trackItems',
-      'Extra Items',
-      'Items the expression reads that are not named in its text, for example when the name is built on the fly'
-    )
-      .m()
-      .a()
-      .g('source')
-      .v(kindIs('expression')),
 
-    pt(
-      'format',
-      'Format',
-      'A template around the number, with <code>{value}</code> and <code>{unit}</code>, for example <code>{value} ms</code>'
-    ).g('format'),
     pn('decimals', 'Decimals', 'Digits after the point; without it the state is shown as the server formats it').g('format'),
     pt('unit', 'Unit', 'Replaces the unit of the state; use a space to show none').g('format'),
     pt('valueMap', 'State names', 'Words for states, one per entry, such as <code>ON=Online</code> or <code>OFF=Offline</code>')
@@ -97,7 +84,14 @@ export const chipParameters = (): Parameter[] =>
     )
       .m()
       .g('look'),
-    pt('color', 'Colour', 'The colour when no rule matches').g('look'),
+
+    pt(
+      'attention',
+      'Needs attention when',
+      'One rule per entry, the first that matches wins, with a level after the colon: <code>&gt; 0 : attention</code>, <code>OFFLINE : alert</code>, <code>=items.Alarm_Armed.state == "ON" : alert</code>. Without a level it means attention; <code>* : info</code> keeps a chip calm. A chip that needs attention is highlighted, comes first and always stays on the bar. The house counts already do this for open windows, doors, gates and locks, low batteries and alarms.'
+    )
+      .m()
+      .g('attention'),
 
     po('showWhen', 'Show', 'When the chip is on the bar', [
       { value: 'always', label: 'Always' },
@@ -120,11 +114,8 @@ export const chipParameters = (): Parameter[] =>
     pn(
       'priority',
       'Priority',
-      'The lowest numbers come first: on a phone they are the chips you see without swiping, and when the bar is too narrow they are the ones that stay. Chips of equal priority keep their order.'
+      'The lowest numbers come first, after the chips that need attention: on a phone they are the chips you see without swiping, and when the bar is too narrow they are the ones that stay. Chips of equal priority keep their order.'
     ).g('visibility'),
-    pb('phoneFirst', 'Phone: pin first', 'On a phone this chip comes before every chip that is not pinned, whatever its priority').g(
-      'visibility'
-    ),
 
     ...actionParams()
   ].map((p) => {

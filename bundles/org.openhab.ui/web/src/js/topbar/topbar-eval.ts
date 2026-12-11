@@ -159,8 +159,6 @@ export interface FormatOptions {
   decimals?: number
   /** Replaces the unit of the state; an empty text removes it. */
   unit?: string
-  /** A template with `{value}` and `{unit}`. */
-  format?: string
   map?: Map<string, string>
 }
 
@@ -172,11 +170,10 @@ export function formatReading(r: Reading, o: FormatOptions = {}): string {
   if (mapped !== undefined) return mapped
   if (isUnknown(r.text)) return '–'
   if (r.number === null) return r.text
-  const plain = o.decimals === undefined && o.unit === undefined && !o.format
+  const plain = o.decimals === undefined && o.unit === undefined
   if (plain && r.display) return r.display
   const unit = o.unit ?? r.unit
   const number = round(r.number, o.decimals ?? -1)
-  if (o.format) return o.format.replace(/\{value\}/g, number).replace(/\{unit\}/g, unit)
   return unit ? `${number} ${unit}` : number
 }
 
@@ -204,16 +201,12 @@ export function aggregate(kind: Aggregate, readings: Reading[], when?: Condition
   }
 }
 
-/**
- * The Items a widget expression reads: `items.Name`, `items['Name']` and the `@`, `@@` and `#` shortcuts, plus the names the user
- * lists for anything built on the fly.
- */
-export function extractItemNames(expression: string | undefined, extra: string[] | string | undefined = []): string[] {
+/** The Items a widget expression reads: `items.Name`, `items['Name']` and the `@`, `@@` and `#` shortcuts. */
+export function extractItemNames(expression: string | undefined): string[] {
   const names = new Set<string>()
   const text = expression ?? ''
   for (const m of text.matchAll(/\bitems\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)/g)) names.add(m[1])
   for (const m of text.matchAll(/\bitems\s*\[\s*(['"`])([^'"`]+)\1\s*\]/g)) names.add(m[2])
   for (const m of text.matchAll(/(?:@@?|#)\s*(['"`])([^'"`]+)\1/g)) names.add(m[2])
-  for (const name of Array.isArray(extra) ? extra : (extra ?? '').split(',')) if (name.trim()) names.add(name.trim())
   return [...names]
 }

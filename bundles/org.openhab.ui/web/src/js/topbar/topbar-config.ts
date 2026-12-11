@@ -23,9 +23,8 @@ export interface TopBarChip {
   group?: string
   aggregate?: GroupAggregate
   when?: string
-  /** expression: a widget expression such as `=items.Ping.numericState`, and Items it reads that cannot be found in its text. */
+  /** expression: a widget expression such as `=items.Ping.numericState`. */
   expression?: string
-  trackItems?: string[]
   icon?: string
   /** Names the chip in its list and for screen readers. */
   label?: string
@@ -33,17 +32,15 @@ export interface TopBarChip {
   word?: string
   decimals?: number
   unit?: string
-  format?: string
   valueMap?: string[]
   /** Rules such as `> 100 : orange`; the first that matches picks the colour. */
   colorRules?: string[]
-  color?: string
+  /** Rules such as `> 0 : attention` or `OFFLINE : alert`; a chip that matches is highlighted and kept first. */
+  attention?: string[]
   showWhen?: ShowWhen
   showExpression?: string
   /** Kept first when the bar is narrow, and shown first on a phone: the lower the sooner. */
   priority?: number
-  /** On a phone, before every chip that is not pinned. */
-  phoneFirst?: boolean
   /** Who sees this chip, on top of who sees the bar; without it everyone who sees the bar. */
   audience?: Audience
   /** The standard action config of widgets. */
@@ -99,29 +96,22 @@ export function chipFromConfig(config: Record<string, unknown> | undefined, inde
     const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
     return Number.isFinite(n) ? n : undefined
   }
-  const list = (v: unknown): string[] | undefined => {
-    if (Array.isArray(v)) return v.map(String).filter(Boolean)
-    if (typeof v === 'string' && v.trim())
-      return v
-        .split(/\r?\n|;/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-    return undefined
-  }
+  const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String).filter(Boolean) : undefined)
   const chip: TopBarChip = { ...c, id: typeof c.id === 'string' && c.id ? c.id : `chip-${index}`, kind }
   for (const key of ['decimals', 'priority'] as const) {
     const n = num(c[key])
     if (n === undefined) delete chip[key]
     else chip[key] = n
   }
-  for (const key of ['valueMap', 'colorRules', 'trackItems'] as const) {
+  for (const key of ['valueMap', 'colorRules', 'attention'] as const) {
     const l = list(c[key])
     if (l?.length) chip[key] = l
     else delete chip[key]
   }
   if (chip.audience !== undefined && !isAudience(chip.audience)) delete chip.audience
-  if (c.phoneFirst === true || c.phoneFirst === 'true') chip.phoneFirst = true
-  else delete chip.phoneFirst
+  // the former "pin first" is a priority ahead of every other
+  if (c.phoneFirst === true || c.phoneFirst === 'true') chip.priority = Math.min(chip.priority ?? 0, 0) - 1
+  delete chip.phoneFirst
   if (chip.kind === 'semantic' && !HOUSE_KINDS.some((k) => k.id === chip.preset)) delete chip.preset
   return chip
 }
@@ -173,15 +163,12 @@ export interface Preset {
   chips: () => TopBarChip[]
 }
 
-/** What the bar shows until someone sets it up: the counts of the house. */
-export const HOUSE_PRESET_KINDS: HouseKind[] = HOUSE_KINDS.map((k) => k.id).filter((id) => id !== 'presence')
-
 export const PRESETS: Preset[] = [
   {
     id: 'house',
     label: 'House status',
     description: 'Lights on, windows, doors, gates and locks open, alarms, low batteries, plugs, airco, heating, temperature and humidity',
-    chips: () => HOUSE_PRESET_KINDS.map(semantic)
+    chips: () => HOUSE_KINDS.map((k) => semantic(k.id))
   },
   {
     id: 'network',
@@ -196,6 +183,7 @@ export const PRESETS: Preset[] = [
         label: 'Internet',
         valueMap: ['ON=Online', 'OFF=Offline', 'ONLINE=Online', 'OFFLINE=Offline'],
         colorRules: ['ON : green', 'ONLINE : green', 'OFF : red', 'OFFLINE : red'],
+        attention: ['OFF', 'OFFLINE'],
         priority: 1
       },
       {
@@ -207,6 +195,7 @@ export const PRESETS: Preset[] = [
         word: 'ping',
         decimals: 0,
         colorRules: ['> 200 : red', '> 100 : orange', '>= 0 : green'],
+        attention: ['> 100'],
         priority: 2
       },
       {

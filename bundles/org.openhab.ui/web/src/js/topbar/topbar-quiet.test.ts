@@ -16,6 +16,7 @@ function chip(id: string, value: string, extra: Partial<ResolvedChip> = {}): Res
     word: '',
     label: id,
     aria: id,
+    level: 'info',
     priority: 0,
     hidden: false,
     chip: config,

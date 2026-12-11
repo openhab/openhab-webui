@@ -24,11 +24,21 @@
       @pointerdown="touch"
       @wheel.passive="touch">
       <button
+        v-if="needAttention.length"
+        type="button"
+        class="top-bar-badge"
+        :class="{ 'top-bar-badge-alert': needAttention.some((c) => c.level === 'alert') }"
+        :aria-label="attentionText"
+        :title="attentionText"
+        @click="openAll(true)">
+        {{ needAttention.length }}
+      </button>
+      <button
         v-for="chip in shown"
         :key="chip.id"
         type="button"
         class="top-bar-chip"
-        :class="{ 'top-bar-chip-colored': chip.color }"
+        :class="chip.level === 'info' ? undefined : `top-bar-chip-${chip.level}`"
         :style="chip.color ? { '--chip-color': chip.color } : undefined"
         :aria-label="chip.aria"
         :title="chip.aria"
@@ -43,7 +53,7 @@
         class="top-bar-chip top-bar-chip-more"
         :aria-label="$t('topbar.more', { n: plan.hidden }, plan.hidden)"
         :title="$t('topbar.more', { n: plan.hidden }, plan.hidden)"
-        @click="openAll">
+        @click="openAll()">
         <span class="top-bar-chip-value">+{{ plan.hidden }}</span>
       </button>
     </span>
@@ -103,6 +113,39 @@
     color var(--chip-color)
     background unquote('color-mix(in srgb, var(--chip-color) 14%, transparent)')
     --chip-color var(--f7-list-item-footer-text-color)
+  // a chip that needs attention: a ring in its colour and a small dot that pulses, unless motion is reduced
+  .top-bar-chip-attention, .top-bar-chip-alert
+    position relative
+    background unquote('color-mix(in srgb, var(--chip-color) 24%, transparent)')
+    box-shadow inset 0 0 0 1px unquote('color-mix(in srgb, var(--chip-color) 60%, transparent)')
+    &::after
+      content ''
+      position absolute
+      top 1px
+      right 1px
+      width 5px
+      height 5px
+      border-radius 50%
+      background var(--chip-color)
+      @media (prefers-reduced-motion: no-preference)
+        animation top-bar-pulse 2s ease-in-out infinite
+  .top-bar-badge
+    flex none
+    width auto
+    min-width 16px
+    height 16px
+    margin 0
+    padding 0 4px
+    border 0
+    border-radius 8px
+    font inherit
+    font-size 10px
+    font-weight 700
+    cursor pointer
+    color #fff
+    background var(--f7-color-orange)
+    &.top-bar-badge-alert
+      background var(--f7-color-red)
   .top-bar-probe
     position absolute
     left 0
@@ -155,6 +198,9 @@
   .top-bar-chip-word
     font-weight 500
     color var(--f7-text-color)
+@keyframes top-bar-pulse
+  50%
+    opacity 0.25
 // a phone gets smaller chips so that more of them fit
 .top-status-bar.top-status-bar-compact .top-bar-chips
   gap 4px
@@ -190,22 +236,15 @@ import {
   isDenied,
   loadDefinition,
   openHouseKind,
+  showItems,
   register,
   release,
   semanticEntries,
   update
 } from '@/js/topbar/topbar-live'
+import { orderChips } from '@/js/topbar/topbar-attention'
 import { createStateThrottle, layoutSignature, stableChips, stablePlan } from '@/js/topbar/topbar-quiet'
-import {
-  isCompact,
-  isPhone,
-  type BarPlan,
-  isTextual,
-  phoneOrder,
-  planBar,
-  REGULAR_NAVBAR_FROM_PX,
-  type MeasuredWidths
-} from '@/js/topbar/topbar-plan'
+import { isCompact, isPhone, type BarPlan, isTextual, planBar, REGULAR_NAVBAR_FROM_PX, type MeasuredWidths } from '@/js/topbar/topbar-plan'
 import { namesOf, resolveChips, type ResolveEnv, type ResolvedChip } from '@/js/topbar/topbar-resolve'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useUserStore } from '@/js/stores/useUserStore'
@@ -312,21 +351,24 @@ const scrolling = computed(() => phoneLayout.value && (barDefinition.value?.phon
 const iconSize = computed(() => (compact.value ? 12 : 14))
 // a word such as "Online" is left to the icon on a phone; the sheet and the label keep it
 const iconOnly = (chip: ResolvedChip) => compact.value && !!chip.icon && isTextual(chip.value)
-const items = computed(() =>
-  resolved.value.map((c) => ({ key: c.id, value: c.value, word: c.word, priority: c.priority, pinned: !!c.chip.phoneFirst }))
-)
+const items = computed(() => resolved.value.map((c) => ({ key: c.id, value: c.value, word: c.word, priority: c.priority, level: c.level })))
+const needAttention = computed(() => resolved.value.filter((c) => c.level !== 'info'))
+const attentionText = computed(() => t('topbar.attention', { n: needAttention.value.length }, needAttention.value.length))
+// the badge takes a little of the room the chips are planned in
+const BADGE_PX = 22
 const plan = computed<BarPlan>((previous) =>
   stablePlan(
     previous ?? null,
     width.value > 0 && !scrolling.value
-      ? planBar(items.value, width.value, compact.value, widths.value)
+      ? planBar(items.value, width.value - (needAttention.value.length ? BADGE_PX : 0), compact.value, widths.value)
       : { keys: new Set<string>(), words: false, hidden: 0 }
   )
 )
 const shown = computed(() => {
-  if (!scrolling.value) return resolved.value.filter((c) => plan.value.keys.has(c.id))
-  const order = phoneOrder(items.value).map((i) => i.key)
-  return order.map((key) => resolved.value.find((c) => c.id === key)!)
+  const byId = new Map(resolved.value.map((c) => [c.id, c]))
+  return orderChips(items.value)
+    .filter((i) => scrolling.value || plan.value.keys.has(i.key))
+    .map((i) => byId.get(i.key)!)
 })
 const boxStyle = computed(() =>
   props.inline ? undefined : { left: left.value + 'px', maxWidth: width.value + 'px', display: enabled.value ? undefined : 'none' }
@@ -428,25 +470,16 @@ function activate(chip: ResolvedChip, event: Event) {
   }
   if (config.kind === 'semantic' && config.preset) {
     const kind = config.preset
-    openHouseKind(kind, summary.value?.active[kind] ?? [], summary.value?.entries[kind] ?? [], chip.label || t(`topbar.kind.${kind}.title`))
+    openHouseKind(summary.value?.active[kind] ?? [], summary.value?.entries[kind] ?? [], chip.label || t(`topbar.kind.${kind}.title`))
     return
   }
-  if (config.kind === 'item' && config.item) {
-    barSheet.mode = 'items'
-    barSheet.kind = ''
-    barSheet.title = chip.label || config.item
-    barSheet.names = [config.item]
-  } else if (config.kind === 'group' && config.group) {
-    barSheet.mode = 'items'
-    barSheet.kind = ''
-    barSheet.title = chip.label || config.group
-    barSheet.names = groupMembers(config.group) ?? []
-  }
+  if (config.kind === 'item' && config.item) showItems(chip.label || config.item, [config.item])
+  else if (config.kind === 'group' && config.group) showItems(chip.label || config.group, groupMembers(config.group) ?? [])
 }
 
-function openAll() {
+function openAll(onlyAttention = false) {
   if (props.preview) return
-  barSheet.overview = resolved.value.map((c) => ({
+  barSheet.overview = (onlyAttention ? needAttention.value : orderChips(resolved.value)).map((c) => ({
     id: c.id,
     icon: c.icon,
     color: c.color,
@@ -457,7 +490,7 @@ function openAll() {
       activate(c, new Event('click'))
     }
   }))
-  barSheet.title = t('topbar.sheet.overview')
+  barSheet.title = t(onlyAttention ? 'topbar.sheet.attention' : 'topbar.sheet.overview')
   barSheet.mode = 'overview'
 }
 

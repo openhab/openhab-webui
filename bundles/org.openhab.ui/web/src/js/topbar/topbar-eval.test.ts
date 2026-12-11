@@ -103,11 +103,9 @@ describe('formatReading', () => {
     expect(formatReading(readState('21.34 °C', '21 °C'))).toBe('21 °C')
     expect(formatReading(readState('21.34 °C', '21 °C'), { decimals: 1 })).toBe('21.3 °C')
   })
-  it('rounds, replaces the unit and applies a template', () => {
+  it('rounds and replaces the unit', () => {
     expect(formatReading(readState('12.567 ms'), { decimals: 0 })).toBe('13 ms')
     expect(formatReading(readState('12.567 ms'), { decimals: 2, unit: 's' })).toBe('12.57 s')
-    expect(formatReading(readState('42 ms'), { format: '{value} {unit} ping' })).toBe('42 ms ping')
-    expect(formatReading(readState('42'), { format: '{value}%' })).toBe('42%')
   })
   it('leaves text alone', () => {
     expect(formatReading(readState('Heating'))).toBe('Heating')
@@ -141,8 +139,8 @@ describe('extractItemNames', () => {
     expect(extractItemNames(`=items['My Item'].state + items["Other"].state`)).toEqual(['My Item', 'Other'])
     expect(extractItemNames(`=@'Wan_Down' + #'Wan_Up' + @@"Ping"`)).toEqual(['Wan_Down', 'Wan_Up', 'Ping'])
   })
-  it('adds the names listed by hand and leaves out repeats', () => {
-    expect(extractItemNames('=items.A.state', ['B', ' A ', ''])).toEqual(['A', 'B'])
-    expect(extractItemNames(undefined, 'X, Y')).toEqual(['X', 'Y'])
+  it('leaves out repeats', () => {
+    expect(extractItemNames('=items.A.state + items.A.state')).toEqual(['A'])
+    expect(extractItemNames(undefined)).toEqual([])
   })
 })

@@ -1,6 +1,9 @@
 import { isLightOn, isOnOrOpen } from '@/components/cards/glance/badge-states'
 import { isChildOf } from '@/components/cards/glance/glance-helpers'
 
+import type { AttentionLevel } from './topbar-attention'
+import { isUnknown, parseQuantity } from './topbar-eval'
+
 export type HouseCountKind =
   | 'lights'
   | 'plugs'
@@ -13,7 +16,6 @@ export type HouseCountKind =
   | 'heating'
   | 'battery'
   | 'alarms'
-  | 'presence'
 export type HouseAverageKind = 'temperature' | 'humidity'
 export type HouseKind = HouseCountKind | HouseAverageKind
 
@@ -37,7 +39,6 @@ export const HOUSE_KINDS: HouseKindInfo[] = [
   { id: 'heating', icon: 'flame_fill', tone: 'deeporange', average: false },
   { id: 'battery', icon: 'battery_25', tone: 'red', average: false },
   { id: 'alarms', icon: 'exclamationmark_triangle_fill', tone: 'red', average: false },
-  { id: 'presence', icon: 'person_fill', tone: 'purple', average: false },
   { id: 'temperature', icon: 'thermometer', tone: 'red', average: true },
   { id: 'humidity', icon: 'drop_fill', tone: 'blue', average: true }
 ]
@@ -56,8 +57,18 @@ export const HOUSE_PRIORITY: Record<HouseKind, number> = {
   plugs: 13,
   battery: 14,
   temperature: 15,
-  humidity: 16,
-  presence: 20
+  humidity: 16
+}
+
+/** What a count of this kind means for the house when it is above zero; the kinds not listed are plain information. */
+export const HOUSE_ATTENTION: Partial<Record<HouseKind, AttentionLevel>> = {
+  alarms: 'alert',
+  windows: 'attention',
+  doors: 'attention',
+  garagedoors: 'attention',
+  gates: 'attention',
+  locks: 'attention',
+  battery: 'attention'
 }
 
 export interface HouseNode {
@@ -276,7 +287,6 @@ export function buildEntries(model: HouseModel): HouseEntry[] {
   for (const p of universe) {
     if (relates(p, 'Property_LowBattery')) entries.push(makeEntry('battery', p, [p]))
     if (isChildOf(sem(p), 'Point_Alarm')) entries.push(makeEntry('alarms', p, [p]))
-    if (relates(p, 'Property_Presence') || relates(p, 'Property_Motion')) entries.push(makeEntry('presence', p, [p]))
     if (isChildOf(sem(p), 'Point_Measurement')) {
       const kind = relates(p, 'Property_Temperature') ? 'temperature' : relates(p, 'Property_Humidity') ? 'humidity' : null
       if (!kind || !locationOf(p) || isOutdoor(p)) continue
@@ -289,13 +299,9 @@ export function buildEntries(model: HouseModel): HouseEntry[] {
   return entries
 }
 
-const UNKNOWN_STATES = new Set(['', '-', 'NULL', 'UNDEF'])
-
-export const hasState = (state: string | undefined): state is string => state !== undefined && !UNKNOWN_STATES.has(state)
-
 /** Whether a state counts for the kind: lit, powered, open, unlocked, low or raised. */
 export function isActive(kind: HouseKind, state: string | undefined): boolean {
-  if (!hasState(state)) return false
+  if (state === undefined || isUnknown(state)) return false
   switch (kind) {
     case 'lights':
     case 'plugs':
@@ -307,15 +313,6 @@ export function isActive(kind: HouseKind, state: string | undefined): boolean {
     default:
       return isOnOrOpen(state)
   }
-}
-
-/** A number and its unit from a state such as "21.3 °C", or null for anything else. */
-export function parseQuantity(state: string | undefined): { value: number; unit: string } | null {
-  if (!hasState(state)) return null
-  const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(.*?)\s*$/.exec(state)
-  if (!m) return null
-  const value = Number.parseFloat(m[1].replace(',', '.'))
-  return Number.isFinite(value) ? { value, unit: m[2] } : null
 }
 
 /** A temperature state in °C, whatever its unit; unreadable or foreign units give null. */

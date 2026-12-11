@@ -26,11 +26,9 @@ export const barSheet = reactive<{
   mode: 'none' | 'overview' | 'items'
   title: string
   overview: SheetRow[]
-  /** The kind whose active and all lists the sheet offers, for a semantic chip. */
-  kind: HouseKind | ''
-  /** Names of the Items listed, for any other chip. */
+  /** The Items listed. */
   names: string[]
-}>({ mode: 'none', title: '', overview: [], kind: '', names: [] })
+}>({ mode: 'none', title: '', overview: [], names: [] })
 
 /** A card of the Home page to open once its tab shows; `n` changes with every request. */
 import { cardRequest } from './card-request'
@@ -210,12 +208,6 @@ async function loadMembers(group: string): Promise<void> {
   }
 }
 
-/** Forgets the members of a Group, so that the next look reads them again. */
-export function forgetMembers(group?: string): void {
-  if (group) delete members[group]
-  else for (const key of Object.keys(members)) delete members[key]
-}
-
 export const semanticEntries = computed(() => entries.value)
 export const isDenied = (name: string): boolean => deniedNames.has(name)
 export const groupMembers = (group: string): string[] | undefined => members[group]
@@ -241,17 +233,24 @@ export function release(id: number): void {
   sync()
 }
 
+/** Opens the sheet with these Items. */
+export function showItems(title: string, names: string[]): void {
+  barSheet.mode = 'items'
+  barSheet.title = title
+  barSheet.names = names
+}
+
 /**
  * Opens the group of a semantic chip the way Home shows it: the equipment or property card that holds most of its items.
  * A kind no card shows falls back to the sheet.
  */
-export function openHouseKind(kind: HouseKind, active: readonly HouseEntry[], all: readonly HouseEntry[], title: string): void {
+export function openHouseKind(active: readonly HouseEntry[], all: readonly HouseEntry[], title: string): void {
   const card = bestCard(active.length ? active : all)
   if (!card) {
-    barSheet.mode = 'items'
-    barSheet.kind = kind
-    barSheet.title = title
-    barSheet.names = []
+    showItems(
+      title,
+      (active.length ? active : all).map((e) => e.node.name)
+    )
     return
   }
   cardRequest.tab = card.tab

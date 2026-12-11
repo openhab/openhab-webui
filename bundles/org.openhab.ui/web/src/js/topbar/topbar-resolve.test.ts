@@ -139,7 +139,7 @@ describe('semantic chips', () => {
     expect(resolveChip(c, envOf({}, { semantic: summary(3, null) }))).toMatchObject({
       color: 'var(--f7-color-red)',
       priority: 99,
-      aria: 'Lamps: 3'
+      aria: 'Lamps: 3 topbar.kind.lights.word'
     })
   })
 })
@@ -152,12 +152,52 @@ describe('namesOf', () => {
     expect(namesOf(chip({ kind: 'semantic', preset: 'lights' }), env, semanticNames)).toEqual(['a', 'b'])
     expect(namesOf(chip({ kind: 'group', group: 'Lights' }), env, semanticNames)).toEqual(['L1', 'L2', 'L3'])
     expect(namesOf(chip({ kind: 'group', group: 'Unknown' }), env, semanticNames)).toEqual([])
-    expect(
-      namesOf(chip({ kind: 'expression', expression: '=items.A.state + items.B.state', trackItems: ['C'] }), env, semanticNames)
-    ).toEqual(['A', 'B', 'C'])
+    expect(namesOf(chip({ kind: 'expression', expression: '=items.A.state + items.B.state' }), env, semanticNames)).toEqual(['A', 'B'])
+  })
+  it('adds the Items of an attention expression', () => {
+    const c = chip({ item: 'X', attention: ['=items.Armed.state == "ON" : alert', '> 5'] })
+    expect(namesOf(c, env, () => [])).toEqual(['X', 'Armed'])
   })
   it('adds the Items of a show-when expression', () => {
     const c = chip({ item: 'X', showWhen: 'expression', showExpression: '=items.Y.state == "ON"' })
     expect(namesOf(c, env, () => [])).toEqual(['X', 'Y'])
+  })
+})
+
+describe('attention', () => {
+  const states = { Window: 'OPEN', Armed: 'ON', Ping: '250 ms', Online: 'OFF' }
+  const evaluate = (_chip: TopBarChip, text: string) => (text.includes('Armed') ? states.Armed === 'ON' : undefined)
+
+  it('stays calm without rules and takes the level of the first rule that matches', () => {
+    expect(resolveChip(chip({ item: 'Window' }), envOf(states)).level).toBe('info')
+    const c = chip({ item: 'Ping', attention: ['> 200 : alert', '> 100'] })
+    expect(resolveChip(c, envOf(states)).level).toBe('alert')
+    expect(resolveChip(c, envOf({ Ping: '150 ms' })).level).toBe('attention')
+    expect(resolveChip(c, envOf({ Ping: '20 ms' })).level).toBe('info')
+  })
+  it('reads an expression rule, so that an open window is an alert while the alarm is armed', () => {
+    const c = chip({ item: 'Window', attention: ['=items.Armed.state == "ON" : alert', 'OPEN : attention'] })
+    expect(resolveChip(c, envOf(states, { evaluate })).level).toBe('alert')
+    expect(resolveChip(c, envOf({ Window: 'OPEN' }, { evaluate: () => false })).level).toBe('attention')
+    expect(resolveChip(c, envOf({ Window: 'CLOSED' }, { evaluate: () => false })).level).toBe('info')
+  })
+  it('paints the chip and says so to the screen reader', () => {
+    const r = resolveChip(chip({ item: 'Online', label: 'Internet', attention: ['OFF : alert'] }), envOf(states))
+    expect(r.color).toBe('var(--f7-color-red)')
+    expect(r.aria).toBe('Internet: OFF, topbar.level.alert')
+  })
+  it('keeps a chip that needs attention on the bar however its show rule reads', () => {
+    const c = chip({ item: 'Ping', showWhen: 'nonzero', attention: ['> 200'] })
+    expect(resolveChip(c, envOf({ Ping: '0 ms' })).hidden).toBe(true)
+    expect(resolveChip(c, envOf(states)).hidden).toBe(false)
+  })
+  it('gives the counts of a house their own level until the chip sets rules', () => {
+    const semantic = (n: number, kind: 'windows' | 'lights' | 'alarms') =>
+      envOf({}, { semantic: { active: { [kind]: Array.from({ length: n }) }, entries: {} } as unknown as HouseSummary })
+    expect(resolveChip(chip({ kind: 'semantic', preset: 'windows' }), semantic(2, 'windows')).level).toBe('attention')
+    expect(resolveChip(chip({ kind: 'semantic', preset: 'alarms' }), semantic(1, 'alarms')).level).toBe('alert')
+    expect(resolveChip(chip({ kind: 'semantic', preset: 'lights' }), semantic(3, 'lights')).level).toBe('info')
+    expect(resolveChip(chip({ kind: 'semantic', preset: 'windows' }), semantic(0, 'windows')).level).toBe('info')
+    expect(resolveChip(chip({ kind: 'semantic', preset: 'windows', attention: ['* : info'] }), semantic(2, 'windows')).level).toBe('info')
   })
 })
