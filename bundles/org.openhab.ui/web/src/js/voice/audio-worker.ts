@@ -12,6 +12,9 @@ import { WebSocketInCmd, WebSocketOutCmd, type WebSocketOutMessage, WorkerInCmd,
 /** WebSocket reconnection timeout */
 const RECONNECT_MS = 5000
 
+/** Close code from the server when a newer connection with the same speaker id replaced this one. */
+const CLOSE_REPLACED = 4000
+
 interface SinkContext {
   bitDepth: number
   buffersCache: Float32Array[]
@@ -221,6 +224,14 @@ export default class AudioWorker {
       }
       this.reconnectTimeoutRef = setTimeout(this.connectWebSocket.bind(this), RECONNECT_MS)
     }
+    if (this.socket) {
+      // a second connection with the same id would replace this one
+      if (this.socket.readyState === this.socket.CONNECTING || this.socket.readyState === this.socket.OPEN) {
+        return this.socket
+      }
+      // still closing, such as after a quick suspend and resume
+      this.socketClosed(false)
+    }
     let wsRef = this.socket
     let secHeader: string[] = []
     if (this.token.length) {
@@ -273,19 +284,36 @@ export default class AudioWorker {
           console.error('websocket => audio-worker: unprocessed message typeof ' + msgType)
       }
     })
-    wsRef.addEventListener('close', () => {
+    wsRef.addEventListener('close', (ev) => {
+      // a socket that was already given up, see above
+      if (this.socket !== wsRef) {
+        return
+      }
       console.warn('websocket => audio-worker: connection closed')
-      this.sourcePort?.close()
-      this.sourcePacketHeader = undefined
-      this.sourcePort = undefined
-      this.socket = undefined
-      this.postToMainThread(WorkerOutCmd.OFFLINE)
+      this.socketClosed(ev.code === CLOSE_REPLACED)
       if (this.reconnect) {
         retry()
       }
     })
     wsRef.addEventListener('error', (err) => console.error('ERROR:', err))
     return wsRef
+  }
+
+  /**
+   * Drops the current socket and tells the main thread the connection is offline.
+   *
+   * @param replaced a newer connection with the same id replaced it
+   */
+  private socketClosed(replaced: boolean) {
+    this.sourcePort?.close()
+    this.sourcePacketHeader = undefined
+    this.sourcePort = undefined
+    this.socket = undefined
+    // reconnecting would replace the newer connection in turn, and the two would take turns
+    if (replaced) {
+      this.reconnect = false
+    }
+    this.postToMainThread(WorkerOutCmd.OFFLINE, { replaced })
   }
 
   /**
