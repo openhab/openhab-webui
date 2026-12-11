@@ -147,12 +147,12 @@
 </style>
 
 <script>
+import { defineAsyncComponent } from 'vue'
 import { f7 } from 'framework7-vue'
 import { mapStores } from 'pinia'
 
 import OverviewTab from './home/overview-tab.vue'
 import ModelTab from './home/model-tab.vue'
-import TopStatusBar from '@/components/topbar/top-status-bar.vue'
 import DeveloperIcons from '@/components/developer/developer-icons.vue'
 import VoiceButton from '@/components/voice/voice-button.vue'
 import HomeCards from './home/homecards-mixin'
@@ -174,7 +174,7 @@ export default {
     OverviewTab,
     ModelTab,
     DeveloperIcons,
-    TopStatusBar,
+    TopStatusBar: defineAsyncComponent(() => import('@/components/topbar/top-status-bar.vue')),
     VoiceButton
   },
   data() {

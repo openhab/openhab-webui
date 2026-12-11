@@ -33,7 +33,9 @@ export const barSheet = reactive<{
 }>({ mode: 'none', title: '', overview: [], kind: '', names: [] })
 
 /** A card of the Home page to open once its tab shows; `n` changes with every request. */
-export const cardRequest = reactive<{ tab: string; key: string; n: number }>({ tab: '', key: '', n: 0 })
+import { cardRequest } from './card-request'
+
+export { cardRequest }
 
 // the definition on the server, loaded once per page load and again after a save
 const stored = shallowRef<TopBarDefinition | null>(null)

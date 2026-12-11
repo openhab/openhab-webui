@@ -94,7 +94,7 @@ import PropertyCard from '../../components/cards/property-card.vue'
 
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useModelStore } from '@/js/stores/useModelStore'
-import { cardRequest } from '@/js/topbar/topbar-live'
+import { cardRequest } from '@/js/topbar/card-request'
 import { f7 } from 'framework7-vue'
 
 export default {
