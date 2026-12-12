@@ -101,6 +101,7 @@ import { useViewArea } from '@/js/composables/useViewArea.ts'
 import { useI18n } from 'vue-i18n'
 import { hostTakesOver } from '@/js/host-bridge/bridge'
 import { useHostNavbar, type HostNavbarAction } from '@/js/host-bridge/navbar'
+import { voiceAction } from '@/js/host-bridge/voice'
 
 import * as api from '@/api'
 import { getPageType } from '@/pages/page-type'
@@ -343,6 +344,8 @@ const toggleFullscreen = () => {
 useHostNavbar(() => {
   if (!hostNavbar || page.value?.config?.hideNavbar) return null
   const trailing: HostNavbarAction[] = []
+  const voice = voiceAction()
+  if (voice) trailing.push(voice)
   if (editable.value) {
     trailing.push({ id: 'edit', label: t('page.navbar.edit'), icon: { name: 'f7:pencil', md: 'material:edit' }, run: editPage })
   }

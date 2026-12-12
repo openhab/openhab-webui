@@ -7,7 +7,7 @@ import {
   type ComponentInternalInstance,
   type ComponentPublicInstance
 } from 'vue'
-import type { Icon, NavbarAction, NavbarState } from './protocol'
+import type { NavbarAction, NavbarState, VoiceInfo } from './protocol'
 
 /** `name` is used on the ios and aurora themes, `md` on md. With no icon for the theme, the label is shown. */
 export interface ActionIcon {
@@ -23,6 +23,7 @@ export interface HostNavbarAction {
   run: () => void
   /** Classes for the button Main UI draws. Not sent to the app. */
   class?: string | Record<string, boolean | undefined>
+  voice?: VoiceInfo
 }
 
 /**
@@ -99,11 +100,12 @@ function barFor(page: Element | null | undefined): HostNavbar | undefined {
 }
 
 function actions(list: HostNavbarAction[] | undefined): NavbarAction[] {
-  return (list ?? []).map(({ id, label, icon, disabled }) => {
+  return (list ?? []).map(({ id, label, icon, disabled, voice }) => {
     const action: NavbarAction = { id, label }
     const name = icon?.name ?? icon?.md
     if (name) action.icon = icon?.md && icon.md !== name ? { name, md: icon.md } : { name }
     if (disabled) action.disabled = true
+    if (voice) action.voice = { ...voice }
     return action
   })
 }

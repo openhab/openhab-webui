@@ -84,6 +84,19 @@ describe('host navbar', () => {
     expect(navbarStateFor(page, scroll).trailing).toEqual([{ id: 'select', label: 'Select', icon: { name: 'material:done_all' } }])
   })
 
+  it('sends what the voice dialog is doing with the voice button', () => {
+    const page = mountPage(() => ({
+      title: 'Home',
+      back: null,
+      trailing: [
+        { id: 'voice', label: 'Voice', icon: { name: 'f7:mic_circle_fill' }, voice: { state: 'listening', wakeWord: false }, run: () => {} }
+      ]
+    })).element
+    expect(navbarStateFor(page, scroll).trailing).toEqual([
+      { id: 'voice', label: 'Voice', icon: { name: 'f7:mic_circle_fill' }, voice: { state: 'listening', wakeWord: false } }
+    ])
+  })
+
   it("runs the page's own back handling when it has one", () => {
     const back = vi.fn()
     const page = mountPage(() => ({ title: 'B', back: { run: back } })).element

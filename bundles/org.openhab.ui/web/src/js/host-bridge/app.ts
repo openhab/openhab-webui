@@ -6,7 +6,8 @@ import { BridgeError, hasSaidHello, hostDarkMode, hostInfo, hostTakesOver, onHos
 import { UNLOCK_ID } from './menu'
 import { hostNavbarVersion, navbarStateFor, runNavbarAction, runNavbarBack } from './navbar'
 import { captureNavState, isModalRoute, restoreProps, takeSeededHistory, type RouterLike } from './routes'
-import type { LayoutInfo, MenuState } from './protocol'
+import { sendVoiceLevel } from './voice'
+import type { AuthState, LayoutInfo, MenuState } from './protocol'
 import type { Framework7Events } from '@/types/framework7-extensions'
 
 interface F7Page {
@@ -33,6 +34,8 @@ export interface HostAppOptions {
   version: string
   /** The menu to send as menu.state. Null until it is ready. */
   menu: () => MenuState | null
+  /** Who is signed in, to send as auth.state. Null until it is known. */
+  auth: () => AuthState | null
   /** Opens a popup, popover or sheet, as `kind:target`. */
   openModal: (command: string) => void
   /** Starts sign-in. Returns false when already signed in. */
@@ -47,6 +50,7 @@ export interface HostAppOptions {
 export function useHostApp(options: HostAppOptions) {
   const hostNavbar = hostTakesOver('navbar')
   const hostMenu = hostTakesOver('menu')
+  const hostAuth = hostTakesOver('auth')
 
   const navbarHeight = ref(hostInfo()?.layout?.navbarHeight)
   const insets = ref<LayoutInfo['insets'] | undefined>(hostInfo()?.layout?.insets)
@@ -62,7 +66,7 @@ export function useHostApp(options: HostAppOptions) {
   // Set when the current route is a popup, sheet or popover.
   let modalRoute = false
   let restore = takeSeededHistory()
-  const sent = { nav: '', navbar: '', menu: '' }
+  const sent = { nav: '', navbar: '', menu: '', auth: '' }
 
   // Set on <html>, because f7-app ignores class and style bindings.
   document.documentElement.classList.toggle('host-navbar', hostNavbar)
@@ -101,6 +105,15 @@ export function useHostApp(options: HostAppOptions) {
     if (json === sent.menu) return
     sent.menu = json
     send('menu.state', menu)
+  }
+
+  function sendAuth() {
+    const auth = options.auth()
+    if (!hostAuth || !hasSaidHello() || !auth) return
+    const json = JSON.stringify(auth)
+    if (json === sent.auth) return
+    sent.auth = json
+    send('auth.state', auth)
   }
 
   function sendNavbar() {
@@ -143,14 +156,17 @@ export function useHostApp(options: HostAppOptions) {
     sendNav()
     sendNavbar()
     sendMenu()
+    sendAuth()
   }
 
   watch(options.menu, sendMenu)
+  watch(options.auth, sendAuth)
   watch(
     () => useStatesStore().sseConnected,
     (connected) => send('connection.state', { sseConnected: !!connected }),
     { immediate: true }
   )
+  if (hostNavbar) sendVoiceLevel()
   watch([scrolledAway, collapsed, covered, searching, navbarHeight], sendNavbar)
   watch(hostNavbarVersion, () => {
     void nextTick(sendNavbar)

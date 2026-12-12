@@ -506,6 +506,7 @@ import { useModelStore } from '@/js/stores/useModelStore'
 
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 import { useHostApp } from '@/js/host-bridge/app'
+import { hostAuthState } from '@/js/host-bridge/auth'
 import { hostInfo, hostTakesOver } from '@/js/host-bridge/bridge'
 import { sidebarMenuState } from '@/js/host-bridge/sidebar'
 import { getRoot } from '@/api'
@@ -1148,6 +1149,7 @@ export default {
     this._host = useHostApp({
       version: buildInfo.version,
       menu: () => this.hostMenuState,
+      auth: () => (this.ready ? hostAuthState(this.userStore) : null),
       openModal: this.handleCommand,
       unlock: () => {
         if (this.loggedIn) return false

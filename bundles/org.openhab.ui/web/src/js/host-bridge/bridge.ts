@@ -13,8 +13,8 @@ export class BridgeError extends Error {
 
 type CommandHandler = (payload: any) => unknown
 
-const SUPPORTED: HostFeature[] = ['navbar', 'menu', 'routeRestore']
-const UI_FEATURES: UIFeature[] = ['navbar', 'menu', 'routeRestore', 'layout']
+const SUPPORTED: HostFeature[] = ['navbar', 'menu', 'routeRestore', 'auth']
+const UI_FEATURES: UIFeature[] = ['navbar', 'menu', 'routeRestore', 'auth', 'layout']
 // Commands Main UI handles. Before their handler is registered they get a not_ready reply.
 const COMMANDS = [
   'nav.navigate',

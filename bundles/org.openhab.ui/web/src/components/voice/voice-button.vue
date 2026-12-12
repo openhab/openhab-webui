@@ -15,6 +15,7 @@ import { f7 } from 'framework7-vue'
 import { useI18n } from 'vue-i18n'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { voiceIcon } from '@/js/voice/voice-icon'
 
 import type { Framework7Events } from '@/types/framework7-extensions'
 
@@ -25,19 +26,7 @@ const runtimeStore = useRuntimeStore()
 const { t } = useI18n({ useScope: 'global' })
 
 // --- Computed ---
-const icon = computed(() => {
-  switch (runtimeStore.voiceState) {
-    case 'offline':
-      return 'mic_slash_fill'
-    case 'triggered':
-    case 'listening':
-      return 'mic_circle_fill'
-    case 'speaking':
-      return 'speaker_2_fill'
-    default:
-      return 'mic_circle'
-  }
-})
+const icon = computed(() => voiceIcon(runtimeStore.voiceState))
 </script>
 
 <style lang="stylus">

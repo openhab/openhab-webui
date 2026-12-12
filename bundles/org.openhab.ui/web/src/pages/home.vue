@@ -162,6 +162,8 @@ import { useComponentsStore } from '@/js/stores/useComponentsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { hostTakesOver } from '@/js/host-bridge/bridge'
 import { useHostNavbar } from '@/js/host-bridge/navbar'
+import { voiceAction } from '@/js/host-bridge/voice'
+import { developerActions } from '@/js/host-bridge/developer'
 
 export default {
   props: {
@@ -265,14 +267,9 @@ export default {
     hostBarDescription() {
       if (!this.hostNavbar || this.homePageComponent?.config?.hideNavbar === true) return null
       const trailing = []
-      if (this.runtimeStore.voiceIcon) {
-        trailing.push({
-          id: 'voice',
-          label: this.$t('home.triggerVoice'),
-          icon: { name: this.runtimeStore.voiceIcon },
-          run: this.triggerDialog
-        })
-      }
+      const voice = voiceAction()
+      if (voice) trailing.push(voice)
+      trailing.push(...developerActions(this.$f7dim.width))
       if (this.userStore.isAdmin()) {
         const editUrl = this.homePageComponent ? '/settings/pages/home/home' : '/settings/pages/home/add'
         trailing.push({

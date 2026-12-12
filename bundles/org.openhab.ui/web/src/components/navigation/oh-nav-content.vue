@@ -84,6 +84,9 @@ import { backFromCurrentRoute } from '@/js/navigation'
 import { useI18n } from 'vue-i18n'
 import { hostTakesOver } from '@/js/host-bridge/bridge'
 import { useHostNavbar, type HostNavbarAction } from '@/js/host-bridge/navbar'
+import { voiceAction } from '@/js/host-bridge/voice'
+import { developerActions } from '@/js/host-bridge/developer'
+import { getCurrentInstance } from 'vue'
 const device = f7.device
 
 // --- Defines ---
@@ -120,6 +123,8 @@ defineSlots<{
 // --- Composables ---
 const { t } = useI18n({ useScope: 'local' })
 
+const instance = getCurrentInstance()
+
 // Whether a native host takes over our menu
 const hostMenu = hostTakesOver('menu')
 
@@ -135,6 +140,9 @@ function router(): Router.Router {
 useHostNavbar(() => {
   if (!hostTakesOver('navbar')) return null
   const trailing: HostNavbarAction[] = []
+  const voice = voiceAction()
+  if (voice) trailing.push(voice)
+  trailing.push(...developerActions(instance?.proxy?.$f7dim.width ?? 0))
   if (props.editable === false) {
     trailing.push({ id: 'locked', label: 'Not editable', icon: { name: 'f7:lock_fill' }, disabled: true, run: () => {} })
   }

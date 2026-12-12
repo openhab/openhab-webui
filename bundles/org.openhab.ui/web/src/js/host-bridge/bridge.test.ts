@@ -43,6 +43,11 @@ describe('host bridge', () => {
     expect(hostTakesOver('menu')).toBe(false)
   })
 
+  it('takes over auth when the app asks', () => {
+    fakeHost({ features: ['menu', 'auth'] })
+    expect(hostTakesOver('auth')).toBe(true)
+  })
+
   it('says hello once, with what it took', () => {
     const { posted } = fakeHost()
     sayHello('5.1.0')

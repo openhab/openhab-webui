@@ -1,9 +1,9 @@
 // The messages Main UI and the openHAB iOS and Android apps send each other.
 // "Host" means the app. Messages are JSON strings, wrapped in an Envelope.
 
-export type HostFeature = 'navbar' | 'menu' | 'routeRestore'
+export type HostFeature = 'navbar' | 'menu' | 'routeRestore' | 'auth'
 
-export type UIFeature = 'navbar' | 'menu' | 'routeRestore' | 'layout'
+export type UIFeature = 'navbar' | 'menu' | 'routeRestore' | 'auth' | 'layout'
 
 export interface LayoutInfo {
   /** How much of the page the app's bars cover, in CSS pixels. */
@@ -28,6 +28,8 @@ export interface HostInfo {
   /** The props of each page in initialHistory. */
   initialProps?: PageProps[]
   layout?: LayoutInfo
+  /** The app plays and records audio without a touch in the page first. */
+  autoplay?: boolean
 }
 
 export interface Envelope<P = unknown> {
@@ -70,11 +72,33 @@ export interface Icon {
   md?: string
 }
 
+export type VoiceState = 'offline' | 'idle' | 'triggered' | 'listening' | 'thinking' | 'speaking'
+
+/**
+ * What the voice dialog is doing, for the app to draw the voice button. `icon` still names the
+ * right icon for each state.
+ */
+export interface VoiceInfo {
+  state: VoiceState
+  /** Waiting for the wake word. */
+  wakeWord: boolean
+}
+
+/**
+ * Sent about 15 times a second while the voice dialog is listening or speaking: the microphone or
+ * speaker level, from 0 to 1.
+ */
+export interface VoiceLevel {
+  level: number
+}
+
 export interface NavbarAction {
   id: string
   label: string
   icon?: Icon
   disabled?: boolean
+  /** Set on the voice button. */
+  voice?: VoiceInfo
 }
 
 export interface NavbarState {
@@ -106,6 +130,13 @@ export interface MenuSection {
 
 export interface MenuState {
   sections: MenuSection[]
+}
+
+/** Who is signed in, for the app to build its own menu. */
+export interface AuthState {
+  user: { name: string; roles: string[] } | null
+  /** The server has no sign-in, so everybody may do everything. */
+  noAuth: boolean
 }
 
 export interface Credentials {
