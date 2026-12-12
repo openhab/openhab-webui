@@ -21,7 +21,12 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,7 +50,10 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Servlet that serves files from both the filesystem and the local bundle. Supports general file caching as well as
- * serving compressed files
+ * serving compressed files.
+ * <p>
+ * Files from the bundle are validated with an entity tag derived from their content and carry no modification time,
+ * so the responses do not depend on when or where openHAB was started.
  *
  * @author Yannick Schaus - Initial contribution
  * @author Dan Cunningham - Convert file serving to a custom servlet
@@ -77,7 +85,8 @@ public class UIServlet extends HttpServlet {
 
     private final UIContext uiContext;
     private final Path staticBase;
-    private final long bundleModifiedTime;
+    // entity tags of the bundle files by their path in the bundle; the files cannot change while the servlet is active
+    private final Map<String, String> bundleETags = new ConcurrentHashMap<>();
 
     @Activate
     public UIServlet(final @Reference UIContext uiContext) {
@@ -88,7 +97,6 @@ public class UIServlet extends HttpServlet {
         this.uiContext = uiContext;
         this.staticBase = staticBase.toAbsolutePath().normalize();
         logger.debug("Starting up {} at {}", getClass().getSimpleName(), SERVLET_PATH);
-        bundleModifiedTime = (System.currentTimeMillis() / 1000) * 1000; // round milliseconds
     }
 
     @Override
@@ -117,6 +125,15 @@ public class UIServlet extends HttpServlet {
         }
 
         response.setHeader("Vary", "Accept-Encoding");
+        @Nullable
+        String etag = resource.etag;
+        if (etag != null) {
+            response.setHeader("ETag", etag);
+            if (matchesIfNoneMatch(request.getHeader("If-None-Match"), etag)) {
+                response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+                return;
+            }
+        }
         if (resource.lastModified > 0) {
             response.setDateHeader("Last-Modified", resource.lastModified);
             if (isNotModified(request, resource.lastModified)) {
@@ -142,7 +159,7 @@ public class UIServlet extends HttpServlet {
         if (length >= 0) {
             response.setHeader("Accept-Ranges", "bytes");
             String rangeHeader = request.getHeader("Range");
-            if (rangeHeader != null && isRangeApplicable(request, resource.lastModified)) {
+            if (rangeHeader != null && isRangeApplicable(request, resource)) {
                 range = parseRange(rangeHeader, length);
             }
         }
@@ -185,15 +202,23 @@ public class UIServlet extends HttpServlet {
     }
 
     /**
-     * Checks the If-Range precondition. No ETags are sent, so only an HTTP date matching the last modification time
-     * allows a partial response.
+     * Checks the If-Range precondition according to RFC 9110, section 13.1.5: an entity tag must match the resource's
+     * entity tag in a strong comparison, an HTTP date must match its last modification time.
      */
-    private boolean isRangeApplicable(HttpServletRequest request, long lastModified) {
-        if (request.getHeader("If-Range") == null) {
+    private boolean isRangeApplicable(HttpServletRequest request, ResourceDescriptor resource) {
+        String ifRange = request.getHeader("If-Range");
+        if (ifRange == null) {
             return true;
         }
+        ifRange = ifRange.trim();
+        if (ifRange.startsWith("\"") || ifRange.startsWith("W/")) {
+            return ifRange.equals(resource.etag);
+        }
+        if (resource.lastModified <= 0) {
+            return false;
+        }
         try {
-            return request.getDateHeader("If-Range") == (lastModified / 1000) * 1000;
+            return request.getDateHeader("If-Range") == (resource.lastModified / 1000) * 1000;
         } catch (IllegalArgumentException e) {
             return false;
         }
@@ -237,7 +262,33 @@ public class UIServlet extends HttpServlet {
         }
     }
 
+    /**
+     * Checks an If-None-Match header against an entity tag with the weak comparison of RFC 9110, section 13.1.2.
+     */
+    static boolean matchesIfNoneMatch(@Nullable String header, String etag) {
+        if (header == null) {
+            return false;
+        }
+        for (String candidate : header.split(",")) {
+            String tag = candidate.trim();
+            if ("*".equals(tag)) {
+                return true;
+            }
+            if (tag.startsWith("W/")) {
+                tag = tag.substring(2);
+            }
+            if (tag.equals(etag)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean isNotModified(HttpServletRequest request, long lastModified) {
+        // If-Modified-Since is ignored if the request has an If-None-Match header (RFC 9110, section 13.1.3)
+        if (request.getHeader("If-None-Match") != null) {
+            return false;
+        }
         try {
             long ifModifiedSince = request.getDateHeader("If-Modified-Since");
             // HTTP dates have a resolution of one second
@@ -296,7 +347,7 @@ public class UIServlet extends HttpServlet {
                     URL compressedUrl = fileUrl(compressed);
                     if (compressedUrl != null) {
                         return new ResourceDescriptor(compressedUrl, contentType(requestPath), encoding.coding(),
-                                compressed.length(), compressed.lastModified());
+                                compressed.length(), compressed.lastModified(), null);
                     }
                 }
             }
@@ -304,7 +355,8 @@ public class UIServlet extends HttpServlet {
 
         URL fileUrl = fileUrl(file);
         return fileUrl == null ? null
-                : new ResourceDescriptor(fileUrl, contentType(requestPath), null, file.length(), file.lastModified());
+                : new ResourceDescriptor(fileUrl, contentType(requestPath), null, file.length(), file.lastModified(),
+                        null);
     }
 
     private @Nullable URL fileUrl(File file) {
@@ -320,10 +372,11 @@ public class UIServlet extends HttpServlet {
             @Nullable String acceptEncoding) {
         for (Encoding encoding : ENCODINGS) {
             if (accepts(acceptEncoding, encoding.coding())) {
-                URL compressed = uiContext.getResource(bundlePath + "." + encoding.extension());
+                String compressedPath = bundlePath + "." + encoding.extension();
+                URL compressed = uiContext.getResource(compressedPath);
                 if (compressed != null) {
-                    return new ResourceDescriptor(compressed, contentType(requestPath), encoding.coding(), -1,
-                            bundleModifiedTime);
+                    return new ResourceDescriptor(compressed, contentType(requestPath), encoding.coding(), -1, -1,
+                            bundleETag(compressedPath, compressed));
                 }
             }
         }
@@ -331,7 +384,37 @@ public class UIServlet extends HttpServlet {
         URL resource = uiContext.getResource(bundlePath);
         // Missing resources should return 404 so the error page servlet can handle SPA routes.
         return resource == null ? null
-                : new ResourceDescriptor(resource, contentType(requestPath), null, -1, bundleModifiedTime);
+                : new ResourceDescriptor(resource, contentType(requestPath), null, -1, -1,
+                        bundleETag(bundlePath, resource));
+    }
+
+    /**
+     * Returns the entity tag of a bundle file, which is computed from its content on first use. The compressed
+     * variants of a file have different content, so they get different entity tags.
+     */
+    private @Nullable String bundleETag(String bundlePath, URL url) {
+        String etag = bundleETags.get(bundlePath);
+        if (etag == null) {
+            etag = contentETag(url);
+            if (etag != null) {
+                bundleETags.put(bundlePath, etag);
+            }
+        }
+        return etag;
+    }
+
+    private @Nullable String contentETag(URL url) {
+        try (InputStream is = url.openStream()) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            for (int read; (read = is.read(buffer)) >= 0;) {
+                digest.update(buffer, 0, read);
+            }
+            return "\"" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest()) + "\"";
+        } catch (IOException | NoSuchAlgorithmException e) {
+            logger.debug("Failed to compute the entity tag of {}", url, e);
+            return null;
+        }
     }
 
     private @Nullable String contentType(String path) {
@@ -346,7 +429,7 @@ public class UIServlet extends HttpServlet {
     }
 
     private record ResourceDescriptor(URL url, @Nullable String contentType, @Nullable String contentEncoding,
-            long contentLength, long lastModified) {
+            long contentLength, long lastModified, @Nullable String etag) {
     }
 
     record ByteRange(long first, long last) {
