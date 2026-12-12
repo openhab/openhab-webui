@@ -679,6 +679,36 @@ html.flexbox-legacy {
 	}
 }
 
+// Confirm dialog
+$confirm-desktop-size: 320px;
+$confirm-mobile-size: 270px;
+
+.confirm {
+	&__content {
+		display: block;
+		box-sizing: border-box;
+		width: $confirm-desktop-size;
+		@media screen and (max-width: variables.$layout-mobile-size-threshold) {
+			width: $confirm-mobile-size;
+		}
+		padding: 24px 24px 20px;
+		text-align: left;
+		font-size: 16px;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+		html.ui-bigger-font & {
+			font-size: 18px;
+		}
+	}
+	&__buttons {
+		padding: 8px;
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
+	}
+	position: relative;
+}
+
 // Colorpicker
 $slider-height: 20px;
 $colorpicker-desktop-size: 300px;
@@ -923,6 +953,12 @@ h5 {
 }
 
 .mdl-modal {
+	&--confirm {
+		max-width: $confirm-desktop-size;
+		@media screen and (max-width: variables.$layout-mobile-size-threshold) {
+			max-width: $confirm-mobile-size;
+		}
+	}
 	&--colorpicker {
 		max-width: $colorpicker-desktop-size;
 		@media screen and (max-width: variables.$layout-mobile-size-threshold) {
