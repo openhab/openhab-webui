@@ -21,6 +21,7 @@
   </f7-nav-title-large>
   <f7-nav-right>
     <voice-button />
+    <top-status-bar />
     <developer-icons />
     <f7-link v-if="editable === false" icon-f7="lock_fill" icon-only tooltip="Not editable through the UI" />
     <template v-if="saveLink && (editable === undefined || editable === true)">
@@ -64,6 +65,7 @@
  *
  * To use it, simply put it as the first component into the f7-navbar.
  */
+import { defineAsyncComponent } from 'vue'
 import { f7, theme } from 'framework7-vue'
 import type { Router } from 'framework7'
 import DeveloperIcons from '@/components/developer/developer-icons.vue'
@@ -71,6 +73,7 @@ import VoiceButton from '@/components/voice/voice-button.vue'
 import { backFromCurrentRoute } from '@/js/navigation'
 import { useI18n } from 'vue-i18n'
 const device = f7.device
+const TopStatusBar = defineAsyncComponent(() => import('@/components/topbar/top-status-bar.vue'))
 
 // --- Defines ---
 const props = withDefaults(

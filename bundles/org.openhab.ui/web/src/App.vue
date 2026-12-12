@@ -270,6 +270,7 @@
           @toggle-fullscreen="toggleLogDockFullscreen" />
       </div>
     </Teleport>
+    <top-bar-sheet v-if="ready" />
   </f7-app>
 </template>
 
@@ -495,6 +496,7 @@ const dayjsLocalesGlob = import.meta.glob('../node_modules/dayjs/esm/locale/*.js
 export default {
   mixins: [auth, connectionHealth, sseEvents],
   components: {
+    TopBarSheet: defineAsyncComponent(() => import('@/components/topbar/top-bar-sheet.vue')),
     EmptyStatePlaceholder,
     PanelRight,
     LogViewerEmbedded,

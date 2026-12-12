@@ -5,7 +5,7 @@
         {{ elements[0].separator }}
       </f7-block-title>
       <div v-if="elements.length > 0" class="model-cards-section">
-        <div v-for="(element, idx) in elements.filter((e) => !isCardExcluded(e))" :key="idx">
+        <div v-for="(element, idx) in elements.filter((e) => !isCardExcluded(e))" :key="idx" :data-card-key="element.key">
           <location-card
             v-if="type === 'locations' && !element.separator && (element.equipment.length > 0 || element.properties.length > 0)"
             :key="element.key"
@@ -94,6 +94,8 @@ import PropertyCard from '../../components/cards/property-card.vue'
 
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useModelStore } from '@/js/stores/useModelStore'
+import { cardRequest } from '@/js/topbar/card-request'
+import { f7 } from 'framework7-vue'
 
 export default {
   props: {
@@ -105,6 +107,20 @@ export default {
     EquipmentCard,
     PropertyCard
   },
+  setup() {
+    return { cardRequest }
+  },
+  watch: {
+    'cardRequest.n'() {
+      this.openRequestedCard()
+    },
+    ready() {
+      this.openRequestedCard()
+    }
+  },
+  mounted() {
+    this.openRequestedCard()
+  },
   computed: {
     ready() {
       return useModelStore().ready
@@ -114,6 +130,18 @@ export default {
     }
   },
   methods: {
+    // the house bar asks for the card of a chip; the cards are drawn a moment after the tab shows
+    openRequestedCard(attempt = 0) {
+      const request = this.cardRequest
+      if (!request.key || request.tab !== this.type || !this.ready) return
+      const el = this.$el?.querySelector?.(`[data-card-key="${CSS.escape(request.key)}"] .card-expandable`)
+      if (el) {
+        request.key = ''
+        f7.card.open(el)
+      } else if (attempt < 15) {
+        setTimeout(() => this.openRequestedCard(attempt + 1), 200)
+      }
+    },
     isCardExcluded(card) {
       if (!card.key) return
       const page = this.page
