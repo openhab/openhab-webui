@@ -12,11 +12,13 @@ import { WebSocketInCmd, WebSocketOutCmd, type WebSocketOutMessage, WorkerInCmd,
 /** WebSocket reconnection timeout */
 const RECONNECT_MS = 5000
 
-interface SinkContext {
+export interface SinkContext {
   bitDepth: number
   buffersCache: Float32Array[]
   streamEnded: boolean
   port?: MessagePort
+  /** Bytes of a sample split across packets, kept for the next packet. */
+  partialSample?: Uint8Array
 }
 
 type MessageCallback = (message: any, transfer?: Transferable[]) => void
@@ -379,7 +381,7 @@ export default class AudioWorker {
         console.error(`Unsupported bitDepth ${sinkContext.bitDepth} on audio sink ${streamId} ignoring`)
         return
     }
-    const audioSamples = decodeFn(dataBuffer)
+    const audioSamples = decodeFn(takeWholeSamples(sinkContext, dataBuffer))
     // transform the incoming buffer to the browser format and send
     if (sinkContext.port) {
       sinkContext.port.postMessage(audioSamples)
@@ -387,6 +389,22 @@ export default class AudioWorker {
       sinkContext.buffersCache.push(audioSamples)
     }
   }
+}
+
+/**
+ * Returns the whole samples in `data`, with the bytes left over from the previous packet in front. The server
+ * can split a sample across packets, so the bytes that don't make a whole sample are kept for the next one.
+ */
+export function takeWholeSamples(context: SinkContext, data: ArrayBuffer): ArrayBuffer {
+  const bytesPerSample = context.bitDepth / 8
+  if (!context.partialSample && data.byteLength % bytesPerSample === 0) return data
+  const pending = context.partialSample ?? new Uint8Array(0)
+  const bytes = new Uint8Array(pending.byteLength + data.byteLength)
+  bytes.set(pending, 0)
+  bytes.set(new Uint8Array(data), pending.byteLength)
+  const whole = bytes.byteLength - (bytes.byteLength % bytesPerSample)
+  context.partialSample = whole < bytes.byteLength ? bytes.slice(whole) : undefined
+  return bytes.buffer.slice(0, whole)
 }
 
 // Audio packet header parser/generator
@@ -445,7 +463,7 @@ function audioToInt16Buffer(audioSamples: Float32Array): ArrayBuffer {
 function audioFromInt8Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 1
-  const nSamples = buffer.byteLength / bytesPerSample
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = view.getInt8(offset)
@@ -461,10 +479,7 @@ function audioFromInt8Buffer(buffer: ArrayBuffer): Float32Array {
 function audioFromInt16Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 2
-  const nSamples = buffer.byteLength / bytesPerSample
-  if (buffer.byteLength % bytesPerSample) {
-    console.warn('Voice: Missing bytes on audio data ' + (buffer.byteLength % bytesPerSample))
-  }
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = view.getInt16(offset, true)
@@ -480,10 +495,7 @@ function audioFromInt16Buffer(buffer: ArrayBuffer): Float32Array {
 function audioFromInt32Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 4
-  const nSamples = buffer.byteLength / bytesPerSample
-  if (buffer.byteLength % bytesPerSample) {
-    console.warn('Voice: Missing bytes on audio data ' + (buffer.byteLength % bytesPerSample))
-  }
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = view.getInt32(offset, true)
@@ -511,10 +523,7 @@ function getInt24(view: DataView, byteOffset = 0, littleEndian = false): number 
 function audioFromInt24Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 3
-  const nSamples = buffer.byteLength / bytesPerSample
-  if (buffer.byteLength % bytesPerSample) {
-    console.warn('Voice: Missing bytes on audio data ' + (buffer.byteLength % bytesPerSample))
-  }
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = getInt24(view, offset, true)
