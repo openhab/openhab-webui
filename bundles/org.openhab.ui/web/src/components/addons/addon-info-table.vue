@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 
-import { ContentTypes, Formats } from '@/assets/addon-store.ts'
+import { AddonDocPaths, type AddonType, ContentTypes, Formats } from '@/assets/addon-store.ts'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import * as api from '@/api'
 import { computed } from 'vue'
@@ -165,7 +165,7 @@ const information = computed(() => {
       id: 'documentationLink',
       title: 'Documentation',
       afterIcon: 'question_circle_fill',
-      linkUrl: `${useRuntimeStore().websiteUrl}/addons/${props.addon.type.replace('misc', 'integrations').replace('binding', 'bindings').replace('transformation', 'transformations')}/${props.addon.id}` // this.addon.link
+      linkUrl: `${useRuntimeStore().websiteUrl}/addons/${AddonDocPaths[props.addon.type as AddonType] ?? props.addon.type}/${props.addon.id}`
     })
 
     let repository

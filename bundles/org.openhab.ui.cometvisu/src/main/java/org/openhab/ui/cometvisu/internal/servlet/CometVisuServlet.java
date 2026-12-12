@@ -22,16 +22,22 @@ import java.io.PrintWriter;
 import java.io.RandomAccessFile;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -100,6 +106,9 @@ public class CometVisuServlet extends HttpServlet {
     protected boolean phpEnabled = false;
 
     private CometVisuApp cometVisuApp;
+
+    // entity tags of the served files by their canonical path, valid as long as length and modification time match
+    private final Map<String, FileETag> fileETags = new ConcurrentHashMap<>();
 
     public CometVisuServlet(String filesystemDir, CometVisuApp cometVisuApp) {
         root = filesystemDir;
@@ -494,11 +503,12 @@ public class CometVisuServlet extends HttpServlet {
             return;
         }
 
-        // Prepare some variables. The ETag is an unique identifier of the file.
+        // Prepare some variables. The ETag is derived from the content of the file only. The modification time of
+        // the file is the time of the installation and must not be disclosed, neither in a header nor through the
+        // outcome of date based preconditions, so those are not evaluated.
         String fileName = processFile.getName();
         long length = processFile.length();
-        long lastModified = processFile.lastModified();
-        String eTag = fileName + "_" + length + "_" + lastModified;
+        String eTag = getETag(processFile);
         long expires = System.currentTimeMillis() + DEFAULT_EXPIRE_TIME;
 
         // Validate request headers for caching
@@ -507,19 +517,7 @@ public class CometVisuServlet extends HttpServlet {
         // If-None-Match header should contain "*" or ETag. If so, then return
         // 304.
         String ifNoneMatch = request.getHeader("If-None-Match");
-        if (ifNoneMatch != null && matches(ifNoneMatch, eTag)) {
-            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
-            response.setHeader("ETag", eTag); // Required in 304.
-            response.setDateHeader("Expires", expires); // Postpone cache with 1
-                                                        // week.
-            return;
-        }
-
-        // If-Modified-Since header should be greater than LastModified. If so,
-        // then return 304.
-        // This header is ignored if any If-None-Match header is specified.
-        long ifModifiedSince = request.getDateHeader("If-Modified-Since");
-        if (ifNoneMatch == null && ifModifiedSince != -1 && ifModifiedSince + 1000 > lastModified) {
+        if (ifNoneMatch != null && matches(ifNoneMatch, eTag, true)) {
             response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
             response.setHeader("ETag", eTag); // Required in 304.
             response.setDateHeader("Expires", expires); // Postpone cache with 1
@@ -532,15 +530,7 @@ public class CometVisuServlet extends HttpServlet {
 
         // If-Match header should contain "*" or ETag. If not, then return 412.
         String ifMatch = request.getHeader("If-Match");
-        if (ifMatch != null && !matches(ifMatch, eTag)) {
-            response.sendError(HttpServletResponse.SC_PRECONDITION_FAILED);
-            return;
-        }
-
-        // If-Unmodified-Since header should be greater than LastModified. If
-        // not, then return 412.
-        long ifUnmodifiedSince = request.getDateHeader("If-Unmodified-Since");
-        if (ifUnmodifiedSince != -1 && ifUnmodifiedSince + 1000 <= lastModified) {
+        if (ifMatch != null && !matches(ifMatch, eTag, false)) {
             response.sendError(HttpServletResponse.SC_PRECONDITION_FAILED);
             return;
         }
@@ -565,22 +555,10 @@ public class CometVisuServlet extends HttpServlet {
                 return;
             }
 
-            // If-Range header should either match ETag or be greater then
-            // LastModified. If not,
-            // then return full file.
+            // If-Range header should match ETag. If not, then return full file.
             String ifRange = request.getHeader("If-Range");
-            if (ifRange != null && !ifRange.equals(eTag)) {
-                try {
-                    long ifRangeTime = request.getDateHeader("If-Range"); // Throws
-                                                                          // IAE
-                                                                          // if
-                                                                          // invalid.
-                    if (ifRangeTime != -1 && ifRangeTime + 1000 < lastModified) {
-                        ranges.add(full);
-                    }
-                } catch (IllegalArgumentException ignore) {
-                    ranges.add(full);
-                }
+            if (ifRange != null && !ifRange.trim().equals(eTag)) {
+                ranges.add(full);
             }
 
             // If any valid If-Range header, then process each part of byte
@@ -654,7 +632,6 @@ public class CometVisuServlet extends HttpServlet {
         response.setHeader("Content-Disposition", disposition + ";filename=\"" + fileName + "\"");
         response.setHeader("Accept-Ranges", "bytes");
         response.setHeader("ETag", eTag);
-        response.setDateHeader("Last-Modified", lastModified);
         response.setDateHeader("Expires", expires);
 
         // Send requested file (part(s)) to client
@@ -784,18 +761,58 @@ public class CometVisuServlet extends HttpServlet {
     }
 
     /**
-     * Returns true if the given match header matches the given value.
+     * Checks whether an If-None-Match or If-Match header matches an entity tag (RFC 9110, section 8.8.3.2).
      *
-     * @param matchHeader
-     *            The match header.
-     * @param toMatch
-     *            The value to be matched.
-     * @return True if the given match header matches the given value.
+     * @param matchHeader the header value, a list of entity tags or "*"
+     * @param eTag the strong entity tag of the resource
+     * @param weak true for the weak comparison of If-None-Match, false for the strong comparison of If-Match
      */
-    private static boolean matches(String matchHeader, String toMatch) {
-        String[] matchValues = matchHeader.split("\\s*,\\s*");
-        Arrays.sort(matchValues);
-        return Arrays.binarySearch(matchValues, toMatch) > -1 || Arrays.binarySearch(matchValues, "*") > -1;
+    static boolean matches(String matchHeader, String eTag, boolean weak) {
+        for (String candidate : matchHeader.split(",")) {
+            String tag = candidate.trim();
+            if ("*".equals(tag)) {
+                return true;
+            }
+            if (weak && tag.startsWith("W/")) {
+                tag = tag.substring(2);
+            }
+            if (tag.equals(eTag)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the strong entity tag of a file, a hash of its content. It is computed again only if the length or the
+     * modification time of the file changes, so identical files get the same entity tag on every installation.
+     */
+    String getETag(File file) throws IOException {
+        String key = file.getCanonicalPath();
+        long length = file.length();
+        long lastModified = file.lastModified();
+        FileETag cached = fileETags.get(key);
+        if (cached != null && cached.length() == length && cached.lastModified() == lastModified) {
+            return cached.eTag();
+        }
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+        try (InputStream is = Files.newInputStream(file.toPath())) {
+            byte[] buffer = new byte[DEFAULT_BUFFER_SIZE];
+            for (int read; (read = is.read(buffer)) >= 0;) {
+                digest.update(buffer, 0, read);
+            }
+        }
+        String eTag = "\"" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest()) + "\"";
+        fileETags.put(key, new FileETag(length, lastModified, eTag));
+        return eTag;
+    }
+
+    private record FileETag(long length, long lastModified, String eTag) {
     }
 
     /**

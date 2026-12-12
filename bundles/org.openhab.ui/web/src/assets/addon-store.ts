@@ -23,6 +23,19 @@ export const AddonTitles: Record<AddonType, string> = {
 }
 
 /**
+ * Maps add-on types to the folder names used below `/addons/` on the website and in the docs source.
+ */
+export const AddonDocPaths: Record<AddonType, string> = {
+  binding: 'bindings',
+  automation: 'automation',
+  transformation: 'transformations',
+  persistence: 'persistence',
+  ui: 'ui',
+  misc: 'integrations',
+  voice: 'voice'
+}
+
+/**
  * Featured add-ons per add-on type, also see https://github.com/openhab/openhab-website/blob/main/addons/index.md.
  */
 export const AddonFeatured: Partial<Record<AddonType, string[]>> = {

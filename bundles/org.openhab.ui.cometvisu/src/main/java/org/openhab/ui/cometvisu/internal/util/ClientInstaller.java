@@ -322,6 +322,12 @@ public class ClientInstaller {
                     } catch (IOException e) {
                         logger.error("error extracting file {}", e.getMessage(), e);
                     }
+                    // keep the time stored in the archive, which is the same for every installation, instead of the
+                    // time of the extraction
+                    long entryTime = entry.getTime();
+                    if (entryTime > 0 && !file.setLastModified(entryTime)) {
+                        logger.debug("could not set the modification time of {}", file);
+                    }
                 }
             }
         }
