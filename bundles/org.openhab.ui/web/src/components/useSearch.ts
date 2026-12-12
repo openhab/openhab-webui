@@ -14,7 +14,7 @@
 import { ref, shallowRef, type Ref, computed, isRef, watch } from 'vue'
 import { searchFuse, tokensToFuse, type ParsedToken, type FilterDefinition, type SearchQuery } from '@/components/search-helpers'
 
-import Fuse, { type FuseResult, type FuseResultMatch } from 'fuse.js'
+import Fuse, { type FuseResult } from 'fuse.js'
 
 type StringKeyOf<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T] & string
 
@@ -48,7 +48,9 @@ export interface UseSearchResult<TItem> {
   /** Re-runs the current search without changing the index. */
   forceUpdateFuseFilter: () => void
   /** Incrementally adds an item to a non-reactive list; `capSize` drops the oldest item first. */
-  addDataToFuse: (newData: TItem, capSize: boolean) => void
+  addDataToFuse: (newData: TItem, maxSize?: number) => void
+  /** Incrementally adds multiple items to a non-reactive list; `capSize` drops the oldest items first. */
+  addBatchToFuse: (newData: TItem[], maxSize?: number) => void
 }
 
 export function useSearch<TItem>(list: Ref<TItem[]> | TItem[], options: UseSearchOptions<TItem> = {}): UseSearchResult<TItem> {
@@ -184,22 +186,40 @@ export function useSearch<TItem>(list: Ref<TItem[]> | TItem[], options: UseSearc
    * Manually incrementally add to list (assuming it's not a ref).
    * It will update the Fuse index, add the new data to the list and update the filteredList if the new data matches the current search.
    */
-  function addDataToFuse(newData: TItem, capSize: boolean = false) {
-    if (isRef(list)) {
-      console.warn('Cannot add data to Fuse index because the list is a Ref.')
-      return
-    }
+  function addDataToFuse(newData: TItem, maxSize?: number) {
+    addBatchToFuse([newData], maxSize)
+  }
+
+  function addBatchToFuse(items: TItem[], maxSize?: number) {
+    if (isRef(list) || items.length === 0) return
+    // A batch larger than maxSize can only contribute its newest items
+    if (maxSize && items.length > maxSize) items = items.slice(-maxSize)
 
     let results = filteredResults.value
-    if (capSize && fuse.value.getIndex().docs.length > 0) {
-      fuse.value.removeAt(0) // remove the first item to keep the list size capped
-      results = results.filter((result) => result.refIndex !== 0).map((result) => ({ ...result, refIndex: result.refIndex - 1 }))
+    const currentLen = fuse.value.getIndex().docs.length
+    const overflow = maxSize ? Math.max(0, currentLen + items.length - maxSize) : 0
+
+    if (overflow > 0) {
+      const removeCount = Math.min(overflow, currentLen)
+      for (let i = 0; i < removeCount; i++) {
+        fuse.value.removeAt(0)
+      }
+      results = results
+        .filter((result) => result.refIndex >= removeCount)
+        .map((result) => ({ ...result, refIndex: result.refIndex - removeCount }))
     }
-    // fuse adds data to the list, so we don't need to add it to the list manually
-    fuse.value.add(newData)
-    const newIndex = fuse.value.getIndex().docs.length - 1
-    const result = searchFuse(new Fuse<TItem>([newData], fuseOptions.value), fuseSearch.value)[0]
-    filteredResults.value = result ? [...results, { ...result, refIndex: newIndex }] : results
+
+    for (const item of items) {
+      fuse.value.add(item)
+    }
+
+    const startIndex = fuse.value.getIndex().docs.length - items.length
+    const batchMatches = searchFuse(new Fuse<TItem>(items, fuseOptions.value), fuseSearch.value).map((match) => ({
+      ...match,
+      refIndex: startIndex + match.refIndex
+    }))
+
+    filteredResults.value = batchMatches.length > 0 ? [...results, ...batchMatches] : results
   }
 
   return {
@@ -212,6 +232,7 @@ export function useSearch<TItem>(list: Ref<TItem[]> | TItem[], options: UseSearc
     getFuseValuesForField,
     forceUpdateFuseIndex,
     forceUpdateFuseFilter,
-    addDataToFuse
+    addDataToFuse,
+    addBatchToFuse
   }
 }

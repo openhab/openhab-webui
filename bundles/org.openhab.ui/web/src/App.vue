@@ -458,7 +458,6 @@ import buildInfo from '@/assets/build-info'
 
 import routes from '@/js/routes.js'
 import PanelRight from '@/pages/panel-right.vue'
-import LogViewerEmbedded from '@/pages/developer/log-viewer/log-viewer-embedded.vue'
 import { getPageIcon } from '@/pages/page-type'
 import EmptyStatePlaceholder from '@/components/empty-state-placeholder.vue'
 import SidebarAdminSubmenu from '@/components/navigation/sidebar-admin-submenu.vue'
@@ -497,7 +496,7 @@ export default {
   components: {
     EmptyStatePlaceholder,
     PanelRight,
-    LogViewerEmbedded,
+    LogViewerEmbedded: defineAsyncComponent(() => import('@/pages/developer/log-viewer/log-viewer-embedded.vue')),
     SidebarAdminSubmenu,
     VoiceIndicator,
     DeveloperDock: defineAsyncComponent(() => import('@/components/developer/developer-dock.vue'))
