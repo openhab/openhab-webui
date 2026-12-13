@@ -1307,7 +1307,7 @@
 		_t.ignoreState = _t.parentNode.getAttribute("data-ignore-state") === "true";
 		_t.hasValue = _t.parentNode.getAttribute("data-has-value") === "true";
 		_t.value = _t.parentNode.parentNode.querySelector(o.formValue);
-		_t.confirmedPress = false;
+		_t.blockedPress = false;
 
 		_t.reset = function() {
 			_t.buttons.forEach(function(button) {
@@ -1328,49 +1328,49 @@
 			}));
 		}
 
-        function onConfirmed(button) {
-            if (!_t.ignoreState) {
-                _t.reset();
-                button.classList.add(o.buttonActiveClass);
-            }
-        }
+		function onConfirmed(button) {
+			if (!_t.ignoreState) {
+				_t.reset();
+				button.classList.add(o.buttonActiveClass);
+			}
+		}
 
-        _t.onClick = function() {
-            /* HTMLButtonElement this */
-            var
-                button = this,
-                value = button.getAttribute("data-value") + "";
+		_t.onClick = function() {
+			/* HTMLButtonElement this */
+			var
+				button = this,
+				value = button.getAttribute("data-value") + "",
+				releaseValue = button.getAttribute("data-release-value") + "";
 
-            // A confirmation replaces press/release: only the press value is sent, after confirmation
-            _t.confirmedPress = !!_t.commandConfirmMessage;
-            if (_t.confirmedPress) {
-                emitEvent(value, _t.commandConfirmMessage, function() { onConfirmed(button); });
-            } else {
-                emitEvent(value);
-                if (!_t.ignoreState) {
-                    _t.reset();
-                    button.classList.add(o.buttonActiveClass);
-                }
-            }
-        };
+			// Press/release cannot be combined with a confirmation: the dialog would interrupt
+			// the press. The button is disabled while a confirm message is set.
+			_t.blockedPress = !!_t.commandConfirmMessage && releaseValue !== "";
+			if (_t.blockedPress) {
+				return;
+			}
 
-        _t.onRelease = function(event) {
-            /* HTMLButtonElement this */
-            var
-                value = this.getAttribute("data-release-value") + "";
+			if (_t.commandConfirmMessage) {
+				emitEvent(value, _t.commandConfirmMessage, function() { onConfirmed(button); });
+			} else {
+				emitEvent(value);
+				if (!_t.ignoreState) {
+					_t.reset();
+					button.classList.add(o.buttonActiveClass);
+				}
+			}
+		};
 
-            if (event.type === "touchend") {
-                // Prevent the emulated mouse events that follow a touch: they would hit
-                // the confirmation dialog that is opened on press and close it immediately
-                event.preventDefault();
-            }
+		_t.onRelease = function() {
+			/* HTMLButtonElement this */
+			var
+				value = this.getAttribute("data-release-value") + "";
 
-            if (_t.confirmedPress) {
-                _t.confirmedPress = false;
-                return;
-            }
-            emitEvent(value);
-        };
+			if (_t.blockedPress) {
+				_t.blockedPress = false;
+				return;
+			}
+			emitEvent(value);
+		};
 
 		_t.valueMap = {};
 		_t.buttons = [].slice.call(_t.parentNode.querySelectorAll("button[data-no-element=true]"));
@@ -1609,7 +1609,7 @@
 		_t.ignoreState = _t.parentNode.getAttribute("data-ignore-state") === "true";
 		_t.cmd = _t.parentNode.getAttribute("data-value") + "";
 		_t.releaseCmd = _t.parentNode.getAttribute("data-release-value") + "";
-		_t.confirmedPress = false;
+		_t.blockedPress = false;
 
 		function emitEvent(value, commandConfirmMessage, revertCallback) {
 			_t.parentNode.dispatchEvent(createEvent(
@@ -1628,24 +1628,22 @@
 		}
 
 		_t.onClick = function() {
+			// Press/release cannot be combined with a confirmation: the dialog would interrupt
+			// the press. The button is disabled while a confirm message is set.
+			_t.blockedPress = !!_t.commandConfirmMessage && _t.releaseCmd !== "";
+			if (_t.blockedPress) {
+				return;
+			}
+
 			if (!_t.ignoreState) {
 				this.classList.add(o.buttonActiveClass);
 			}
-
-			// A confirmation replaces press/release: only the press value is sent, after confirmation
-			_t.confirmedPress = !!_t.commandConfirmMessage;
 			emitEvent(_t.cmd, _t.commandConfirmMessage, onCancelled);
 		};
 
-		_t.onRelease = function(event) {
-			if (event.type === "touchend") {
-				// Prevent the emulated mouse events that follow a touch: they would hit
-				// the confirmation dialog that is opened on press and close it immediately
-				event.preventDefault();
-			}
-
-			if (_t.confirmedPress) {
-				_t.confirmedPress = false;
+		_t.onRelease = function() {
+			if (_t.blockedPress) {
+				_t.blockedPress = false;
 				return;
 			}
 			emitEvent(_t.releaseCmd, null);
