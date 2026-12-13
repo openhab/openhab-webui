@@ -145,6 +145,7 @@ export function useHostApp(options: HostAppOptions) {
     modalRoute = false
     scrolledAway.value = false
     collapsed.value = false
+    searching.value = false
     // Restore props only if the first page is the last saved page. A redirect can land elsewhere.
     if (restore) {
       const pages = restore
