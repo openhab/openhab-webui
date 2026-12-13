@@ -3,15 +3,7 @@
     <f7-navbar>
       <oh-nav-content title="Log Viewer" back-link="Developer Tools" back-link-url="/developer/" :f7router :actions="actions" />
       <f7-subnavbar :inner="false" style="padding-right: var(--f7-safe-area-right)">
-        <f7-searchbar
-          ref="searchbar"
-          custom-search
-          placeholder="Filter"
-          clear-button
-          :disable-button="false"
-          :value="logViewerCore?.filterText"
-          @searchbar:search="logViewerCore?.handleFilter"
-          @searchbar:clear="logViewerCore?.clearFilter" />
+        <div ref="searchbarContainer" id="searchbar-container" style="flex: 1; display: flex; align-items: center; padding-left: 8px" />
         <div style="display: flex; flex-wrap: nowrap">
           <f7-badge
             class="log-period margin-left-half"
@@ -19,8 +11,8 @@
             :tooltip="logViewerCore?.periodRangeTooltip">
             {{ logViewerCore?.logStart }}&nbsp;>&nbsp;{{ logViewerCore?.logEnd }}
           </f7-badge>
-          <f7-badge class="margin-horizontal" :color="logViewerCore?.countersBadgeColor" tooltip="Log entries filtered/total">
-            {{ logViewerCore?.filterCount }}/{{ logViewerCore?.tableData.length }}
+          <f7-badge class="log-count margin-horizontal" :color="logViewerCore?.countersBadgeColor" tooltip="Log entries filtered/total">
+            {{ logViewerCore?.filterCount }}/{{ logViewerCore?.tableDataLength }}
           </f7-badge>
         </div>
       </f7-subnavbar>
@@ -30,7 +22,7 @@
       <log-viewer-toolbar :log-viewer-core="logViewerCore" />
     </f7-toolbar>
 
-    <log-viewer-core ref="logViewerCore" />
+    <log-viewer-core ref="logViewerCore" :searchbar-container="searchbarContainerRef" />
   </f7-page>
 </template>
 
@@ -39,6 +31,10 @@
   .subnavbar
     height: unset
 
+    .badge.log-period
+      width: 160px
+    .badge.log-count
+      width: 90px
     .badge.color-red
       background-color #c81d00
     .badge.color-orange
@@ -74,7 +70,8 @@ defineProps<{
 }>()
 
 // State/Data
-const logViewerCore = useTemplateRef('logViewerCore')
+const logViewerCore = useTemplateRef<InstanceType<typeof LogViewerCore> | null>('logViewerCore')
+const searchbarContainerRef = useTemplateRef<HTMLElement | null>('searchbarContainer')
 
 const actions = computed<HostNavbarAction[]>(() => {
   const core = logViewerCore.value
