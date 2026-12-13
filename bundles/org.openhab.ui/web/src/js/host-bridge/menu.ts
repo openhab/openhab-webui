@@ -43,7 +43,12 @@ function item(link: MenuLink, currentUrl: string): MenuItem {
 // sidebar does.
 function sectionItem(link: MenuLink & { children: MenuLink[]; more?: MenuLink[] }, currentUrl: string): MenuItem {
   const result = item(link, currentUrl)
-  const children = link.children.map((child) => item(child, currentUrl))
+  // Like the sidebar, a child stays marked on the pages below it, e.g. a Thing's page under Things.
+  const children = link.children.map((child) => {
+    const result = item(child, currentUrl)
+    if (currentUrl.startsWith(child.path)) result.active = true
+    return result
+  })
   const more = (link.more ?? []).map((child) => item(child, currentUrl))
   if (children.length) result.children = children
   if (more.length) result.more = more

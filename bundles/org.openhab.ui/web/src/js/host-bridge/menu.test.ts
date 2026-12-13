@@ -36,6 +36,12 @@ describe('menu.state', () => {
     expect(menu.sections.map((s) => s.id)).toEqual(['pages', 'settings', 'about', 'account'])
   })
 
+  it('marks a submenu entry on the pages below it, not its section', () => {
+    const settings = buildMenuState(input({ currentUrl: '/settings/things/zwave:device:1' })).sections[2]!.items[0]!
+    expect(settings.active).toBeUndefined()
+    expect(settings.children?.find((i) => i.id === '/settings/things/')?.active).toBe(true)
+  })
+
   it('marks the page on screen', () => {
     const pages = buildMenuState(input()).sections[0]!.items
     expect(pages.find((i) => i.active)?.id).toBe('/page/kitchen')
