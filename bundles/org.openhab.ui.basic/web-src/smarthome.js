@@ -1307,9 +1307,7 @@
 		_t.ignoreState = _t.parentNode.getAttribute("data-ignore-state") === "true";
 		_t.hasValue = _t.parentNode.getAttribute("data-has-value") === "true";
 		_t.value = _t.parentNode.parentNode.querySelector(o.formValue);
-		_t.confirmPending = false;
-		_t.pendingRelease = false;
-		_t.pendingReleaseValue = null;
+		_t.confirmedPress = false;
 
 		_t.reset = function() {
 			_t.buttons.forEach(function(button) {
@@ -1330,52 +1328,49 @@
 			}));
 		}
 
-		function onConfirmed(button) {
-			if (!_t.ignoreState) {
-				_t.reset();
-				button.classList.add(o.buttonActiveClass);
-			}
-			_t.confirmPending = false;
-			if (_t.pendingRelease) {
-				_t.pendingRelease = false;
-				emitEvent(_t.pendingReleaseValue, null);
-				_t.pendingReleaseValue = null;
-			}
-		}
+        function onConfirmed(button) {
+            if (!_t.ignoreState) {
+                _t.reset();
+                button.classList.add(o.buttonActiveClass);
+            }
+        }
 
-		_t.onClick = function() {
-			/* HTMLButtonElement this */
-			var
-				button = this,
-				value = button.getAttribute("data-value") + "",
-				releaseValue = button.getAttribute("data-release-value") + "";
+        _t.onClick = function() {
+            /* HTMLButtonElement this */
+            var
+                button = this,
+                value = button.getAttribute("data-value") + "";
 
-			if (_t.commandConfirmMessage) {
-				if (releaseValue !== "") {
-					_t.confirmPending = true;
-					_t.pendingRelease = false;
-					_t.pendingReleaseValue = releaseValue;
-				}
-				emitEvent(value, _t.commandConfirmMessage, function() { onConfirmed(button); });
-			} else {
-				emitEvent(value);
-				if (!_t.ignoreState) {
-					_t.reset();
-					button.classList.add(o.buttonActiveClass);
-				}
-			}
-		};
+            // A confirmation replaces press/release: only the press value is sent, after confirmation
+            _t.confirmedPress = !!_t.commandConfirmMessage;
+            if (_t.confirmedPress) {
+                emitEvent(value, _t.commandConfirmMessage, function() { onConfirmed(button); });
+            } else {
+                emitEvent(value);
+                if (!_t.ignoreState) {
+                    _t.reset();
+                    button.classList.add(o.buttonActiveClass);
+                }
+            }
+        };
 
-		_t.onRelease = function() {
-			var
-				value = this.getAttribute("data-release-value") + "";
+        _t.onRelease = function(event) {
+            /* HTMLButtonElement this */
+            var
+                value = this.getAttribute("data-release-value") + "";
 
-			if (_t.confirmPending) {
-				_t.pendingRelease = true;
-				return;
-			}
-			emitEvent(value);
-		};
+            if (event.type === "touchend") {
+                // Prevent the emulated mouse events that follow a touch: they would hit
+                // the confirmation dialog that is opened on press and close it immediately
+                event.preventDefault();
+            }
+
+            if (_t.confirmedPress) {
+                _t.confirmedPress = false;
+                return;
+            }
+            emitEvent(value);
+        };
 
 		_t.valueMap = {};
 		_t.buttons = [].slice.call(_t.parentNode.querySelectorAll("button[data-no-element=true]"));
@@ -1614,33 +1609,21 @@
 		_t.ignoreState = _t.parentNode.getAttribute("data-ignore-state") === "true";
 		_t.cmd = _t.parentNode.getAttribute("data-value") + "";
 		_t.releaseCmd = _t.parentNode.getAttribute("data-release-value") + "";
-		_t.confirmPending = false;
-		_t.pendingRelease = false;
+		_t.confirmedPress = false;
 
-		function emitEvent(value, commandConfirmMessage, revertCallback, confirmedCallback) {
+		function emitEvent(value, commandConfirmMessage, revertCallback) {
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
 					value: value,
 					commandConfirmMessage: commandConfirmMessage,
-					revertCallback: revertCallback,
-					confirmedCallback: confirmedCallback
+					revertCallback: revertCallback
 			}));
 		}
 
 		function onCancelled() {
-			_t.confirmPending = false;
-			_t.pendingRelease = false;
 			if (!_t.ignoreState) {
 				_t.parentNode.classList.remove(o.buttonActiveClass);
-			}
-		}
-
-		function onConfirmed() {
-			_t.confirmPending = false;
-			if (_t.pendingRelease) {
-				_t.pendingRelease = false;
-				emitEvent(_t.releaseCmd, null);
 			}
 		}
 
@@ -1649,18 +1632,20 @@
 				this.classList.add(o.buttonActiveClass);
 			}
 
-			if (_t.commandConfirmMessage && _t.releaseCmd !== "") {
-				_t.confirmPending = true;
-				_t.pendingRelease = false;
-				emitEvent(_t.cmd, _t.commandConfirmMessage, onCancelled, onConfirmed);
-			} else {
-				emitEvent(_t.cmd, _t.commandConfirmMessage, onCancelled);
-			}
+			// A confirmation replaces press/release: only the press value is sent, after confirmation
+			_t.confirmedPress = !!_t.commandConfirmMessage;
+			emitEvent(_t.cmd, _t.commandConfirmMessage, onCancelled);
 		};
 
-		_t.onRelease = function() {
-			if (_t.confirmPending) {
-				_t.pendingRelease = true;
+		_t.onRelease = function(event) {
+			if (event.type === "touchend") {
+				// Prevent the emulated mouse events that follow a touch: they would hit
+				// the confirmation dialog that is opened on press and close it immediately
+				event.preventDefault();
+			}
+
+			if (_t.confirmedPress) {
+				_t.confirmedPress = false;
 				return;
 			}
 			emitEvent(_t.releaseCmd, null);
@@ -2229,7 +2214,6 @@
 			if (_t.interval !== null) {
 				clearInterval(_t.interval);
 				_t.interval = null;
-				callback(_t.hsvValue);
 			}
 
 			_t.isBeingChanged = false;
@@ -2472,18 +2456,25 @@
 			if (!_t.commandConfirmMessage) {
 				interval = setInterval(function() {
 					_t.longPress = true;
-					emitEvent(command);
+					emitEvent(command, false);
 				}, repeatInterval);
 			}
 		}
 
-		function onMouseUp(command) {
+		function onMouseUp(command, event) {
+			if (event.type === "touchend") {
+				// Stop the browser from generating emulated mouse events after the touch.
+				// Otherwise, when a confirmation dialog opens here, the emulated click
+				// lands on its backdrop and closes it immediately.
+				event.preventDefault();
+			}
+
 			if (!_t.pressed) {
 				return;
 			}
 
 			if (!_t.longPress) {
-				emitEvent(command);
+				emitEvent(command, false);
 			}
 
 			_t.pressed = false;
