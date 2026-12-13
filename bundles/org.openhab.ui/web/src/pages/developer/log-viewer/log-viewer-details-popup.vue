@@ -165,7 +165,7 @@ onMounted(() => {
         if (!popupEl) return
         popupEl.style.left = `${position.x}px`
         popupEl.style.top = `${position.y}px`
-        popupEl.style.transform = 'none'
+        // Do not change transform: Framework7 needs it to close the popup
       }
     })
   }
