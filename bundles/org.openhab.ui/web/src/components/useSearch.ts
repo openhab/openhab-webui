@@ -49,7 +49,7 @@ export interface UseSearchResult<TItem> {
   forceUpdateFuseFilter: () => void
   /** Incrementally adds an item to a non-reactive list; `maxSize` drops the oldest item first. */
   addDataToFuse: (newData: TItem, maxSize?: number) => void
-  /** Incrementally adds multiple items to a non-reactive list; `capSize` drops the oldest items first. */
+  /** Incrementally adds multiple items to a non-reactive list; `maxSize` drops the oldest items first. */
   addBatchToFuse: (newData: TItem[], maxSize?: number) => void
 }
 
