@@ -41,6 +41,8 @@ export interface HostNavbar {
   back: { label?: string; run?: () => void } | null
   leading?: HostNavbarAction[]
   trailing?: HostNavbarAction[]
+  /** The page was made without a navbar (`hideNavbar`, kiosk mode). */
+  noNavbar?: boolean
 }
 
 interface Registration {
@@ -113,7 +115,7 @@ function actions(list: HostNavbarAction[] | undefined): NavbarAction[] {
 /** Builds navbar.state for a page element. Returns an empty bar for a page with no description. */
 export function navbarStateFor(page: Element | null | undefined, view: { hidden: boolean; collapsed: boolean }): NavbarState {
   const bar = barFor(page)
-  return {
+  const state: NavbarState = {
     title: bar?.title ?? '',
     titleInContent: !!bar?.large && !view.collapsed,
     hidden: view.hidden,
@@ -121,6 +123,8 @@ export function navbarStateFor(page: Element | null | undefined, view: { hidden:
     leading: actions(bar?.leading),
     trailing: actions(bar?.trailing)
   }
+  if (bar?.noNavbar) state.noNavbar = true
+  return state
 }
 
 /** Runs a bar button. Returns false if the page has no such button. */

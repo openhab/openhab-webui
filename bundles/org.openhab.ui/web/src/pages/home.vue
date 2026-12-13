@@ -265,7 +265,8 @@ export default {
       }
     },
     hostBarDescription() {
-      if (!this.hostNavbar || this.homePageComponent?.config?.hideNavbar === true) return null
+      if (!this.hostNavbar) return null
+      if (this.homePageComponent?.config?.hideNavbar === true) return { title: '', back: null, noNavbar: true }
       const trailing = []
       const voice = voiceAction()
       if (voice) trailing.push(voice)

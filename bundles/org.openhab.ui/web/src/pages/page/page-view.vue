@@ -342,7 +342,8 @@ const toggleFullscreen = () => {
 }
 
 useHostNavbar(() => {
-  if (!hostNavbar || page.value?.config?.hideNavbar) return null
+  if (!hostNavbar) return null
+  if (page.value?.config?.hideNavbar) return { title: '', back: null, noNavbar: true }
   const trailing: HostNavbarAction[] = []
   const voice = voiceAction()
   if (voice) trailing.push(voice)
