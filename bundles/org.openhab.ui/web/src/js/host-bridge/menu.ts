@@ -11,7 +11,8 @@ export interface MenuLink {
 export interface MenuInput {
   currentUrl: string
   pages: MenuLink[]
-  chat: MenuLink
+  /** Null when the user hid the chat entry. */
+  chat: MenuLink | null
   /** Null when the user isn't an admin. */
   admin: {
     title: string
@@ -55,7 +56,7 @@ export function buildMenuState(input: MenuInput): MenuState {
   const url = input.currentUrl
   const sections: MenuSection[] = []
   if (input.pages.length) sections.push({ id: 'pages', items: input.pages.map((p) => item(p, url)) })
-  sections.push({ id: 'chat', items: [item(input.chat, url)] })
+  if (input.chat) sections.push({ id: 'chat', items: [item(input.chat, url)] })
   if (input.admin) {
     const { title, settings, addons, developer } = input.admin
     sections.push({

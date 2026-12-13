@@ -71,7 +71,9 @@ export function sidebarMenuState({ t, globalT, pages, currentUrl, loggedIn }: Si
       path: '/page/' + p.uid,
       icon: { name: getPageIcon(p) }
     })),
-    chat: { id: '/chat', label: t('chat.title'), path: '/chat', icon: { name: 'f7:chat_bubble_2', md: 'material:chat' } },
+    chat: uiOptionsStore.hideChatMenu
+      ? null
+      : { id: '/chat', label: t('chat.title'), path: '/chat', icon: { name: 'f7:chat_bubble_2', md: 'material:chat' } },
     admin: userStore.isAdmin()
       ? {
           title: t('sidebar.administration'),

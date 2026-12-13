@@ -31,6 +31,11 @@ describe('menu.state', () => {
     expect(menu.sections[2]!.title).toBe('Administration')
   })
 
+  it('leaves out chat when the user hid it', () => {
+    const menu = buildMenuState(input({ chat: null }))
+    expect(menu.sections.map((s) => s.id)).toEqual(['pages', 'settings', 'about', 'account'])
+  })
+
   it('marks the page on screen', () => {
     const pages = buildMenuState(input()).sections[0]!.items
     expect(pages.find((i) => i.active)?.id).toBe('/page/kitchen')
