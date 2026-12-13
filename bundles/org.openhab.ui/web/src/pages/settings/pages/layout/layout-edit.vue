@@ -43,17 +43,58 @@
         <f7-block v-if="ready && createMode && !(previewMode || fullscreen)" id="page-settings" class="block-narrow">
           <page-settings :page="page" :createMode="createMode" :f7router />
 
-          <config-sheet
-            title="Layout Page Configuration"
-            :parameterGroups="layoutPageDefinition.props.parameterGroups || []"
-            :parameters="layoutPageDefinition.props.parameters || []"
-            :configuration="page.config"
-            :f7router
-            @updated="dirty = true" />
           <f7-col>
+            <group-box title="Choose Page Layout">
+              <f7-block class="margin text-align-center">
+                Choose a responsive layout or a fixed layout suitable for e.g. wall mounted tablets:
+              </f7-block>
+              <div class="layout-type-picker-grid text-align-center padding">
+                <f7-link
+                  @click="setLayoutType('responsive')"
+                  :class="{ selected: !page.config.layoutType || page.config.layoutType === 'responsive' }"
+                  class="layout-type-picker flex-direction-column elevation-1 elevation-hover-3"
+                  style="color: var(--f7-theme-color-text-color)">
+                  <f7-icon size="70px" f7="rectangle_grid_2x2" />
+                  <div class="margin-bottom">Responsive</div>
+                  <f7-block-footer class="margin-top">
+                    <small>Use a responsive layout that adapts to the screen size.</small>
+                  </f7-block-footer>
+                </f7-link>
+                <f7-link
+                  @click="setLayoutType('fixed', 'grid')"
+                  :class="{
+                    selected: page.config.layoutType === 'fixed' && (!page.config.fixedType || page.config.fixedType === 'grid')
+                  }"
+                  class="layout-type-picker flex-direction-column elevation-1 elevation-hover-3"
+                  style="color: var(--f7-theme-color-text-color)">
+                  <f7-icon size="70px" f7="grid" />
+                  <div class="margin-bottom">Fixed Grid</div>
+                  <f7-block-footer class="margin-top">
+                    <small>Position and resize widgets on a grid with fixed dimensions.</small>
+                  </f7-block-footer>
+                </f7-link>
+                <f7-link
+                  @click="setLayoutType('fixed', 'canvas')"
+                  :class="{ selected: page.config.layoutType === 'fixed' && page.config.fixedType === 'canvas' }"
+                  class="layout-type-picker flex-direction-column elevation-1 elevation-hover-3"
+                  style="color: var(--f7-theme-color-text-color)">
+                  <f7-icon size="70px" f7="rectangle_3_offgrid" />
+                  <div class="margin-bottom">Fixed Canvas</div>
+                  <f7-block-footer class="margin-top">
+                    <small>Position and resize widgets freely over a fixed background.</small>
+                  </f7-block-footer>
+                </f7-link>
+              </div>
+            </group-box>
+          </f7-col>
+
+          <f7-col>
+            <f7-block class="text-align-center">
+              <f7-button color="blue" fill large raised @click="save"> Create &amp; Open Layout Editor </f7-button>
+            </f7-block>
             <f7-block-footer class="padding-horizontal bottom-toolbar-margin">
-              Save this page to open the layout editor. You can reopen these settings by clicking Settings
-              <f7-icon color="theme-alt" f7="gear_alt" /> at the bottom right corner of the screen, next to "Run mode"
+              Additional page and layout settings are available after creation via Settings
+              <f7-icon color="theme-alt" f7="gear_alt" /> in the bottom-right corner, next to "Run mode".
             </f7-block-footer>
           </f7-col>
         </f7-block>
@@ -124,6 +165,28 @@
 
 <style lang="stylus">
 .layout-editor
+  .layout-type-picker-grid
+    display grid
+    grid-template-columns repeat(3, minmax(0, 1fr))
+    gap 8px
+
+  .layout-type-picker
+    position relative
+    width 100%
+    min-width 0
+    border-radius 10px
+    &.selected
+      overflow visible
+      &::after
+        content ''
+        position absolute
+        top -3px
+        left -3px
+        right -3px
+        bottom -3px
+        border-radius inherit
+        pointer-events none
+        box-shadow 0 0 0 3px var(--f7-theme-color)
   .page-content
     z-index inherit
   .toolbar-details
@@ -235,6 +298,14 @@ export default {
     f7.off('svgOnclickConfigUpdate', this.onSvgOnClickConfigUpdate)
   },
   methods: {
+    setLayoutType(layoutType, fixedType) {
+      this.page.config.layoutType = layoutType
+      if (fixedType) {
+        this.page.config.fixedType = fixedType
+      } else {
+        delete this.page.config.fixedType
+      }
+    },
     addWidget(component, widgetType, parentContext, slot = 'default') {
       if (!this.isEditable) return
       const isList = component.component.indexOf('oh-list') === 0
