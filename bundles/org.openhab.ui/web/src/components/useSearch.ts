@@ -47,7 +47,7 @@ export interface UseSearchResult<TItem> {
   forceUpdateFuseIndex: () => void
   /** Re-runs the current search without changing the index. */
   forceUpdateFuseFilter: () => void
-  /** Incrementally adds an item to a non-reactive list; `capSize` drops the oldest item first. */
+  /** Incrementally adds an item to a non-reactive list; `maxSize` drops the oldest item first. */
   addDataToFuse: (newData: TItem, maxSize?: number) => void
   /** Incrementally adds multiple items to a non-reactive list; `capSize` drops the oldest items first. */
   addBatchToFuse: (newData: TItem[], maxSize?: number) => void
