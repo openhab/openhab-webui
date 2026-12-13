@@ -145,7 +145,8 @@ export function useHostApp(options: HostAppOptions) {
     modalRoute = false
     scrolledAway.value = false
     collapsed.value = false
-    searching.value = false
+    // Framework7 keeps a searchbar open when its page is left. The navbar can be outside the page.
+    searching.value = !!f7.navbar.getElByPage(shown.el as HTMLElement)?.querySelector('.searchbar-expandable.searchbar-enabled')
     // Restore props only if the first page is the last saved page. A redirect can land elsewhere.
     if (restore) {
       const pages = restore
