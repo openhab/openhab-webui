@@ -1,14 +1,19 @@
 <template>
   <f7-page @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut">
     <f7-navbar>
-      <oh-nav-content title="Items" back-link="Settings" back-link-url="/settings/" :f7router>
-        <template #right>
-          <f7-link
-            icon-md="material:done_all"
-            @click="selection.toggleSelectionMode"
-            :text="!theme.md ? (selection.selectionMode ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        title="Items"
+        back-link="Settings"
+        back-link-url="/settings/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: selection.selectionMode ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => selection.toggleSelectionMode()
+          }
+        ]" />
       <f7-subnavbar v-show="initSearchbar" :inner="false">
         <!-- Only render searchbar, if page is ready. Otherwise searchbar is broken after changes to the Items list. -->
         <oh-searchbar
