@@ -11,6 +11,7 @@
   "setupwizard.restartSetup": "Restart Setup",
   "setupwizard.beginSetup": "Begin Setup",
   "setupwizard.skipSetup": "Skip Setup",
+  "setupwizard.steps": "Steps",
   "setupwizard.skipSetup.confirm.title": "Skip Setup",
   "setupwizard.skipSetup.confirm.message": "Are you sure? Setup saves you time by performing just a few basic configuration tasks. You should only skip it if you know what you're doing.",
   "setupwizard.intro.title": "Introduction",

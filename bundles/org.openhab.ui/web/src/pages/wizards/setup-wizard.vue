@@ -407,6 +407,11 @@
   .block.block-strong
     margin-bottom 0
 
+// The app's bar is not transparent like Main UI's own: start the content below it.
+// When the app's bar sits above the web view (navbarHeight 0), this leaves only the safe area.
+.host-navbar .setup-wizard .login-screen-content
+  padding-top calc(var(--f7-navbar-height) + var(--f7-safe-area-top))
+
 .tab-active
   scroll-snap-align start
   overflow-y auto
@@ -637,6 +642,17 @@ export default {
         title: this.currentStep && this.currentStep !== 'welcome' ? this.t('setupwizard.' + this.currentStep + '.title') : '',
         back: this.prev ? { run: () => this.handler(this.prev) } : null,
         trailing: [
+          // The progress circles in the hidden title open the list of steps, so offer it here.
+          ...(this.currentStep !== 'welcome'
+            ? [
+                {
+                  id: 'steps',
+                  label: this.t('setupwizard.steps'),
+                  icon: { name: 'f7:list_bullet' },
+                  run: () => f7.popover.open('#wizard-steps-popover', '.wizard-progress-title .link')
+                }
+              ]
+            : []),
           { id: 'skip', label: this.t('setupwizard.skipSetup'), icon: { name: 'f7:xmark', md: 'material:close' }, run: this.skipSetup }
         ]
       }
