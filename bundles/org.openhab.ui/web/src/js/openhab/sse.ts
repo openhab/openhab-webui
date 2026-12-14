@@ -1,5 +1,5 @@
 import { EventSourcePolyfill, NativeEventSource } from 'event-source-polyfill'
-import { getAccessToken, getTokenInCustomHeader, getBasicCredentials } from './auth'
+import { getAccessToken, getTokenInCustomHeader, getBasicCredentials, onAccessTokenChange } from './auth'
 import type { ItemState } from '../stores/useStatesStore'
 
 /**
@@ -53,6 +53,10 @@ export interface SSEConnection {
    * the announced interval + 2 seconds (e.g. timers were frozen while the device slept) or the stream reported an error.
    */
   isStale: () => boolean
+  /**
+   * Whether the server rejected the credentials of the current EventSource (401), so it is not reconnected automatically.
+   */
+  isAuthRejected: () => boolean
   /**
    * Closes the current EventSource and immediately opens a new one, cancelling any pending reconnect.
    * Does nothing if the connection has been closed explicitly.
@@ -145,6 +149,9 @@ function newSSEConnection(
       if (this.closed || authRejected) return false
       if (streamLost) return true
       return this.lastAlive > 0 && Date.now() - this.lastAlive > (this.keepaliveSeconds + 2) * 1000
+    },
+    isAuthRejected() {
+      return !this.closed && authRejected
     },
     reconnect() {
       if (this.closed) return
@@ -282,6 +289,12 @@ function newSSEConnection(
           .then((response) => {
             if (!isCurrent()) return
             if (response.status === 401) {
+              // The access token may have been refreshed in the meantime, e.g. right after waking up from sleep
+              if (getAccessToken() !== accessToken) {
+                console.debug(`SSE: The server responded with "${response.status}", but the access token has changed since, reconnecting.`)
+                connection.reconnect()
+                return
+              }
               console.debug(`SSE: The server responded with "${response.status}", aborting reconnect.`)
               authRejected = true
               cancelQueuedReconnect()
@@ -328,6 +341,19 @@ function reconnectStaleConnections(reason: string) {
   }
 }
 
+/**
+ * Reconnects all open SSE connections whose credentials have been rejected, as a new access token is available.
+ * Called when the access token has changed, e.g. because an expired token was refreshed after waking up from sleep.
+ */
+function reconnectAuthRejectedConnections() {
+  for (const conn of [...openSSEClients]) {
+    if (conn.isAuthRejected()) {
+      console.info(`SSE: access token changed, retrying rejected connection ${conn.url}`)
+      conn.reconnect()
+    }
+  }
+}
+
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   // Wait a moment after waking up, buffered alive events may not have been processed yet
   const onVisible = () => {
@@ -336,9 +362,11 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const onOnline = () => reconnectStaleConnections('browser online')
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('online', onOnline)
+  const removeAccessTokenListener = onAccessTokenChange(reconnectAuthRejectedConnections)
   import.meta.hot?.dispose(() => {
     document.removeEventListener('visibilitychange', onVisible)
     window.removeEventListener('online', onOnline)
+    removeAccessTokenListener()
   })
 }
 
