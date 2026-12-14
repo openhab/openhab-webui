@@ -172,7 +172,7 @@ export const actionParams = (groupName?: string, paramPrefix?: string) => {
       paramPrefix + 'actionAnalyzerAggregation',
       'Initial Aggregation',
       'The initial aggregation of the analyzer - ',
-      'actionAnalyzerAggregation'
+      'aggregationFunction'
     ).v((_value, configuration) => {
       return actionSelected(configuration, 'analyzer') && configuration[paramPrefix + 'actionAnalyzerCoordSystem'] === 'aggregate'
     }),

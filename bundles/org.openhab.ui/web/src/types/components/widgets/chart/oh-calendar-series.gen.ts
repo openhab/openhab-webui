@@ -8,8 +8,7 @@ import {
   ActionHttpMethod,
   ActionPageTransition,
   ActionAnalyzerChartType,
-  ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation
+  ActionAnalyzerCoordSystem
 } from '../common.gen.ts'
 
 
@@ -53,7 +52,7 @@ export interface Config {
   actionAnalyzerItems?: string | string[]
   actionAnalyzerChartType?: ActionAnalyzerChartType
   actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  actionAnalyzerAggregation?: AggregationFunction
   actionConfirmation?: string
   actionFeedback?: string
   actionVariable?: string
@@ -80,6 +79,5 @@ export {
   ActionHttpMethod,
   ActionPageTransition,
   ActionAnalyzerChartType,
-  ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation
+  ActionAnalyzerCoordSystem
 }

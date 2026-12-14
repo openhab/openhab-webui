@@ -7,7 +7,7 @@ import {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation
+  AggregationFunction
 } from '../common.gen.ts'
 
 
@@ -34,7 +34,7 @@ export interface Config {
   actionAnalyzerItems?: string | string[]
   actionAnalyzerChartType?: ActionAnalyzerChartType
   actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  actionAnalyzerAggregation?: AggregationFunction
   actionConfirmation?: string
   actionFeedback?: string
   actionVariable?: string
@@ -62,7 +62,7 @@ export interface Config {
   taphold_actionAnalyzerItems?: string | string[]
   taphold_actionAnalyzerChartType?: ActionAnalyzerChartType
   taphold_actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  taphold_actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  taphold_actionAnalyzerAggregation?: AggregationFunction
   taphold_actionConfirmation?: string
   taphold_actionFeedback?: string
   taphold_actionVariable?: string
@@ -105,5 +105,5 @@ export {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation
+  AggregationFunction
 }

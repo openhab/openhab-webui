@@ -2,17 +2,24 @@
 
 import { guardConfig, guardComponent, type ConfigGuardFn } from '@/types/widget-ts-template'
 import {
-  TrendGradientDirection
+  TrendGradientDirection,
+  TrendType,
+  AggregationFunction
 } from '../common.gen.ts'
 
 
 export interface Config {
   trendItem?: string
-  trendStrokeWidth?: string
+  trendStrokeWidth?: number
   trendWidth?: string
   trendGradient?: string
   trendGradientDirection?: TrendGradientDirection
   trendSampling?: number
+  trendType?: TrendType
+  trendDuration?: string
+  trendBucketSize?: string
+  trendAggregation?: AggregationFunction
+  style?: Record<string, unknown>
 }
 export interface Component {
   component: 'oh-trend'
@@ -28,5 +35,7 @@ export const isComponent = (component: unknown, defaultConfig?: Config): compone
 }
 
 export {
-  TrendGradientDirection
+  TrendGradientDirection,
+  TrendType,
+  AggregationFunction
 }

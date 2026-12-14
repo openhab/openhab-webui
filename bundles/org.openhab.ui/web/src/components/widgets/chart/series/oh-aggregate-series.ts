@@ -2,7 +2,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import IsoWeek from 'dayjs/plugin/isoWeek'
 import Weekday from 'dayjs/plugin/weekday'
 import ComponentId from '../../component-id'
-import aggregate from '../util/aggregators'
+import { aggregate, bucketize } from '../util/aggregator-helpers'
 import type { OhAggregateSeriesOption, SeriesComponent } from '../types.ts'
 import { AggregationFunction, ChartType, OhAggregateSeries } from '@/types/components/widgets'
 import { type ScatterSeriesOption } from 'echarts'
@@ -170,24 +170,13 @@ const aggregateSeries: SeriesComponent = {
       }
     }
 
-    type Group = [Dayjs, string[]]
-    const groups: Group[] = itemPoints.reduce((acc: Group[], p) => {
-      const start = dayjs(p.time).startOf(groupStart)
-      if (acc.length && acc[acc.length - 1][0].isSame(start)) {
-        acc[acc.length - 1][1].push(p.state)
-      } else {
-        acc.push([start, [p.state]])
-      }
-      return acc
-    }, [])
-
-    console.debug('oh-aggregate-series: groups', groups)
+    const buckets = bucketize(itemPoints, groupStart)
 
     const formatter = new Intl.NumberFormat('en', { useGrouping: false, maximumFractionDigits: 3 })
-    const data = groups
-      .map((arr, idx, groups) => {
+    const data = buckets
+      .map((arr, idx, buckets) => {
         const aggregationFunction = series.aggregationFunction || AggregationFunction.average
-        let value: number = aggregate(aggregationFunction, arr, idx, groups)
+        let value: number = aggregate(aggregationFunction, arr, idx, buckets)
         if (value.toFixed) value = parseFloat(value.toFixed(3))
         if (dimension2) {
           const axisX = series.transpose ? dimension2 : dimension1
@@ -205,7 +194,7 @@ const aggregateSeries: SeriesComponent = {
           }
         }
       })
-      .filter((_d, idx) => !groups[idx][0].isBefore(startTime))
+      .filter((_d, idx) => !buckets[idx][0].isBefore(startTime))
 
     if (!series.type) (series.type as unknown as string) = OhAggregateSeries.Type.heatmap
 

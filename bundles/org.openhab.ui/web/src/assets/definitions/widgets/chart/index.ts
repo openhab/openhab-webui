@@ -2,7 +2,7 @@
 
 import { actionGroup, actionParams } from '../actions.ts'
 import { pg, pb, pt, pn, pi, WidgetDefinition, type WidgetDefinitionParameter, po, pd } from '../helpers.ts'
-import { aggregationTypeOptions, dimensionTypeOptions, markerOptions } from './options.ts'
+import { dimensionTypeOptions, markerOptions } from './options.ts'
 
 export { OhChartPageDefinition } from './page.ts'
 
@@ -210,11 +210,11 @@ const barChartBorderRadiusParameter = pn('barBorderRadius', 'Bar Border Radius',
 
 const seriesStyleParameters = [seriesLabelPositionParameter, seriesColorParameter, lineChartSymbolParameter, barChartBorderRadiusParameter]
 
-const aggregationFunctionParameter = pt(
+export const aggregationFunctionParameter = pt(
   'aggregationFunction',
   'Aggregation Function',
   'How to reduce the data points in a same aggregation cluster to a single value. If not specified, the average function will be used.'
-).o(aggregationTypeOptions, true)
+).o('aggregationFunction', true)
 
 export const OhChartGridDefinition = new WidgetDefinition('oh-chart-grid', 'Cartesian Grid', '')
   .doc('https://echarts.apache.org/en/option.html#grid')

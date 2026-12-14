@@ -12,7 +12,7 @@
           ...(Array.isArray(config.contentClass) ? config.contentClass : [])
         ]"
         :style="{ background: config.background, ...config.contentStyle }">
-        <oh-trend v-if="config.trendItem" :key="'trend' + config.item" class="trend" :width="trendWidth" :context="context" />
+        <oh-trend v-if="config.trendItem" :key="'trend' + config.item" class="trend" :context="context" />
         <f7-list>
           <f7-list-item :link="hasAction ? true : false" no-chevron>
             <template v-if="config.icon" #media>
@@ -82,12 +82,7 @@ export default {
     return { config, hasAction, evaluateExpression, performAction, onTaphold, onContextMenu }
   },
   data() {
-    return {
-      trendWidth: 0
-    }
-  },
-  mounted() {
-    this.trendWidth = this.$refs.cardContent ? this.$refs.cardContent.$el.clientWidth : 0
+    return {}
   },
   computed: {
     label() {
