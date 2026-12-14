@@ -1189,6 +1189,22 @@ export default {
     }
   },
   mounted() {
+    // Sent by /res/cache-recovery.js once it replaced broken files after Main UI started
+    window.addEventListener('openhab:cache-repaired', () => {
+      f7.toast
+        .create({
+          text: this.$t('cacheRecovery.repaired'),
+          closeButton: true,
+          closeButtonText: this.$t('dialogs.reload'),
+          position: 'bottom',
+          horizontalPosition: 'center',
+          destroyOnClose: true,
+          on: {
+            closeButtonClick: () => window.location.reload()
+          }
+        })
+        .open()
+    })
     f7ready(async (f7) => {
       this.$f7dim.width = f7.width
       this.$f7dim.height = f7.height

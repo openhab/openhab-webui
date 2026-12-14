@@ -87,6 +87,8 @@ export default defineConfig({
           /^\/(about|analyzer|profile|setup-wizard)\//,
           /^\/(addons|developer|page|settings)\/.*/
         ],
+        // a broken copy of the cache recovery script in the precache would keep it from ever running
+        globIgnores: ['**/node_modules/**/*', 'res/cache-recovery.js'],
         maximumFileSizeToCacheInBytes: 100000000,
         // these options encourage the ServiceWorkers to get in there fast
         // and not allow any straggling "old" SWs to hang around
