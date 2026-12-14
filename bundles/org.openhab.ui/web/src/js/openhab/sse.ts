@@ -91,11 +91,17 @@ function newSSEConnection(
 
   // Single place that schedules a reconnect: cancels an already scheduled one first
   function queueReconnect(delayMs: number) {
-    if (connection.reconnectTimeout) clearTimeout(connection.reconnectTimeout)
+    cancelQueuedReconnect()
     connection.reconnectTimeout = setTimeout(() => {
       connection.reconnectTimeout = null
       connection.reconnect()
     }, delayMs)
+  }
+
+  // Cancels a pending (queued) reconnect, e.g. when the current stream proved to be alive again
+  function cancelQueuedReconnect() {
+    if (connection.reconnectTimeout) clearTimeout(connection.reconnectTimeout)
+    connection.reconnectTimeout = null
   }
 
   const connection: SSEConnection = {
@@ -220,6 +226,7 @@ function newSSEConnection(
         evt = JSON.parse(e.data as string) as { interval: number }
         connection.lastAlive = Date.now()
         keepaliveExpiries = 0
+        cancelQueuedReconnect()
         streamLost = false
         connection.setKeepalive(evt.interval)
       } catch (error) {
@@ -252,7 +259,8 @@ function newSSEConnection(
       if (!isCurrent()) return
       console.warn('SSE error')
       streamLost = true
-      connection.clearKeepalive()
+      // Keep the watchdog armed while the browser retries on its own (CONNECTING), stop it only once closed for good
+      if (newEventSource.readyState === 2) connection.clearKeepalive()
       if (errorCallback) {
         errorCallback()
       }
@@ -276,6 +284,7 @@ function newSSEConnection(
             if (response.status === 401) {
               console.debug(`SSE: The server responded with "${response.status}", aborting reconnect.`)
               authRejected = true
+              cancelQueuedReconnect()
               newEventSource.close()
               connection.clearKeepalive()
             } else {
