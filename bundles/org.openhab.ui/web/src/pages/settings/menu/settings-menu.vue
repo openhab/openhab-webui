@@ -6,8 +6,22 @@
         :large="true"
         back-link-url="/"
         :f7router
-        :actions="[{ id: 'search', label: 'Search', icon: { name: 'f7:search_strong', md: 'material:search' }, run: enableSearch }]" />
+        :actions="
+          hostNavbar
+            ? []
+            : [{ id: 'search', label: 'Search', icon: { name: 'f7:search_strong', md: 'material:search' }, run: enableSearch }]
+        " />
+      <!-- An expandable searchbar lives in Main UI's own bar, which is hidden when the app draws the bar -->
+      <f7-subnavbar v-if="hostNavbar" :inner="false">
+        <f7-searchbar
+          class="searchbar-demo"
+          search-container=".search-list"
+          search-in=".item-title"
+          @searchbar:search="expandAll"
+          :disable-button="!theme.aurora" />
+      </f7-subnavbar>
       <f7-searchbar
+        v-else
         class="searchbar-demo"
         expandable
         search-container=".search-list"
@@ -136,6 +150,7 @@ import { getAdminMenuPageSections } from '@/js/admin-menu'
 import { useComponentsStore } from '@/js/stores/useComponentsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
+import { hostTakesOver } from '@/js/host-bridge/bridge'
 
 import * as api from '@/api'
 
@@ -147,7 +162,7 @@ export default {
     f7router: Object
   },
   setup() {
-    return { theme, BREAKPOINTS }
+    return { theme, BREAKPOINTS, hostNavbar: hostTakesOver('navbar') }
   },
   data() {
     return {

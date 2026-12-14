@@ -12,7 +12,7 @@
       :cover="showSidebar ? true : null"
       class="sidebar"
       :visible-breakpoint="hostMenu ? null : BREAKPOINTS.MD"
-      :swipe="!$device.desktop && !uiOptionsStore.disableLeftPanelSwipe"
+      :swipe="!hostMenu && !$device.desktop && !uiOptionsStore.disableLeftPanelSwipe"
       :swipe-active-area="50">
       <f7-page>
         <!-- openHAB Logo -->
@@ -1034,6 +1034,8 @@ export default {
           this.toggleLogDock()
           break
         case 'KeyM':
+          // The app shows the menu, Main UI's sidebar is hidden
+          if (this.hostMenu) break
           const leftPanel = f7.panel.get('left')
           if (leftPanel.opened) {
             leftPanel.close()

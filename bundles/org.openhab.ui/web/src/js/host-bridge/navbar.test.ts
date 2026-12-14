@@ -55,6 +55,8 @@ describe('host navbar', () => {
     })
     expect(navbarStateFor(page, { hidden: true, collapsed: true })).toMatchObject({ hidden: true, titleInContent: false })
 
+    expect(navbarStateFor(page, scroll)).not.toHaveProperty('noNavbar')
+
     title.value = 'Cuisine'
     await nextTick()
     expect(navbarStateFor(page, scroll).title).toBe('Cuisine')
@@ -73,6 +75,11 @@ describe('host navbar', () => {
     const empty = { title: '', titleInContent: false, hidden: false, back: null, leading: [], trailing: [] }
     expect(navbarStateFor(document.createElement('div'), scroll)).toEqual(empty)
     expect(navbarStateFor(null, scroll)).toEqual(empty)
+  })
+
+  it('tells the app about a page made without a navbar', () => {
+    const page = mountPage(() => ({ title: '', back: null, noNavbar: true })).element
+    expect(navbarStateFor(page, scroll)).toMatchObject({ title: '', back: null, noNavbar: true })
   })
 
   it('sends an icon Main UI only shows on md as the icon', () => {

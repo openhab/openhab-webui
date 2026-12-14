@@ -106,6 +106,8 @@ export interface NavbarState {
   titleInContent: boolean
   /** The app should hide its bar: the page scrolled it away, or a popup, expanded card or search is open. */
   hidden: boolean
+  /** Sent only when true: the page was made without a navbar (`hideNavbar`, kiosk mode). The app may hide its bar too. */
+  noNavbar?: boolean
   back: { label?: string } | null
   leading: NavbarAction[]
   trailing: NavbarAction[]

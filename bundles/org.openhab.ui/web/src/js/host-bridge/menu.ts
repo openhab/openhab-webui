@@ -11,7 +11,8 @@ export interface MenuLink {
 export interface MenuInput {
   currentUrl: string
   pages: MenuLink[]
-  chat: MenuLink
+  /** Null when the user hid the chat entry. */
+  chat: MenuLink | null
   /** Null when the user isn't an admin. */
   admin: {
     title: string
@@ -42,7 +43,12 @@ function item(link: MenuLink, currentUrl: string): MenuItem {
 // sidebar does.
 function sectionItem(link: MenuLink & { children: MenuLink[]; more?: MenuLink[] }, currentUrl: string): MenuItem {
   const result = item(link, currentUrl)
-  const children = link.children.map((child) => item(child, currentUrl))
+  // Like the sidebar, a child stays marked on the pages below it, e.g. a Thing's page under Things.
+  const children = link.children.map((child) => {
+    const result = item(child, currentUrl)
+    if (currentUrl.startsWith(child.path)) result.active = true
+    return result
+  })
   const more = (link.more ?? []).map((child) => item(child, currentUrl))
   if (children.length) result.children = children
   if (more.length) result.more = more
@@ -55,7 +61,7 @@ export function buildMenuState(input: MenuInput): MenuState {
   const url = input.currentUrl
   const sections: MenuSection[] = []
   if (input.pages.length) sections.push({ id: 'pages', items: input.pages.map((p) => item(p, url)) })
-  sections.push({ id: 'chat', items: [item(input.chat, url)] })
+  if (input.chat) sections.push({ id: 'chat', items: [item(input.chat, url)] })
   if (input.admin) {
     const { title, settings, addons, developer } = input.admin
     sections.push({
