@@ -1,4 +1,7 @@
 import { ref } from 'vue'
+import type { Composer } from 'vue-i18n'
+import { showToast } from '@/js/dialog-promises'
+import { i18n } from '@/js/i18n'
 import { hostInfo } from '@/js/host-bridge/bridge'
 import { getAccessToken } from '@/js/openhab/auth'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
@@ -83,6 +86,11 @@ export function useDialog() {
           } else {
             console.log(`Voice: ${message}`)
           }
+        },
+        onNotice: (notice) => {
+          const message = (i18n.global as Composer).t(`voice.notice.${notice}`)
+          console.log(`Voice: ${message}`)
+          void showToast(message, 5)
         },
         onRunningChange(io) {
           if (!io.isRunning()) return
