@@ -10,7 +10,7 @@ import {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation
+  AggregationFunction
 } from '../../common.gen.ts'
 
 
@@ -69,7 +69,7 @@ export interface Config {
   actionAnalyzerItems?: string | string[]
   actionAnalyzerChartType?: ActionAnalyzerChartType
   actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  actionAnalyzerAggregation?: AggregationFunction
   actionConfirmation?: string
   actionFeedback?: string
   actionVariable?: string
@@ -98,5 +98,5 @@ export {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation
+  AggregationFunction
 }

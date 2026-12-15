@@ -7,8 +7,9 @@ import {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation,
-  TrendGradientDirection
+  AggregationFunction,
+  TrendGradientDirection,
+  TrendType
 } from '../../common.gen.ts'
 
 
@@ -44,18 +45,23 @@ export interface Config {
   actionAnalyzerItems?: string | string[]
   actionAnalyzerChartType?: ActionAnalyzerChartType
   actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  actionAnalyzerAggregation?: AggregationFunction
   actionConfirmation?: string
   actionFeedback?: string
   actionVariable?: string
   actionVariableValue?: string
   actionVariableKey?: string
   trendItem?: string
-  trendStrokeWidth?: string
+  trendStrokeWidth?: number
   trendWidth?: string
   trendGradient?: string
   trendGradientDirection?: TrendGradientDirection
   trendSampling?: number
+  trendType?: TrendType
+  trendDuration?: string
+  trendBucketSize?: string
+  trendAggregation?: AggregationFunction
+  style?: Record<string, unknown>
 }
 export interface Component {
   component: 'oh-label-cell'
@@ -76,6 +82,7 @@ export {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation,
-  TrendGradientDirection
+  AggregationFunction,
+  TrendGradientDirection,
+  TrendType
 }

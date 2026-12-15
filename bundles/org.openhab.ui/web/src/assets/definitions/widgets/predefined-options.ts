@@ -54,7 +54,7 @@ export const predefinedOptionsMap = {
     { value: 'calendar', label: 'Calendar' }
   ],
 
-  actionAnalyzerAggregation: aggregationTypeOptions
+  aggregationFunction: aggregationTypeOptions
 } satisfies Record<string, ParameterOption[]>
 
 export type PredefinedOptionsKey = keyof typeof predefinedOptionsMap

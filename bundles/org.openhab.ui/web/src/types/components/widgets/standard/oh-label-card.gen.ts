@@ -7,8 +7,9 @@ import {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation,
-  TrendGradientDirection
+  AggregationFunction,
+  TrendGradientDirection,
+  TrendType
 } from '../common.gen.ts'
 
 
@@ -40,7 +41,7 @@ export interface Config {
   actionAnalyzerItems?: string | string[]
   actionAnalyzerChartType?: ActionAnalyzerChartType
   actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  actionAnalyzerAggregation?: AggregationFunction
   actionConfirmation?: string
   actionFeedback?: string
   actionVariable?: string
@@ -68,7 +69,7 @@ export interface Config {
   taphold_actionAnalyzerItems?: string | string[]
   taphold_actionAnalyzerChartType?: ActionAnalyzerChartType
   taphold_actionAnalyzerCoordSystem?: ActionAnalyzerCoordSystem
-  taphold_actionAnalyzerAggregation?: ActionAnalyzerAggregation
+  taphold_actionAnalyzerAggregation?: AggregationFunction
   taphold_actionConfirmation?: string
   taphold_actionFeedback?: string
   taphold_actionVariable?: string
@@ -85,11 +86,16 @@ export interface Config {
   iconUseState?: boolean
   vertical?: boolean
   trendItem?: string
-  trendStrokeWidth?: string
+  trendStrokeWidth?: number
   trendWidth?: string
   trendGradient?: string
   trendGradientDirection?: TrendGradientDirection
   trendSampling?: number
+  trendType?: TrendType
+  trendDuration?: string
+  trendBucketSize?: string
+  trendAggregation?: AggregationFunction
+  style?: Record<string, unknown>
 }
 export interface Component {
   component: 'oh-label-card'
@@ -110,6 +116,7 @@ export {
   ActionPageTransition,
   ActionAnalyzerChartType,
   ActionAnalyzerCoordSystem,
-  ActionAnalyzerAggregation,
-  TrendGradientDirection
+  AggregationFunction,
+  TrendGradientDirection,
+  TrendType
 }

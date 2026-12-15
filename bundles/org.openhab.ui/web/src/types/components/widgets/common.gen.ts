@@ -49,7 +49,7 @@ export enum ActionAnalyzerCoordSystem {
   calendar = 'calendar'
 }
 
-export enum ActionAnalyzerAggregation {
+export enum AggregationFunction {
   average = 'average',
   sum = 'sum',
   min = 'min',
@@ -599,7 +599,16 @@ export enum TrendGradientDirection {
   top = 'top',
   bottom = 'bottom',
   left = 'left',
-  right = 'right'
+  right = 'right',
+  topRight = 'top-right',
+  downLeft = 'down-left',
+  topLeft = 'top-left',
+  downRight = 'down-right'
+}
+
+export enum TrendType {
+  line = 'line',
+  bar = 'bar'
 }
 
 export enum PlayerType {
@@ -654,17 +663,6 @@ export enum Type {
   bar = 'bar',
   heatmap = 'heatmap',
   scatter = 'scatter'
-}
-
-export enum AggregationFunction {
-  average = 'average',
-  sum = 'sum',
-  min = 'min',
-  max = 'max',
-  first = 'first',
-  last = 'last',
-  diffFirst = 'diff_first',
-  diffLast = 'diff_last'
 }
 
 export enum BackgroundColor {

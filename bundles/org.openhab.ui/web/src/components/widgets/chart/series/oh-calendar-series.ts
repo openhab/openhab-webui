@@ -1,5 +1,5 @@
 import dayjs, { type Dayjs } from 'dayjs'
-import aggregate from '@/components/widgets/chart/util/aggregators'
+import { aggregate, bucketize } from '@/components/widgets/chart/util/aggregator-helpers'
 import ComponentId from '../../component-id'
 import type { OhCalendarSeriesOption, SeriesComponent } from '../types.ts'
 import { OhCalendarSeries } from '@/types/components/widgets'
@@ -26,21 +26,12 @@ const calendarSeries: SeriesComponent = {
     const itemSeries = points.find((p) => p.name === series.item)
     const itemPoints = itemSeries?.data ?? []
 
-    type Group = [Dayjs, string[]]
-    const groups: Group[] = itemPoints.reduce((acc: Group[], p) => {
-      let day = dayjs(p.time).startOf('day')
-      if (acc.length && acc[acc.length - 1][0].isSame(day)) {
-        acc[acc.length - 1][1].push(p.state)
-      } else {
-        acc.push([day, [p.state]])
-      }
-      return acc
-    }, [])
+    const buckets = bucketize(itemPoints, 'day')
 
-    console.debug('oh-calendar-series: groups', groups)
+    console.debug('oh-calendar-series: groups', buckets)
 
     const formatter = new Intl.NumberFormat('en', { useGrouping: false, maximumFractionDigits: 3 })
-    const data = groups.map((arr, idx, days) => {
+    const data = buckets.map((arr, idx, days) => {
       const aggregationFunction = series.aggregationFunction || OhCalendarSeries.AggregationFunction.average
       let value = aggregate(aggregationFunction, arr, idx, days)
       return [arr[0].toDate(), parseFloat(formatter.format(value))]
