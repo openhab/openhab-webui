@@ -62,6 +62,6 @@ function updateTime() {
     date.value = 'Invalid timezone settings'
     return
   }
-  date.value = dayjsDate.format(props.format || config.value.timeFormat || 'LTS')
+  date.value = dayjsDate.format(props.format || config.value.format || 'LTS')
 }
 </script>
