@@ -37,10 +37,10 @@ export interface Config {
   outline?: boolean
   timeFormat?: TimeFormat | string
   timezone?: Timezone | string
-  dateFormat?: DateFormat | string
   timeFontSize?: string
   timeFontWeight?: string
   showDate?: boolean
+  dateFormat?: DateFormat | string
   datePos?: DatePos
   dateFontSize?: string
   dateFontWeight?: string
