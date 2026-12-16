@@ -33,12 +33,12 @@ prev: /docs/ui/components/
     A name which will appear on tooltips and labels
   </PropDescription>
 </PropBlock>
-<PropBlock type="TEXT" name="min" label="Min">
+<PropBlock type="DECIMAL" name="min" label="Min">
   <PropDescription>
     Minimum boundary
   </PropDescription>
 </PropBlock>
-<PropBlock type="TEXT" name="max" label="Max">
+<PropBlock type="DECIMAL" name="max" label="Max">
   <PropDescription>
     Maximum boundary
   </PropDescription>
