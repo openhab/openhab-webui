@@ -25,10 +25,10 @@ const chartVisualMap: MiscChartComponent = {
       }
     }
     if (options.min === undefined && context.series && context.series[0]) {
-      ;(options as VisualMapComponentOption).min = Math.min(...(context.series[0].data as number[][]).map((p) => p[p.length - 1]))
+      ;(options as VisualMapComponentOption).min = Math.min(...(context.series[0].data as number[][]).map((p) => p[0]))
     }
     if (options.max === undefined && context.series && context.series[0]) {
-      ;(options as VisualMapComponentOption).max = Math.max(...(context.series[0].data as number[][]).map((p) => p[p.length - 1]))
+      ;(options as VisualMapComponentOption).max = Math.max(...(context.series[0].data as number[][]).map((p) => p[0]))
     }
 
     if (!options.formatter && context.numberFormatter) {
@@ -38,6 +38,8 @@ const chartVisualMap: MiscChartComponent = {
           : context.numberFormatter!.format(min as number)
       }
     }
+
+    options.dimension = 0
 
     return options
   }
