@@ -203,9 +203,9 @@ describe('aggregateSeries', () => {
       // result.data should have 2 entries (look-back point should be filtered out)
       expect(result.data).toHaveLength(2)
       // First group (Hour 0) should be 100.7 - 100 = 0.7
-      expect(result.data[0][0]).toBe('0.7')
+      expect(result.data[0][result.data[0].length - 1]).toBe('0.7')
       // Second group (Hour 1) should be 102 - 100.7 = 1.3
-      expect(result.data[1][0]).toBe('1.3')
+      expect(result.data[1][result.data[1].length - 1]).toBe('1.3')
 
       // Axis positioning (X-axis)
       // dimensionFromDate for Hour 0 should return 0

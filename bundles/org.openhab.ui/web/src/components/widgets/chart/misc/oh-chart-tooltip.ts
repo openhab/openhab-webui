@@ -35,7 +35,7 @@ const chartTooltip: MiscChartComponent = {
           // - content: category label and formatted value
           if (params.componentType === 'series') {
             if (!Array.isArray(params.data)) return ''
-            let state = context.numberFormatter!.format(params.data[0] as number)
+            let state = context.numberFormatter!.format(params.data[params.data.length - 1] as number)
             if (unit) state += ' ' + unit
             tooltip += `<div>${params.seriesName}</div>`
             if (params.name) {

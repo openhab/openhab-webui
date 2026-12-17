@@ -15,12 +15,12 @@ dayjs.extend(Weekday)
 
 const EncodeSettings = {
   1: {
-    false: { x: 1, y: 0 },
-    true: { x: 0, y: 1 }
+    false: { x: 0, y: 1 },
+    true: { x: 1, y: 0 }
   },
   2: {
-    false: { x: 1, y: 2, value: 0 },
-    true: { x: 2, y: 1, value: 0 }
+    false: { x: 0, y: 1, value: 2 },
+    true: { x: 1, y: 0, value: 2 }
   }
 }
 
@@ -205,12 +205,12 @@ const aggregateSeries: SeriesComponent = {
         if (value.toFixed) value = parseFloat(value.toFixed(3))
         if (dimension2) {
           return [
-            formatter.format(value),
             dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1, series.transpose),
-            dimensionFromDate(chartType, startTime, endTime, arr[0], dimension2, !series.transpose)
+            dimensionFromDate(chartType, startTime, endTime, arr[0], dimension2, !series.transpose),
+            formatter.format(value)
           ]
         } else {
-          return [formatter.format(value), dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1, series.transpose)]
+          return [dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1, series.transpose), formatter.format(value)]
         }
       })
       .filter((_d, idx) => !groups[idx][0].isBefore(startTime))
