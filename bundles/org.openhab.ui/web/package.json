@@ -175,7 +175,7 @@
     "eslint-plugin-jsonc": "^2.21.1",
     "eslint-plugin-oxlint": "^1.89.0",
     "eslint-plugin-vue": "^10.11.1",
-    "globals": "^17.12.0",
+    "globals": "^17.15.0",
     "i": "^0.3.7",
     "jiti": "^2.7.0",
     "node-fetch": "^3.3.2",
