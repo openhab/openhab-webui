@@ -209,8 +209,8 @@ describe('aggregateSeries', () => {
 
       // Axis positioning (X-axis)
       // dimensionFromDate for Hour 0 should return 0
-      expect(result.data[0][1]).toBe(0)
-      expect(result.data[1][1]).toBe(1)
+      expect(result.data[0][0]).toBe(0)
+      expect(result.data[1][0]).toBe(1)
     })
   })
 })

@@ -40,13 +40,11 @@ const calendarSeries: SeriesComponent = {
     console.debug('oh-calendar-series: groups', groups)
 
     const formatter = new Intl.NumberFormat('en', { useGrouping: false, maximumFractionDigits: 3 })
-    const data = groups
-      .map((arr, idx, days) => {
-        const aggregationFunction = series.aggregationFunction || OhCalendarSeries.AggregationFunction.average
-        let value = aggregate(aggregationFunction, arr, idx, days)
-        return [arr[0].toDate(), parseFloat(formatter.format(value))]
-      })
-      .map(([date, value]) => [value, date])
+    const data = groups.map((arr, idx, days) => {
+      const aggregationFunction = series.aggregationFunction || OhCalendarSeries.AggregationFunction.average
+      let value = aggregate(aggregationFunction, arr, idx, days)
+      return [arr[0].toDate(), parseFloat(formatter.format(value))]
+    })
 
     if (!series.type) (series.type as unknown as string) = OhCalendarSeries.Type.heatmap
     series.coordinateSystem = 'calendar'
@@ -62,7 +60,6 @@ const calendarSeries: SeriesComponent = {
       series.id = `oh-calendar-series#${series.item}#${itemSeries?.unit ?? ''}#${f7.utils.id()}`
     }
 
-    series.encode = { time: 1, value: 0 }
     series.data = data
 
     return series

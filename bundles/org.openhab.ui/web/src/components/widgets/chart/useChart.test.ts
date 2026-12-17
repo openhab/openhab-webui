@@ -111,8 +111,8 @@ describe('useChart', () => {
     // Before the fix, the series component received the unshifted (displayed) period as its
     // startTime, so every group of the offset series was filtered out as "before startTime".
     expect(series[0].data).toEqual([
-      ['10', 0],
-      ['20', 1]
+      [0, '10'],
+      [1, '20']
     ])
   })
 })
