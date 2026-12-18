@@ -2,16 +2,19 @@
 
 import { guardConfig, guardComponent, type ConfigGuardFn } from '@/types/widget-ts-template'
 import {
-  TimeFormat,
-  Timezone,
-  DateFormat
+  Timezone
 } from '../common.gen.ts'
 
 
+export enum Format {
+  LTS = 'LTS',
+  LT = 'LT',
+  HH_mm_ss = 'HH:mm:ss'
+}
+
 export interface Config {
-  timeFormat?: TimeFormat | string
+  format?: Format | string
   timezone?: Timezone | string
-  dateFormat?: DateFormat | string
 }
 export interface Component {
   component: 'oh-clock'
@@ -27,7 +30,5 @@ export const isComponent = (component: unknown, defaultConfig?: Config): compone
 }
 
 export {
-  TimeFormat,
-  Timezone,
-  DateFormat
+  Timezone
 }
