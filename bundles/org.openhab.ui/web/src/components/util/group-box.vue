@@ -6,7 +6,7 @@
     @accordion:close="onAccordionClose"
     :class="{ 'accordion-item': accordion }">
     <div
-      v-if="title || description || $slots['before-title'] || $slots['after-title']"
+      v-if="title || description"
       class="group-box-header"
       :role="accordion ? 'button' : undefined"
       :tabindex="accordion ? 0 : undefined"
@@ -14,15 +14,15 @@
       @click="toggleAccordion"
       @keydown.enter.prevent="toggleAccordion"
       @keydown.space.prevent="toggleAccordion">
-      <div v-if="title || description || $slots['before-title'] || $slots['after-title']" class="group-box-header-text">
-        <div v-if="title || $slots['before-title'] || $slots['after-title']" class="group-box-title-row">
-          <div v-if="$slots['before-title']" class="group-box-before-title">
+      <div class="group-box-header-text">
+        <div class="group-box-title-row">
+          <div class="group-box-before-title">
             <slot name="before-title" />
           </div>
           <f7-block-title v-if="title">
             {{ title }}
           </f7-block-title>
-          <div v-if="$slots['after-title']" class="group-box-after-title">
+          <div class="group-box-after-title">
             <slot name="after-title" />
           </div>
         </div>
@@ -95,6 +95,9 @@ flush-styles()
       gap 8px
       padding-left var(--f7-block-padding-horizontal)
 
+      &:empty
+        display none
+
     .group-box-after-title
       margin-left auto
       display flex
@@ -108,6 +111,9 @@ flush-styles()
 
       > *
         margin-left auto
+
+      &:empty
+        display none
 
     .block-title
       margin 0 !important
