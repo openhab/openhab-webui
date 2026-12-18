@@ -4,7 +4,8 @@
     class="oh-chart-page-chart"
     :class="{ 'with-tabbar': context.tab, 'with-toolbar': context.analyzer }"
     :style="uiOptionsStore.darkMode === 'dark' ? 'background-color: black;' : 'background-color: white;'"
-    :context="context" />
+    :context="context"
+    @update:period="$emit('update:period', $event)" />
 </template>
 
 <style lang="stylus">
@@ -49,6 +50,7 @@ export default {
   props: {
     context: Object
   },
+  emits: ['update:period'],
   widget: OhChartPageDefinition,
   computed: {
     ...mapStores(useUIOptionsStore)

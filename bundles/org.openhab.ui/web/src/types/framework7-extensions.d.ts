@@ -6,6 +6,7 @@ declare module 'framework7/types' {
     toggleLogDock: () => void
     toggleLogDockFullscreen: () => void
     selectDeveloperDock: () => void
+    'analyzer:itemMetadataSaved': (itemNames: string[]) => void
   }
 }
 
