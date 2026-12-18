@@ -1,0 +1,605 @@
+<template>
+  <div
+    ref="root"
+    class="top-status-bar"
+    :class="{ 'top-status-bar-inline': inline, 'top-status-bar-compact': compact, 'top-status-bar-scrolling': scrolling }"
+    data-top-bar-strip
+    :style="boxStyle">
+    <button
+      v-if="scrolling && canLeft"
+      type="button"
+      class="top-bar-arrow top-bar-arrow-left"
+      :aria-label="$t('topbar.scroll.left')"
+      @click="page(-1)">
+      <f7-icon f7="chevron_left" size="14" />
+    </button>
+    <span
+      v-if="shown.length || plan.hidden"
+      ref="scroller"
+      class="top-bar-chips"
+      :class="{ 'top-bar-chips-scroll': scrolling }"
+      role="group"
+      :aria-label="$t('topbar.label')"
+      @scroll.passive="updateArrows"
+      @pointerdown="touch"
+      @wheel.passive="touch">
+      <button
+        v-if="needAttention.length"
+        type="button"
+        class="top-bar-badge"
+        :class="{ 'top-bar-badge-alert': needAttention.some((c) => c.level === 'alert') }"
+        :aria-label="attentionText"
+        :title="attentionText"
+        @click="openAll(true)">
+        {{ needAttention.length }}
+      </button>
+      <button
+        v-for="chip in shown"
+        :key="chip.id"
+        type="button"
+        class="top-bar-chip"
+        :class="chip.level === 'info' ? undefined : `top-bar-chip-${chip.level}`"
+        :style="chip.color ? { '--chip-color': chip.color } : undefined"
+        :aria-label="chip.aria"
+        :title="chip.aria"
+        @click="activate(chip, $event)">
+        <oh-icon v-if="chip.icon" :icon="chip.icon" :width="iconSize" :height="iconSize" class="top-bar-chip-icon" />
+        <span v-if="!iconOnly(chip)" class="top-bar-chip-value">{{ chip.value }}</span>
+        <span v-if="plan.words && chip.word" class="top-bar-chip-word">{{ chip.word }}</span>
+      </button>
+      <button
+        v-if="plan.hidden"
+        type="button"
+        class="top-bar-chip top-bar-chip-more"
+        :aria-label="$t('topbar.more', { n: plan.hidden }, plan.hidden)"
+        :title="$t('topbar.more', { n: plan.hidden }, plan.hidden)"
+        @click="openAll()">
+        <span class="top-bar-chip-value">+{{ plan.hidden }}</span>
+      </button>
+    </span>
+    <button
+      v-if="scrolling && canRight"
+      type="button"
+      class="top-bar-arrow top-bar-arrow-right"
+      :aria-label="$t('topbar.scroll.right')"
+      @click="page(1)">
+      <f7-icon f7="chevron_right" size="14" />
+    </button>
+    <!-- the chips as they lay out, to know how many fit -->
+    <span v-if="!scrolling && resolved.length" ref="probe" class="top-bar-chips top-bar-probe" aria-hidden="true">
+      <span v-for="chip in resolved" :key="chip.id" :data-key="chip.id" class="top-bar-chip">
+        <oh-icon v-if="chip.icon" :icon="chip.icon" :width="iconSize" :height="iconSize" class="top-bar-chip-icon" />
+        <span v-if="!iconOnly(chip)" class="top-bar-chip-value">{{ chip.value }}</span>
+      </span>
+    </span>
+  </div>
+</template>
+
+<style lang="stylus">
+.top-status-bar
+  display flex
+  align-items center
+  min-width 0
+  overflow hidden
+  &.top-status-bar-inline
+    flex 1 1 auto
+    position relative
+  // placed in the top bar: absolutely, between the title and the buttons, by the script
+  &:not(.top-status-bar-inline)
+    position absolute
+    top 50%
+    transform translateY(-50%)
+    z-index 1
+  .top-bar-chips
+    display inline-flex
+    align-items center
+    gap 6px
+    white-space nowrap
+    font-size 12px
+    line-height 1
+    font-variant-numeric tabular-nums
+  .top-bar-chip
+    display inline-flex
+    // a bare button is 100% wide in the stylesheet of the app
+    width auto
+    align-items center
+    gap 3px
+    margin 0
+    padding 4px 8px 4px 6px
+    border 0
+    border-radius 999px
+    font inherit
+    cursor pointer
+    color var(--chip-color)
+    background unquote('color-mix(in srgb, var(--chip-color) 14%, transparent)')
+    --chip-color var(--f7-list-item-footer-text-color)
+  // a chip that needs attention: a ring in its colour and a small dot that pulses, unless motion is reduced
+  .top-bar-chip-attention, .top-bar-chip-alert
+    position relative
+    background unquote('color-mix(in srgb, var(--chip-color) 24%, transparent)')
+    box-shadow inset 0 0 0 1px unquote('color-mix(in srgb, var(--chip-color) 60%, transparent)')
+    &::after
+      content ''
+      position absolute
+      top 1px
+      right 1px
+      width 5px
+      height 5px
+      border-radius 50%
+      background var(--chip-color)
+      @media (prefers-reduced-motion: no-preference)
+        animation top-bar-pulse 2s ease-in-out infinite
+  .top-bar-badge
+    flex none
+    width auto
+    min-width 16px
+    height 16px
+    margin 0
+    padding 0 4px
+    border 0
+    border-radius 8px
+    font inherit
+    font-size 10px
+    font-weight 700
+    cursor pointer
+    color #fff
+    background var(--f7-color-orange)
+    &.top-bar-badge-alert
+      background var(--f7-color-red)
+  .top-bar-probe
+    position absolute
+    left 0
+    top 0
+    visibility hidden
+    pointer-events none
+  // a phone swipes the chips sideways; arrows show on the side that has more
+  .top-bar-chips-scroll
+    min-width 0
+    overflow-x auto
+    overflow-y hidden
+    scroll-snap-type x proximity
+    overscroll-behavior-x contain
+    overflow-anchor none
+    -webkit-overflow-scrolling touch
+    touch-action pan-x
+    scrollbar-width none
+    &::-webkit-scrollbar
+      display none
+    .top-bar-chip
+      flex none
+      scroll-snap-align start
+  .top-bar-arrow
+    position absolute
+    top 0
+    bottom 0
+    z-index 2
+    width 28px
+    margin 0
+    padding 0
+    border 0
+    display flex
+    align-items center
+    cursor pointer
+    color var(--f7-text-color)
+    background transparent
+    &.top-bar-arrow-left
+      justify-content flex-start
+      background linear-gradient(to right, var(--top-bar-fade, var(--f7-navbar-bg-color, var(--f7-page-bg-color))) 55%, transparent)
+      left 0
+    &.top-bar-arrow-right
+      justify-content flex-end
+      background linear-gradient(to left, var(--top-bar-fade, var(--f7-navbar-bg-color, var(--f7-page-bg-color))) 55%, transparent)
+      right 0
+  .top-bar-chip-icon
+    flex none
+  .top-bar-chip-value
+    font-weight 600
+    color var(--f7-text-color)
+  .top-bar-chip-word
+    font-weight 500
+    color var(--f7-text-color)
+@keyframes top-bar-pulse
+  50%
+    opacity 0.25
+// a phone gets smaller chips so that more of them fit
+.top-status-bar.top-status-bar-compact .top-bar-chips
+  gap 4px
+  font-size 11px
+  .top-bar-chip
+    padding 3px 6px 3px 5px
+    gap 2px
+</style>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, toRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { normalizeActionList } from '@/assets/definitions/widgets/actions'
+import { useStatesStore, type ItemState } from '@/js/stores/useStatesStore'
+import { useWidgetAction, type WidgetActionConfig } from '@/components/widgets/useWidgetAction'
+import { useWidgetExpression } from '@/components/widgets/useWidgetExpression'
+import type { WidgetContext } from '@/components/widgets/types'
+
+import { summarize, type HouseKind } from '@/js/topbar/house-status'
+import {
+  DEFAULT_AUDIENCE,
+  DEFAULT_PHONE_OVERFLOW,
+  DEFAULT_SHOW_ON,
+  inAudience,
+  type TopBarChip,
+  type TopBarDefinition
+} from '@/js/topbar/topbar-config'
+import {
+  barSheet,
+  definition as storedDefinition,
+  groupMembers,
+  isDenied,
+  loadDefinition,
+  openHouseKind,
+  showItems,
+  register,
+  release,
+  semanticEntries,
+  update
+} from '@/js/topbar/topbar-live'
+import { orderChips } from '@/js/topbar/topbar-attention'
+import { createStateThrottle, layoutSignature, stableChips, stablePlan } from '@/js/topbar/topbar-quiet'
+import { isCompact, isPhone, type BarPlan, isTextual, planBar, REGULAR_NAVBAR_FROM_PX, type MeasuredWidths } from '@/js/topbar/topbar-plan'
+import { namesOf, resolveChips, type ResolveEnv, type ResolvedChip } from '@/js/topbar/topbar-resolve'
+import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { useUserStore } from '@/js/stores/useUserStore'
+import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
+
+const props = withDefaults(
+  defineProps<{
+    /** Shows this bar instead of the stored one, as a preview that does not react to taps. */
+    preview?: TopBarDefinition
+    /** Draws the bar in the flow of the page instead of in the top bar. */
+    inline?: boolean
+    /** Lays the preview out as a phone does, whatever the window. */
+    phone?: boolean
+  }>(),
+  { preview: undefined, phone: undefined }
+)
+
+const { t } = useI18n()
+const states = useStatesStore()
+const uiOptions = useUIOptionsStore()
+const { evaluateExpression } = useWidgetExpression()
+
+const root = ref<HTMLElement | null>(null)
+const left = ref(0)
+const width = ref(0)
+const viewport = ref(window.innerWidth)
+const scroller = ref<HTMLElement | null>(null)
+const probe = ref<HTMLElement | null>(null)
+const canLeft = ref(false)
+const canRight = ref(false)
+const widths = ref<MeasuredWidths>({})
+// the row starts at its first chip until someone moves it
+let touched = false
+/** Whether the navbar around the bar is a large one that has not collapsed. */
+const largeNavbar = ref(true)
+let observer: ResizeObserver | null = null
+let classObserver: MutationObserver | null = null
+
+const UNDEFINED_STATE = { state: '-', type: '-' }
+// what the chips show: the state of each Item as of its last visual update, at most one a second. Modbus Items report several
+// times a second, and a bar that redraws and re-measures that often flickers; the page's own store keeps the latest state.
+const shownStates = shallowReactive(new Map<string, ItemState>())
+const throttle = createStateThrottle<ItemState>((name, state) => shownStates.set(name, state), { paused: () => document.hidden })
+// what expressions see as `items`: the states the chips show; the toggle action reads the latest
+const viewOf = (read: (name: string) => ItemState | undefined) =>
+  new Proxy({}, { get: (_target, name) => (typeof name === 'string' ? (read(name) ?? UNDEFINED_STATE) : undefined) })
+const itemsView = viewOf((name) => shownStates.get(name))
+const freshView = viewOf((name) => states.itemStates.get(name))
+const context = (chip?: TopBarChip, fresh = false) =>
+  ({
+    component: { component: 'TopBarChip', config: chip ?? {} },
+    config: chip ?? {},
+    props: {},
+    store: fresh ? freshView : itemsView
+  }) as unknown as WidgetContext
+const { performAction } = useWidgetAction(
+  toRef(() => context()),
+  toRef(() => ({}) as WidgetActionConfig),
+  evaluateExpression
+)
+
+const userStore = useUserStore()
+const viewer = computed(() => ({ loggedIn: userStore.noAuth || !!userStore.user, admin: userStore.isAdmin() }))
+const barDefinition = computed(() => props.preview ?? storedDefinition.value)
+// the regular navbar and a collapsed large one have room only on a wide window, and only if the bar is set to show on all pages
+const placed = computed(
+  () =>
+    props.inline ||
+    largeNavbar.value ||
+    ((barDefinition.value?.showOn ?? DEFAULT_SHOW_ON) === 'all' && viewport.value >= REGULAR_NAVBAR_FROM_PX)
+)
+const enabled = computed(
+  () => props.inline || (placed.value && !uiOptions.hideTopBar && inAudience(barDefinition.value?.showTo ?? DEFAULT_AUDIENCE, viewer.value))
+)
+const chips = computed<TopBarChip[]>(() => barDefinition.value?.chips ?? [])
+const needsModel = computed(() => chips.value.some((c) => c.kind === 'semantic'))
+
+const summary = computed(() => {
+  if (!needsModel.value) return null
+  return summarize(semanticEntries.value, (name) => shownStates.get(name)?.state)
+})
+
+const env = computed<ResolveEnv>(() => ({
+  state: (name) => shownStates.get(name),
+  members: groupMembers,
+  allowed: (audience) => inAudience(audience, viewer.value),
+  denied: isDenied,
+  semantic: summary.value,
+  evaluate: (chip, expression) => {
+    const text = expression.startsWith('=') ? expression : `=${expression}`
+    return evaluateExpression(`${chip.id}:${text}`, text, context(chip))
+  },
+  text: (key, params, plural) => (plural === undefined ? t(key, params ?? {}) : t(key, params ?? {}, plural))
+}))
+
+// the same chips (and the same list) while nothing a chip shows has changed, so that a refresh redraws nothing
+const resolved = computed<readonly ResolvedChip[]>((previous) =>
+  stableChips(previous ?? [], enabled.value ? resolveChips(chips.value, env.value) : [])
+)
+const compact = computed(() => props.phone ?? isCompact(viewport.value))
+const phoneLayout = computed(() => props.phone ?? isPhone(viewport.value))
+// a phone swipes through the chips, in the order of their priority, unless the bar is set to fold them into "+N"
+const scrolling = computed(() => phoneLayout.value && (barDefinition.value?.phoneOverflow ?? DEFAULT_PHONE_OVERFLOW) === 'scroll')
+const iconSize = computed(() => (compact.value ? 12 : 14))
+// a word such as "Online" is left to the icon on a phone; the sheet and the label keep it
+const iconOnly = (chip: ResolvedChip) => compact.value && !!chip.icon && isTextual(chip.value)
+const items = computed(() => resolved.value.map((c) => ({ key: c.id, value: c.value, word: c.word, priority: c.priority, level: c.level })))
+const needAttention = computed(() => resolved.value.filter((c) => c.level !== 'info'))
+const attentionText = computed(() => t('topbar.attention', { n: needAttention.value.length }, needAttention.value.length))
+// the badge takes a little of the room the chips are planned in
+const BADGE_PX = 22
+const plan = computed<BarPlan>((previous) =>
+  stablePlan(
+    previous ?? null,
+    width.value > 0 && !scrolling.value
+      ? planBar(items.value, width.value - (needAttention.value.length ? BADGE_PX : 0), compact.value, widths.value)
+      : { keys: new Set<string>(), words: false, hidden: 0 }
+  )
+)
+const shown = computed(() => {
+  const byId = new Map(resolved.value.map((c) => [c.id, c]))
+  return orderChips(items.value)
+    .filter((i) => scrolling.value || plan.value.keys.has(i.key))
+    .map((i) => byId.get(i.key)!)
+})
+const boxStyle = computed(() =>
+  props.inline ? undefined : { left: left.value + 'px', maxWidth: width.value + 'px', display: enabled.value ? undefined : 'none' }
+)
+
+function touch() {
+  touched = true
+}
+
+// the chips are measured again when their layout changes, not when a value only changes its digits
+const layout = computed(() => layoutSignature(resolved.value, iconOnly))
+
+function updateArrows() {
+  const el = scroller.value
+  canLeft.value = !!el && el.scrollLeft > 2
+  canRight.value = !!el && el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+}
+
+function page(direction: -1 | 1) {
+  const el = scroller.value
+  if (!el) return
+  touch()
+  el.scrollBy({ left: direction * Math.max(60, el.clientWidth - 56), behavior: 'smooth' })
+}
+
+function measureChips() {
+  const el = probe.value
+  if (!el) return
+  const next: Record<string, number> = {}
+  el.querySelectorAll<HTMLElement>('[data-key]').forEach((chip) => {
+    const w = chip.getBoundingClientRect().width
+    if (w > 0) next[chip.dataset.key as string] = Math.ceil(w)
+  })
+  if (JSON.stringify(next) !== JSON.stringify(widths.value)) widths.value = next
+}
+
+// what the chips need once the values or the window have changed, after the page has laid them out
+function settle() {
+  void nextTick(() => {
+    measureChips()
+    if (!touched && scroller.value && scroller.value.scrollLeft !== 0) scroller.value.scrollLeft = 0
+    updateArrows()
+  })
+}
+watch([layout, scrolling, compact, width], settle, { flush: 'post' })
+watch(scroller, (el) => {
+  if (el) observer?.observe(el)
+})
+
+// only the Items the chips need are read from the server
+const consumer = register()
+const need = computed(() => {
+  const names = new Set<string>()
+  const semanticNames = (kind: HouseKind) => semanticEntries.value.filter((e) => e.kind === kind).flatMap((e) => e.names)
+  const groups: string[] = []
+  if (enabled.value) {
+    for (const chip of chips.value) {
+      if (chip.kind === 'group' && chip.group) groups.push(chip.group)
+      for (const name of namesOf(chip, env.value, semanticNames)) names.add(name)
+    }
+  }
+  return { names: [...names], semantic: enabled.value && needsModel.value, groups }
+})
+watch(
+  need,
+  (value, old) => {
+    if (old && value.semantic === old.semantic && value.groups.join() === old.groups.join() && value.names.join() === old.names.join())
+      return
+    update(consumer, value)
+  },
+  { immediate: true }
+)
+
+// the states of the Items the chips need go through the throttle; only a state that is not the last one given is passed on
+const given = new Map<string, ItemState>()
+watch(
+  () => need.value.names.map((name) => [name, states.itemStates.get(name)] as const),
+  (list) => {
+    for (const [name, state] of list) {
+      if (!state || given.get(name) === state) continue
+      given.set(name, state)
+      throttle.push(name, state)
+    }
+  },
+  { immediate: true }
+)
+// a page that was in the background shows the latest states at once when it is back
+const onVisible = () => {
+  if (!document.hidden) throttle.flush()
+}
+document.addEventListener('visibilitychange', onVisible)
+
+function activate(chip: ResolvedChip, event: Event) {
+  if (props.preview) return
+  const config = chip.chip
+  if (normalizeActionList(config.action as string | string[] | undefined).length) {
+    performAction(event, '', context(config, true), config as WidgetActionConfig)
+    return
+  }
+  if (config.kind === 'semantic' && config.preset) {
+    const kind = config.preset
+    openHouseKind(summary.value?.active[kind] ?? [], summary.value?.entries[kind] ?? [], chip.label || t(`topbar.kind.${kind}.title`))
+    return
+  }
+  if (config.kind === 'item' && config.item) showItems(chip.label || config.item, [config.item])
+  else if (config.kind === 'group' && config.group) showItems(chip.label || config.group, groupMembers(config.group) ?? [])
+}
+
+function openAll(onlyAttention = false) {
+  if (props.preview) return
+  barSheet.overview = (onlyAttention ? needAttention.value : orderChips(resolved.value)).map((c) => ({
+    id: c.id,
+    icon: c.icon,
+    color: c.color,
+    title: c.label || c.value,
+    value: c.value,
+    open: () => {
+      barSheet.mode = 'none'
+      activate(c, new Event('click'))
+    }
+  }))
+  barSheet.title = t(onlyAttention ? 'topbar.sheet.attention' : 'topbar.sheet.overview')
+  barSheet.mode = 'overview'
+}
+
+function titleEnd(inner: HTMLElement): number {
+  const title = inner.querySelector('.title') as HTMLElement | null
+  if (!title) return 0
+  const range = document.createRange()
+  range.selectNodeContents(title)
+  return range.getBoundingClientRect().right
+}
+
+function measure() {
+  const el = root.value
+  if (!el) return
+  viewport.value = window.innerWidth
+  if (props.inline) {
+    width.value = Math.floor(el.clientWidth)
+    return
+  }
+  const inner = el.closest('.navbar-inner') as HTMLElement | null
+  const right = el.parentElement
+  if (!inner || !right) return
+  const navbar = inner.closest('.navbar')
+  largeNavbar.value = !!navbar?.classList.contains('navbar-large') && !navbar.classList.contains('navbar-large-collapsed')
+  const box = right.getBoundingClientRect()
+  let leftEdge = (inner.querySelector('.left') as HTMLElement | null)?.getBoundingClientRect().right ?? inner.getBoundingClientRect().left
+  // the title is in the row of a regular navbar: the bar starts after it
+  if (!largeNavbar.value) leftEdge = Math.max(leftEdge, titleEnd(inner))
+  // any other strip in the top bar that is drawn before this one, such as a live power strip, keeps its place
+  for (const other of Array.from(right.querySelectorAll('[data-top-bar-strip]'))) {
+    if (other === el) continue
+    const r = other.getBoundingClientRect()
+    if (r.width > 0) leftEdge = Math.max(leftEdge, r.right)
+  }
+  const rightEdge = right.getBoundingClientRect().left
+  left.value = Math.round(leftEdge - box.left + 8)
+  width.value = Math.max(0, Math.floor(rightEdge - leftEdge - 16))
+}
+
+let frame = 0
+const measureSoon = () => {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(measure)
+}
+
+// the endpoints of the server are known once the app has started
+const runtime = useRuntimeStore()
+watch(
+  () => !!runtime.apiEndpoint('ui'),
+  (known) => {
+    if (known) void loadDefinition()
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
+  const el = root.value
+  if (!el || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(() => {
+    measure()
+    updateArrows()
+  })
+  const parent = props.inline ? el.parentElement : (el.closest('.navbar-inner') as HTMLElement | null)
+  if (parent) observer.observe(parent)
+  if (props.inline) observer.observe(el)
+  if (!props.inline) {
+    const right = el.parentElement
+    if (right) {
+      observer.observe(right)
+      right.querySelectorAll('[data-top-bar-strip]').forEach((other) => {
+        if (other !== el) observer?.observe(other)
+      })
+    }
+    const l = parent?.querySelector('.left')
+    if (l) observer.observe(l)
+  }
+  if (!props.inline) {
+    const navbar = el.closest('.navbar')
+    if (navbar) {
+      // a large navbar collapsing on scroll changes where the bar may go
+      classObserver = new MutationObserver(measureSoon)
+      classObserver.observe(navbar, { attributes: true, attributeFilter: ['class'] })
+    }
+    const title = (el.closest('.navbar-inner') as HTMLElement | null)?.querySelector('.title')
+    if (title) {
+      observer.observe(title)
+      classObserver?.observe(title, { childList: true, characterData: true, subtree: true })
+    }
+  }
+  if (scroller.value) observer.observe(scroller.value)
+  measure()
+  // other parts of the top bar settle after this one, and a phone turns
+  measureSoon()
+  window.addEventListener('resize', measureSoon)
+  // icon fonts that arrive late change the width of every chip
+  void document.fonts?.ready.then(settle)
+  document.fonts?.addEventListener('loadingdone', settle)
+  window.addEventListener('orientationchange', measureSoon)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible)
+  throttle.dispose()
+  cancelAnimationFrame(frame)
+  classObserver?.disconnect()
+  window.removeEventListener('resize', measureSoon)
+  document.fonts?.removeEventListener('loadingdone', settle)
+  window.removeEventListener('orientationchange', measureSoon)
+  observer?.disconnect()
+  release(consumer)
+})
+</script>

@@ -55,6 +55,7 @@ const PageEditors = {
   unknown: () => import('@/pages/settings/pages/unknown/unknown-edit.vue')
 }
 
+const TopBarEditPage = () => import('@/pages/settings/topbar/topbar-edit.vue')
 const SitemapsListPage = () => import('@/pages/settings/pages/sitemaps-list.vue')
 const SitemapEditPage = () => import('@/pages/settings/pages/sitemap/sitemap-edit.vue')
 
@@ -299,6 +300,12 @@ export default [
         async: loadAsync(PagesListPage),
         beforeEnter: [enforceAdminForRoute],
         routes: PageRoutes
+      },
+      {
+        path: 'topbar/',
+        beforeEnter: [enforceAdminForRoute],
+        beforeLeave: [checkDirtyBeforeLeave],
+        async: loadAsync(TopBarEditPage)
       },
       {
         path: 'sitemaps/',
