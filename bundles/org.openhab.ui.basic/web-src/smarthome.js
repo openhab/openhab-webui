@@ -5,6 +5,7 @@
  * @author Mark Herwege - input widget
  * @author Laurent Garnier — handling of app settings stored in browser local storage
  * @author Mark Herwege - represent NULL or UNDEF states
+ * @author Mark Herwege - add support for confirmation dialog for commands
  */
 
 /*eslint-env browser */
@@ -268,6 +269,64 @@
 		};
 	}
 
+	function openConfirmModal(message, callback) {
+		var
+			modal = new Modal(renderTemplate("template-confirm")),
+			yesButton,
+			noButton,
+			resolved = false;
+
+		function onYes() {
+			resolved = true;
+			modal.hide();
+			callback(true);
+		}
+
+		function onNo() {
+			resolved = true;
+			modal.hide();
+			callback(false);
+		}
+
+		function onKeyDown(event) {
+			var keyCode = event.keyCode || event.which;
+			if (keyCode === 13) {
+				if (event.target && event.target.tagName === "BUTTON") {
+					return;
+				}
+				event.preventDefault();
+				onYes();
+			}
+		}
+
+		modal.show();
+		modal.container.classList.add(o.confirmModalClass);
+		modal.container.querySelector("#confirmContent").textContent = message;
+
+		yesButton = modal.container.querySelector("#confirmYes");
+		noButton = modal.container.querySelector("#confirmNo");
+		componentHandler.upgradeElement(yesButton, "MaterialButton");
+		componentHandler.upgradeElement(yesButton, "MaterialRipple");
+		componentHandler.upgradeElement(noButton, "MaterialButton");
+		componentHandler.upgradeElement(noButton, "MaterialRipple");
+		yesButton.addEventListener("click", onYes);
+		noButton.addEventListener("click", onNo);
+		yesButton.focus();
+
+		document.addEventListener("keydown", onKeyDown);
+
+		modal.onHide = function() {
+			componentHandler.downgradeElements([ yesButton, noButton ]);
+			yesButton.removeEventListener("click", onYes);
+			noButton.removeEventListener("click", onNo);
+			document.removeEventListener("keydown", onKeyDown);
+			if (!resolved) {
+				resolved = true;
+				callback(false);
+			}
+		};
+	}
+
 	function WaitingTimer(callback, waitingTime) {
 		var
 			_t = this,
@@ -388,6 +447,7 @@
 		_t.labelColor = _t.parentNode.getAttribute(o.labelColorAttribute);
 		_t.valueColor = _t.parentNode.getAttribute(o.valueColorAttribute);
 		_t.iconColor = _t.parentNode.getAttribute(o.iconColorAttribute);
+		_t.commandConfirmMessage = _t.parentNode.getAttribute(o.commandConfirmMessageAttribute) || null;
 
 		_t.findIcon = function() {
 			var
@@ -685,6 +745,11 @@
 				_t.iconContainer.style.color = smarthome.UI.adjustColorToTheme(_t.iconColor);
 				_t.iconContainer.style.colorScheme = "";
 			}
+		};
+
+		_t.setConfirmMessage = function(message) {
+			_t.commandConfirmMessage = message === null ? "" : message;
+			_t.parentNode.setAttribute(o.commandConfirmMessageAttribute, _t.commandConfirmMessage);
 		};
 
 		function setIconColorScheme(value) {
@@ -1242,6 +1307,7 @@
 		_t.ignoreState = _t.parentNode.getAttribute("data-ignore-state") === "true";
 		_t.hasValue = _t.parentNode.getAttribute("data-has-value") === "true";
 		_t.value = _t.parentNode.parentNode.querySelector(o.formValue);
+		_t.blockedPress = false;
 
 		_t.reset = function() {
 			_t.buttons.forEach(function(button) {
@@ -1249,34 +1315,60 @@
 			});
 		};
 
-		function emitEvent(value) {
+		function emitEvent(value, commandConfirmMessage, confirmedCallback) {
 			if (_t.item === "") {
 				return;
 			}
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
-					value: value
+					value: value,
+					commandConfirmMessage: commandConfirmMessage,
+					confirmedCallback: confirmedCallback
 			}));
+		}
+
+		function onConfirmed(button) {
+			if (!_t.ignoreState) {
+				_t.reset();
+				button.classList.add(o.buttonActiveClass);
+			}
 		}
 
 		_t.onClick = function() {
 			/* HTMLButtonElement this */
 			var
-				value = this.getAttribute("data-value") + "";
+				button = this,
+				value = button.getAttribute("data-value") + "",
+				releaseValue = button.getAttribute("data-release-value") + "";
 
-			if (!_t.ignoreState) {
-				_t.reset();
-				this.classList.add(o.buttonActiveClass);
+			// Press/release cannot be combined with a confirmation: the dialog would interrupt
+			// the press. The button is disabled while a confirm message is set.
+			_t.blockedPress = !!_t.commandConfirmMessage && releaseValue !== "";
+			if (_t.blockedPress) {
+				return;
 			}
 
-			emitEvent(value);
+			if (_t.commandConfirmMessage) {
+				emitEvent(value, _t.commandConfirmMessage, function() { onConfirmed(button); });
+			} else {
+				emitEvent(value);
+				if (!_t.ignoreState) {
+					_t.reset();
+					button.classList.add(o.buttonActiveClass);
+				}
+			}
 		};
 
 		_t.onRelease = function() {
+			/* HTMLButtonElement this */
 			var
 				value = this.getAttribute("data-release-value") + "";
 
+			if (_t.blockedPress) {
+				_t.blockedPress = false;
+				return;
+			}
 			emitEvent(value);
 		};
 
@@ -1517,24 +1609,44 @@
 		_t.ignoreState = _t.parentNode.getAttribute("data-ignore-state") === "true";
 		_t.cmd = _t.parentNode.getAttribute("data-value") + "";
 		_t.releaseCmd = _t.parentNode.getAttribute("data-release-value") + "";
+		_t.blockedPress = false;
 
-		function emitEvent(value) {
+		function emitEvent(value, commandConfirmMessage, revertCallback) {
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
-					value: value
+					value: value,
+					commandConfirmMessage: commandConfirmMessage,
+					revertCallback: revertCallback
 			}));
 		}
 
+		function onCancelled() {
+			if (!_t.ignoreState) {
+				_t.parentNode.classList.remove(o.buttonActiveClass);
+			}
+		}
+
 		_t.onClick = function() {
+			// Press/release cannot be combined with a confirmation: the dialog would interrupt
+			// the press. The button is disabled while a confirm message is set.
+			_t.blockedPress = !!_t.commandConfirmMessage && _t.releaseCmd !== "";
+			if (_t.blockedPress) {
+				return;
+			}
+
 			if (!_t.ignoreState) {
 				this.classList.add(o.buttonActiveClass);
 			}
-			emitEvent(_t.cmd);
+			emitEvent(_t.cmd, _t.commandConfirmMessage, onCancelled);
 		};
 
 		_t.onRelease = function() {
-			emitEvent(_t.releaseCmd);
+			if (_t.blockedPress) {
+				_t.blockedPress = false;
+				return;
+			}
+			emitEvent(_t.releaseCmd, null);
 		};
 
 		_t.setValuePrivate = function(value, itemState) {
@@ -1640,13 +1752,14 @@
 			var
 				value = event.target.getAttribute("value");
 
-			_t.parentNode.dispatchEvent(createEvent("control-change", {
-				item: _t.item,
-				value: value
-			}));
-
 			setTimeout(function() {
 				_t.modal.hide();
+
+				_t.parentNode.dispatchEvent(createEvent("control-change", {
+					item: _t.item,
+					value: value,
+					commandConfirmMessage: _t.commandConfirmMessage
+				}));
 			}, 300);
 		}
 
@@ -1752,7 +1865,8 @@
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
-					value: value
+					value: value,
+					commandConfirmMessage: value === "STOP" ? null : _t.commandConfirmMessage
 			}));
 		}
 
@@ -1887,10 +2001,15 @@
 				command = value + " " + _t.unit;
 			}
 
+			var oldValue = _t.value;
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
-					value: command
+					value: command,
+					commandConfirmMessage: _t.commandConfirmMessage,
+					revertCallback: function() {
+						_t.value = oldValue;
+					}
 			}));
 
 			_t.value = value;
@@ -2319,11 +2438,12 @@
 			}
 		};
 
-		function emitEvent(value) {
+		function emitEvent(value, skipConfirm) {
 			_t.parentNode.dispatchEvent(createEvent(
 				"control-change", {
 					item: _t.item,
-					value: value
+					value: value,
+					commandConfirmMessage: skipConfirm ? null : _t.commandConfirmMessage
 			}));
 		}
 
@@ -2331,19 +2451,28 @@
 			_t.pressed = true;
 			_t.longPress = false;
 
-			interval = setInterval(function() {
-				_t.longPress = true;
-				emitEvent(command);
-			}, repeatInterval);
+			if (!_t.commandConfirmMessage) {
+				interval = setInterval(function() {
+					_t.longPress = true;
+					emitEvent(command, false);
+				}, repeatInterval);
+			}
 		}
 
-		function onMouseUp(command) {
+		function onMouseUp(command, event) {
+			if (event.type === "touchend") {
+				// Stop the browser from generating emulated mouse events after the touch.
+				// Otherwise, when a confirmation dialog opens here, the emulated click
+				// lands on its backdrop and closes it immediately.
+				event.preventDefault();
+			}
+
 			if (!_t.pressed) {
 				return;
 			}
 
 			if (!_t.longPress) {
-				emitEvent(command);
+				emitEvent(command, false);
 			}
 
 			_t.pressed = false;
@@ -2353,34 +2482,48 @@
 		}
 
 		function onPick() {
-			var
-				button;
-
-			function onClick() {
-				_t.modal.hide();
+			function formatColor(color) {
+				return (Math.round(color.h * 360) % 360) + "," +
+					Math.round(color.s * 100) + "," +
+					Math.round(color.v * 100);
 			}
 
-			_t.modal = new Modal(renderTemplate("template-colorpicker"));
-			_t.modal.show();
-			_t.modal.container.classList.add(o.colorpicker.modalClass);
-			_t.modal.onHide = function() {
-				button.removeEventListener("click", onClick);
-				_t.modalControl.destroy();
-				_t.modalControl = null;
-				_t.modal = null;
-			};
+			function openPickerModal() {
+				var
+					button;
 
-			_t.modalControl = new Colorpicker(_t.modal.container, _t.value, function(color) {
-				_t.value = Colorpicker.hsv2rgb(color);
-				emitEvent(
-					(Math.round(color.h * 360) % 360) + "," +
-					Math.round(color.s * 100) + "," +
-					Math.round(color.v * 100)
-				);
-			});
+				function onClick() {
+					_t.modal.hide();
+				}
 
-			button = _t.modal.container.querySelector(o.colorpicker.button);
-			button.addEventListener("click", onClick);
+				_t.modal = new Modal(renderTemplate("template-colorpicker"));
+				_t.modal.show();
+				_t.modal.container.classList.add(o.colorpicker.modalClass);
+				_t.modal.onHide = function() {
+					button.removeEventListener("click", onClick);
+					_t.modalControl.destroy();
+					_t.modalControl = null;
+					_t.modal = null;
+				};
+
+				_t.modalControl = new Colorpicker(_t.modal.container, _t.value, function(color) {
+					_t.value = Colorpicker.hsv2rgb(color);
+					emitEvent(formatColor(color), true);
+				});
+
+				button = _t.modal.container.querySelector(o.colorpicker.button);
+				button.addEventListener("click", onClick);
+			}
+
+			if (_t.commandConfirmMessage) {
+				openConfirmModal(_t.commandConfirmMessage, function(confirmed) {
+					if (confirmed) {
+						openPickerModal();
+					}
+				});
+			} else {
+				openPickerModal();
+			}
 		}
 
 		var
@@ -2578,39 +2721,55 @@
 		}
 
 		function onPick() {
-			var
-				button;
+			function formatColortemperature(valueKelvin) {
+				var
+					value = valueKelvin;
 
-			function onClick() {
-				_t.modal.hide();
+				if (value < _t.min) {
+					value = _t.min;
+				} else if (value > _t.max) {
+					value = _t.max;
+				}
+				return value;
 			}
 
-			_t.modal = new Modal(renderTemplate("template-colortemppicker"));
-			_t.modal.show();
-			_t.modal.container.classList.add(o.colortemppicker.modalClass);
-			_t.modal.onHide = function() {
-				button.removeEventListener("click", onClick);
-				_t.modalControl.destroy();
-				_t.modalControl = null;
-				_t.modal = null;
-			};
+			function openPickerModal() {
+				var
+					button;
 
-			_t.modalControl = new Colortemppicker(_t.modal.container, _t.min, _t.max, _t.value, _t.gradientColors,
-				function(valueKelvin) {
-					var
-						value = valueKelvin;
-
-					if (value < _t.min) {
-						value = _t.min;
-					} else if (value > _t.max) {
-						value = _t.max;
-					}
-					emitEvent(value);
+				function onClick() {
+					_t.modal.hide();
 				}
-			);
 
-			button = _t.modal.container.querySelector(o.colortemppicker.button);
-			button.addEventListener("click", onClick);
+				_t.modal = new Modal(renderTemplate("template-colortemppicker"));
+				_t.modal.show();
+				_t.modal.container.classList.add(o.colortemppicker.modalClass);
+				_t.modal.onHide = function() {
+					button.removeEventListener("click", onClick);
+					_t.modalControl.destroy();
+					_t.modalControl = null;
+					_t.modal = null;
+				};
+
+				_t.modalControl = new Colortemppicker(_t.modal.container, _t.min, _t.max, _t.value, _t.gradientColors,
+					function(valueKelvin) {
+						emitEvent(formatColortemperature(valueKelvin));
+					}
+				);
+
+				button = _t.modal.container.querySelector(o.colortemppicker.button);
+				button.addEventListener("click", onClick);
+			}
+
+			if (_t.commandConfirmMessage) {
+				openConfirmModal(_t.commandConfirmMessage, function(confirmed) {
+					if (confirmed) {
+						openPickerModal();
+					}
+				});
+			} else {
+				openPickerModal();
+			}
 		}
 
 		var
@@ -2641,7 +2800,16 @@
 		function onChange() {
 			_t.parentNode.dispatchEvent(createEvent("control-change", {
 				item: _t.item,
-				value: _t.input.checked ? "ON" : "OFF"
+				value: _t.input.checked ? "ON" : "OFF",
+				commandConfirmMessage: _t.commandConfirmMessage,
+				revertCallback: function() {
+					_t.input.checked = !_t.input.checked;
+					if (_t.input.checked) {
+						_t.parentNode.MaterialSwitch.on();
+					} else {
+						_t.parentNode.MaterialSwitch.off();
+					}
+				}
 			}));
 		}
 
@@ -2759,6 +2927,15 @@
 			return newValue.trim();
 		}
 
+		function waitAndVerify(lastValue) {
+			// We don't know if the sent value is a valid command and will update the item state.
+			// If we don't receive an update in 1s, revert to the previous value.
+			_t.verify = new WaitingTimer(function() {
+				_t.setValuePrivate(smarthome.UI.escapeHtml(lastValue));
+			}, 1000);
+			_t.verify.wait();
+		}
+
 		function onChange() {
 			var
 				changeValue = _t.input.value,
@@ -2807,14 +2984,18 @@
 			} else {
 				_t.parentNode.dispatchEvent(createEvent("control-change", {
 					item: _t.item,
-					value: changeValue
+					value: changeValue,
+					commandConfirmMessage: _t.commandConfirmMessage,
+					confirmedCallback: function() {
+						waitAndVerify(lastValue);
+					},
+					revertCallback: function() {
+						_t.setValuePrivate(smarthome.UI.escapeHtml(lastValue));
+					}
 				}));
-				// We don't know if the sent value is a valid command and will update the item state.
-				// If we don't receive an update in 1s, revert to the previous value.
-				_t.verify = new WaitingTimer(function() {
-					_t.setValuePrivate(smarthome.UI.escapeHtml(lastValue));
-				}, 1000);
-				_t.verify.wait();
+				if (!_t.commandConfirmMessage) {
+					waitAndVerify(lastValue);
+				}
 			}
 		}
 
@@ -2907,8 +3088,8 @@
 		var
 			_t = this,
 			unlockTimeout = null,
-			lastSentCmd = null,
-			stateUnknown = false;
+			stateUnknown = false,
+			lastValue = null;
 
 		_t.input = _t.parentNode.querySelector("input[type=range]");
 		_t.releaseOnly = _t.input.getAttribute("data-release-only") === "true";
@@ -2936,6 +3117,7 @@
 			if (_t.input.MaterialSlider) {
 				_t.input.MaterialSlider.change();
 			}
+			lastValue = _t.input.value;
 		})();
 
 		function emitEvent() {
@@ -2943,7 +3125,7 @@
 				value = _t.input.value,
 				command = value;
 
-			if (value === lastSentCmd) {
+			if (value === lastValue) {
 				return;
 			}
 
@@ -2954,9 +3136,16 @@
 			}
 			_t.parentNode.dispatchEvent(createEvent("control-change", {
 				item: _t.item,
-				value: command
+				value: command,
+				commandConfirmMessage: _t.commandConfirmMessage,
+				revertCallback: function() {
+					_t.input.value = lastValue;
+					_t.input.MaterialSlider.change();
+				}
 			}));
-			lastSentCmd = value;
+			if (!_t.commandConfirmMessage) {
+				lastValue = value;
+			}
 		}
 
 		_t.debounceProxy = new DebounceProxy(function() {
@@ -2997,7 +3186,7 @@
 		}
 
 		function onInput() {
-			if (!_t.releaseOnly) {
+			if (!(_t.commandConfirmMessage || _t.releaseOnly)) {
 				_t.debounceProxy.call();
 			}
 		}
@@ -3007,7 +3196,7 @@
 				clearTimeout(unlockTimeout);
 			}
 			_t.locked = true;
-			lastSentCmd = null;
+			lastValue = _t.input.value;
 			_t.input.parentElement.classList.remove("unknown-state");
 		}
 
@@ -3078,16 +3267,34 @@
 		parentNode.parentNode.addEventListener("click", onClick);
 	}
 
-	function controlChangeHandler(event) {
+	function sendCommand(item, value) {
 		ajax({
 			type: "POST",
-			url: "/rest/items/" + event.detail.item,
-			data: event.detail.value,
+			url: "/rest/items/" + item,
+			data: value,
 			headers: {
-								"Content-Type": "text/plain",
-								"X-OpenHAB-Source": "org.openhab.ui.basic$" + smarthome.UI.sitemap + ":" + smarthome.UI.page
-							}
+						"Content-Type": "text/plain",
+						"X-OpenHAB-Source": "org.openhab.ui.basic$" + smarthome.UI.sitemap + ":" + smarthome.UI.page
+					}
 		});
+	}
+
+	function controlChangeHandler(event) {
+		var message = event.detail.commandConfirmMessage;
+		if (message) {
+			openConfirmModal(message, function(confirmed) {
+				if (confirmed) {
+					sendCommand(event.detail.item, event.detail.value);
+					if (typeof event.detail.confirmedCallback === "function") {
+						event.detail.confirmedCallback();
+					}
+				} else if (typeof event.detail.revertCallback === "function") {
+					event.detail.revertCallback();
+				}
+			});
+			return;
+		}
+		sendCommand(event.detail.item, event.detail.value);
 	}
 
 	function PlayAudioUrlListener() {
@@ -3677,6 +3884,7 @@
 				labelColor = update.labelcolor,
 				valueColor = update.valuecolor,
 				iconColor = update.iconcolor,
+				commandConfirmMessage = update.commandConfirmMessage,
 				makeVisible = false;
 
 			if (widget.visible !== update.visibility) {
@@ -3709,6 +3917,10 @@
 			}, {
 				apply: widget.setIconColor,
 				data: iconColor,
+				fallback: ""
+			}, {
+				apply: widget.setConfirmMessage,
+				data: commandConfirmMessage,
 				fallback: ""
 			}].forEach(function(e) {
 				if (e.data !== undefined) {
@@ -3797,7 +4009,8 @@
 					labelcolor: data.labelcolor,
 					valuecolor: data.valuecolor,
 					iconcolor: data.iconcolor,
-					icon: icon
+					icon: icon,
+					commandConfirmMessage: data.commandConfirmMessage
 				};
 				_t.updateWidget(smarthome.dataModel[data.widgetId], update);
 			}
@@ -3891,7 +4104,8 @@
 							labelcolor: widget.labelcolor,
 							valuecolor: widget.valuecolor,
 							iconcolor: widget.iconcolor,
-							icon: widget.icon
+							icon: widget.icon,
+							commandConfirmMessage: widget.commandConfirmMessage
 						};
 						_t.updateWidget(w, update);
 					}
@@ -4186,6 +4400,7 @@
 	labelColorAttribute: "data-label-color",
 	valueColorAttribute: "data-value-color",
 	iconColorAttribute: "data-icon-color",
+	commandConfirmMessageAttribute: "data-command-confirm-message",
 	controlButton: "button",
 	buttonActiveClass: "mdl-button--accent",
 	buttonIconClass: "mdl-button-icon",
@@ -4216,6 +4431,7 @@
 	layoutHeader: ".mdl-layout__header",
 	settingsButton: ".navigation__button-settings",
 	backButton: ".navigation__button-back",
+	confirmModalClass: "mdl-modal--confirm",
 	rollerblind: {
 		up: ".mdl-form__rollerblind--up",
 		down: ".mdl-form__rollerblind--down",
