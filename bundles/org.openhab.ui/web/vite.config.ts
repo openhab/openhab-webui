@@ -89,6 +89,25 @@ export default defineConfig({
         ],
         // a broken copy of the cache recovery script in the precache would keep it from ever running
         globIgnores: ['**/node_modules/**/*', 'res/cache-recovery.js'],
+        runtimeCaching: [
+          {
+            // the HTTP cache would answer with a stored broken copy too, and a hanging server must not block
+            // the page, as the script is parser-blocking
+            urlPattern: /\/res\/cache-recovery\.js$/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'cache-recovery',
+              networkTimeoutSeconds: 3,
+              fetchOptions: { cache: 'no-store' },
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) =>
+                    response.status === 200 && (await response.clone().blob()).size > 0 ? response : null
+                }
+              ]
+            }
+          }
+        ],
         maximumFileSizeToCacheInBytes: 100000000,
         // these options encourage the ServiceWorkers to get in there fast
         // and not allow any straggling "old" SWs to hang around

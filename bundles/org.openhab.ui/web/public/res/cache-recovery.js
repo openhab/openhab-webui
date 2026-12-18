@@ -1,6 +1,7 @@
 // A file stored broken in the service worker cache (e.g. an empty answer from a proxy) is never fetched again, as file
-// names only change with their content. Main UI then stays blank. When a file fails to load, replace the broken copies
-// with fresh ones from the server, then reload if Main UI hasn't started yet, or offer a reload if it has.
+// names only change with their content. Main UI then stays blank. When a file fails to load or Main UI doesn't start,
+// replace the broken copies with fresh ones from the server, then reload if Main UI hasn't started yet, or offer a
+// reload if it has.
 ;(function () {
   if (!('serviceWorker' in navigator) || !window.caches || !window.fetch) return
   var KEY = 'openhab.ui:cacheRecovery'
@@ -8,8 +9,10 @@
   var ASSETS = location.origin + '/assets/'
   // Workbox names its precache after the registration scope. HABot has its own scope, and with it its own cache.
   var PRECACHE_SUFFIX = '-' + location.origin + '/'
-  // An empty dependency fails linking, not loading
-  var LINK_ERROR = /does not provide an export|import not found|requested module/i
+  var STARTUP_MS = 10 * 1000
+  // An empty dependency fails linking, not loading. Safari words both differently and names no file.
+  var LINK_ERROR = /does not provide an export|import not found|requested module|importing binding name/i
+  var DOWNLOAD_ERROR = /failed to fetch|error loading|unable to preload|importing a module script failed/i
   var unloading = false
   var running = false
 
@@ -44,25 +47,18 @@
     }
   }
 
-  function isEmpty(response) {
-    return response
-      ? response.blob().then(function (blob) {
-          return blob.size === 0
-        })
-      : Promise.resolve(true)
-  }
-
   // The query string keeps the request away from the precache and the HTTP cache entry of the real URL
-  function serverServes(url) {
+  function fetchFresh(url) {
     return fetch(url + '?cacheRecovery=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
       .then(function (response) {
-        return response.ok ? isEmpty(response) : true
-      })
-      .then(function (empty) {
-        return !empty
+        if (!response.ok || /text\/html/i.test(response.headers.get('Content-Type') || '')) return null
+        return response.blob().then(function (blob) {
+          // The body is already decoded, so a copied Content-Encoding or Content-Length would be wrong
+          return blob.size ? { blob: blob, type: response.headers.get('Content-Type') || blob.type } : null
+        })
       })
       .catch(function () {
-        return false
+        return null
       })
   }
 
@@ -85,9 +81,12 @@
                       if (!ours(url)) return null
                       return cache
                         .match(request)
-                        .then(isEmpty)
-                        .then(function (empty) {
-                          return empty || url === failedUrl ? { cache: cache, request: request, url: url, empty: empty } : null
+                        .then(function (response) {
+                          return response ? response.blob() : null
+                        })
+                        .then(function (blob) {
+                          var size = blob ? blob.size : 0
+                          return !size || url === failedUrl ? { cache: cache, request: request, url: url, size: size } : null
                         })
                     })
                   )
@@ -101,71 +100,63 @@
       })
   }
 
+  // Resolves to the number of entries replaced. An entry is only overwritten with a fresh copy that loaded fine, so a
+  // server that is down or answers badly leaves the cache as it was.
+  function repair(entries) {
+    var urls = []
+    entries.forEach(function (entry) {
+      if (urls.indexOf(entry.url) < 0) urls.push(entry.url)
+    })
+    return Promise.all(
+      urls.map(function (url) {
+        return fetchFresh(url).then(function (fresh) {
+          if (!fresh) return 0
+          return Promise.all(
+            entries
+              .filter(function (entry) {
+                // The error often names the healthy file that imports the broken one
+                return entry.url === url && entry.size !== fresh.blob.size
+              })
+              .map(function (entry) {
+                return entry.cache
+                  .put(entry.request, new Response(fresh.blob, { status: 200, headers: { 'Content-Type': fresh.type } }))
+                  .then(
+                    function () {
+                      return 1
+                    },
+                    function () {
+                      return 0
+                    }
+                  )
+              })
+          ).then(sum)
+        })
+      })
+    ).then(sum)
+  }
+
+  function sum(counts) {
+    return counts.reduce(function (a, b) {
+      return a + b
+    }, 0)
+  }
+
   function recover(failedUrl) {
     if (unloading || running) return
     failedUrl = failedUrl && ours(failedUrl) ? withoutQuery(failedUrl) : null
     running = true
     findBroken(failedUrl)
-      .then(function (entries) {
-        // The error often names the file that imports the broken one, so check the server with an empty file first
-        var urls = []
-        entries.forEach(function (entry) {
-          if (entry.empty) urls.push(entry.url)
-        })
-        if (failedUrl && urls.indexOf(failedUrl) < 0) urls.push(failedUrl)
-        if (!urls.length) return false
-        return serverServes(urls[0]).then(function (healthy) {
-          // A server that is down or answers badly would only replace a working copy with a broken one
-          if (!healthy || paused()) return false
-          return Promise.all(
-            entries.map(function (entry) {
-              return entry.cache.delete(entry.request)
-            })
-          )
-            .then(function () {
-              // 'reload' skips the HTTP cache, which would otherwise answer the revalidation of a broken copy with
-              // a 304. The service worker misses its precache and goes to the network, but doesn't store the answer,
-              // so the fresh copy is put back here to keep Main UI working offline.
-              return Promise.all(
-                urls.map(function (url) {
-                  return fetch(url, { cache: 'reload', credentials: 'same-origin' })
-                    .then(function (response) {
-                      if (!response.ok) return
-                      return response.blob().then(function (blob) {
-                        if (!blob.size) return
-                        return Promise.all(
-                          entries
-                            .filter(function (entry) {
-                              return entry.url === url
-                            })
-                            .map(function (entry) {
-                              return entry.cache.put(
-                                entry.request,
-                                new Response(blob, { status: response.status, headers: response.headers })
-                              )
-                            })
-                        )
-                      })
-                    })
-                    .catch(function () {})
-                })
-              )
-            })
-            .then(function () {
-              return true
-            })
-        })
-      })
+      .then(repair)
       .catch(function () {
-        return false
+        return 0
       })
-      .then(function (repaired) {
+      .then(function (replaced) {
         running = false
-        if (!repaired || unloading) return
+        if (!replaced || unloading) return
         if (mounted()) {
           // A reload now could throw away unsaved work
           window.dispatchEvent(new CustomEvent('openhab:cache-repaired'))
-        } else {
+        } else if (!paused()) {
           location.reload()
         }
       })
@@ -174,8 +165,22 @@
   window.addEventListener('pagehide', function () {
     unloading = true
   })
+  window.addEventListener('pageshow', function () {
+    unloading = false
+  })
+  // Also fires for links that start a download or open another app, and the page stays
   window.addEventListener('beforeunload', function () {
     unloading = true
+    setTimeout(function () {
+      unloading = false
+    }, 3000)
+  })
+
+  // An empty script or stylesheet loads without an error, so a blank page is only noticed by Main UI not starting
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (!mounted()) recover(null)
+    }, STARTUP_MS)
   })
 
   window.addEventListener(
@@ -197,7 +202,7 @@
   window.addEventListener('vite:preloadError', function (event) {
     var message = String((event.payload && event.payload.message) || '')
     var linking = LINK_ERROR.test(message)
-    if (!linking && !/failed to fetch|error loading|unable to preload/i.test(message)) return
+    if (!linking && !DOWNLOAD_ERROR.test(message)) return
     var named = linking ? /module ['"]([^'"]+)['"]/.exec(message) : /(\S*\/assets\/\S+?\.(?:js|css))/.exec(message)
     recover(named ? resolve(named[1]) : null)
   })
