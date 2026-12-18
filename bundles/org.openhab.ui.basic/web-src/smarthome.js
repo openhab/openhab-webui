@@ -133,6 +133,10 @@
 		for (var h in headers) {
 			request.setRequestHeader(h, headers[h]);
 		}
+		var authorization = window.openhabBasicAuth.authorizationHeaders(p.url);
+		for (var header in authorization) {
+			request.setRequestHeader(header, authorization[header]);
+		}
 
 		request.onload = function() {
 			if (request.status < 200 || request.status > 400) {
@@ -481,7 +485,7 @@
 		};
 
 		_t.getSVGIconAndReplaceWithInline = function(iconElement, srcUrl, checkCurrentColor, defaultSVG) {
-			fetch(srcUrl).then(function(response) {
+			fetch(srcUrl, { headers: window.openhabBasicAuth.authorizationHeaders(srcUrl) }).then(function(response) {
 				if (response.ok && response.headers.get("content-type") === "image/svg+xml") {
 					response.text().then(function(data) {
 						if (!checkCurrentColor || data.indexOf("currentColor") !== -1) {
@@ -3094,7 +3098,7 @@
 		var
 			_t = this;
 
-		_t.source = new EventSource("/rest/events?topics=openhab/webaudio/playurl");
+		_t.source = window.openhabBasicAuth.openEventSource("/rest/events?topics=openhab/webaudio/playurl");
 		_t.source.addEventListener("message", function(event) {
 			var context;
 			try {
@@ -3727,7 +3731,7 @@
 			_t = this;
 
 		_t.navigate = function(){};
-		_t.source = new EventSource(subscribeLocation);
+		_t.source = window.openhabBasicAuth.openEventSource(subscribeLocation);
 
 		function handleEventSourceEvent(payload) {
 			if (_t.paused) {
@@ -4117,7 +4121,7 @@
 		});
 	}
 
-	document.addEventListener("DOMContentLoaded", function() {
+	function init() {
 		smarthome.UI = new UI(document);
 		smarthome.UI.updateLocalSetting(null);
 		smarthome.UI.layoutChangeProxy = new VisibilityChangeProxy(100, 50);
@@ -4171,6 +4175,10 @@
 				smarthome.playAudioUrlListener.source.close();
 			}
 		});
+	}
+
+	document.addEventListener("DOMContentLoaded", function() {
+		window.openhabBasicAuth.ready.then(init);
 	});
 })({
 	itemAttribute: "data-item",
