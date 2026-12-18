@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { nextTick, ref, reactive } from 'vue'
+import { nextTick, ref, shallowReactive } from 'vue'
 
 import sse, { type SSEConnection } from '@/js/openhab/sse'
 import * as api from '@/api'
@@ -37,14 +37,14 @@ export function isTrackableProp(prop: unknown): boolean {
 }
 
 export const useStatesStore = defineStore('states', () => {
-  const itemStates = ref<Map<string, ItemState>>(new Map())
+  const itemStates = shallowReactive<Map<string, ItemState>>(new Map())
   const pendingNewItems = new Set<string>()
   let processingIntervalId: number | null = null
 
   function ensureItemTracking(itemName: string): ItemState {
     if (itemName === 'undefined') return UndefinedItemState
 
-    const itemState = itemStates.value.get(itemName)
+    const itemState = itemStates.get(itemName)
     if (!isItemTracked(itemName)) {
       pendingNewItems.add(itemName)
 
@@ -63,7 +63,7 @@ export const useStatesStore = defineStore('states', () => {
   const handler: ProxyHandler<TrackedItems> = {
     get(obj: TrackedItems, prop: string | symbol): ItemState {
       /* oxlint-disable typescript/no-unsafe-return, typescript/no-unsafe-member-access */
-      if (prop === '_keys') return Array.from(itemStates.value.keys()) as any
+      if (prop === '_keys') return Array.from(itemStates.keys()) as any
       if (prop === '__ob__') return (obj as any).__ob__
       if (prop === 'toString') return (() => '[object TrackedItems]') as any
 
@@ -79,7 +79,7 @@ export const useStatesStore = defineStore('states', () => {
     }
   }
 
-  const trackedItems = reactive<TrackedItems>(new Proxy({}, handler))
+  const trackedItems = new Proxy({}, handler)
   const trackingList = ref<Array<string>>([])
   let trackerConnectionId: string | null = null
   let trackerEventSource: SSEConnection | null = null
@@ -136,7 +136,7 @@ export const useStatesStore = defineStore('states', () => {
 
   async function sendCommand(itemName: string, command: string, updateState: boolean = false): Promise<any> {
     if (updateState) {
-      const currentState = itemStates.value.get(itemName)
+      const currentState = itemStates.get(itemName)
       const newState: ItemState = currentState ? { ...currentState, state: command } : { state: command, type: '-' }
       setItemState(itemName, newState)
     }
@@ -238,7 +238,7 @@ export const useStatesStore = defineStore('states', () => {
         writable: false
       })
     }
-    itemStates.value.set(itemName, itemState)
+    itemStates.set(itemName, itemState)
     return true
   }
 
