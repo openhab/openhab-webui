@@ -224,6 +224,10 @@ export default {
       // /about/ docs
       if (path.indexOf('/about/') >= 0) return '/about'
 
+      // /health/* docs
+      if (path.indexOf('/health/things') >= 0) return '/health/things'
+      if (path.indexOf('/health/') >= 0) return '/health/index'
+
       // default docs
       return '/index'
     },
