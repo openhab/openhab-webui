@@ -41,15 +41,30 @@ vi.mock('event-source-polyfill', () => {
   }
 })
 
-vi.mock('./auth', () => ({
-  getAccessToken: () => 'mock-token',
-  getTokenInCustomHeader: () => false,
-  getBasicCredentials: () => null
+const authMock = vi.hoisted(() => ({
+  token: 'mock-token' as string | null,
+  listeners: new Set<(token: string) => void>()
 }))
+
+vi.mock('./auth', () => ({
+  getAccessToken: () => authMock.token,
+  getTokenInCustomHeader: () => false,
+  getBasicCredentials: () => null,
+  onAccessTokenChange: (listener: (token: string) => void) => {
+    authMock.listeners.add(listener)
+    return () => authMock.listeners.delete(listener)
+  }
+}))
+
+function setAccessToken(token: string) {
+  authMock.token = token
+  authMock.listeners.forEach((listener) => listener(token))
+}
 
 describe('SSE Connection and Reconnect', () => {
   beforeEach(() => {
     ;(global as any).mockEventSourceInstances = []
+    authMock.token = 'mock-token'
     vi.useFakeTimers()
     global.fetch = vi.fn().mockResolvedValue({ status: 200 })
   })
@@ -133,6 +148,81 @@ describe('SSE Connection and Reconnect', () => {
     await vi.advanceTimersByTimeAsync(1000)
 
     // No new event source should be instantiated
+    expect(instances.length).toBe(1)
+  })
+  it('should not reconnect after credentials were rejected until the access token changes', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ status: 401 })
+    const conn = sse.connect(
+      '/rest/events',
+      [],
+      () => {},
+      () => {}
+    )
+    const instances = getInstances()
+    const es1 = instances[0]
+    expect(es1.options.headers.Authorization).toBe('Bearer mock-token')
+
+    es1.readyState = 2
+    es1.onerror({} as Event)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(conn.isAuthRejected()).toBe(true)
+    expect(conn.isStale()).toBe(false)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(instances.length).toBe(1)
+
+    // A refreshed access token retries the rejected connection with the new token
+    setAccessToken('refreshed-token')
+    expect(instances.length).toBe(2)
+    expect(instances[1].options.headers.Authorization).toBe('Bearer refreshed-token')
+    expect(conn.currentEventSource).toBe(instances[1])
+    expect(conn.isAuthRejected()).toBe(false)
+
+    sse.close(conn)
+  })
+
+  it('should reconnect right away if the access token changed while checking the credentials', async () => {
+    const pendingFetch = Promise.withResolvers<{ status: number }>()
+    global.fetch = vi.fn().mockReturnValue(pendingFetch.promise)
+    const conn = sse.connect(
+      '/rest/events',
+      [],
+      () => {},
+      () => {}
+    )
+    const instances = getInstances()
+    const es1 = instances[0]
+
+    es1.readyState = 2
+    es1.onerror({} as Event)
+    // The token is refreshed before the server rejects the old one, so the listener finds no rejected connection
+    setAccessToken('refreshed-token')
+    expect(instances.length).toBe(1)
+    pendingFetch.resolve({ status: 401 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(instances.length).toBe(2)
+    expect(instances[1].options.headers.Authorization).toBe('Bearer refreshed-token')
+    expect(conn.isAuthRejected()).toBe(false)
+
+    sse.close(conn)
+  })
+
+  it('should not retry a closed connection when the access token changes', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ status: 401 })
+    const conn = sse.connect(
+      '/rest/events',
+      [],
+      () => {},
+      () => {}
+    )
+    const instances = getInstances()
+    instances[0].readyState = 2
+    instances[0].onerror({} as Event)
+    await vi.advanceTimersByTimeAsync(0)
+    sse.close(conn)
+
+    setAccessToken('refreshed-token')
     expect(instances.length).toBe(1)
   })
 })
