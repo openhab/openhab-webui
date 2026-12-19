@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance } from 'vue'
 import { f7 } from 'framework7-vue'
+import { hasHost } from '@/js/host-bridge/bridge'
 import { useUserStore } from '@/js/stores/useUserStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
@@ -54,9 +55,13 @@ const logIconVisible = computed(() => {
   return userStore.isAdmin() && !isOnLogViewerPage.value
 })
 
+// The iOS and Android apps have their own notification list, so the bell stays out of their WebView
+const inApp = hasHost() || !!window.OHApp
+
 const notificationsIconVisible = computed(() => {
   const p = (runtimeStore.pagePath || '').replace(/\?.*$/, '')
   return (
+    !inApp &&
     userStore.isAdmin() &&
     !uiOptionsStore.hideNotificationsIcon &&
     !!runtimeStore.apiEndpoint('notifications') &&
