@@ -10,67 +10,18 @@
         :disable-button-text="null"
         @searchbar:search="onSearch"
         @searchbar:clear="clearSearch" />
-      <div class="advanced-filter-container" @keydown.esc="closeAdvancedDropdown">
-        <div
-          v-if="hasAdvanced"
-          class="advanced-split-chip"
-          :class="{
-            'is-active': advancedMode !== 'hidden',
-            'is-filled': advancedMode === 'all'
-          }">
-          <button type="button" class="chip-label-btn" @click="toggleAdvancedMode">Advanced</button>
-          <button
-            ref="dropdownTrigger"
-            type="button"
-            class="dropdown-trigger"
-            aria-label="Filter options"
-            aria-haspopup="true"
-            :aria-expanded="isDropdownOpen"
-            @click.stop="isDropdownOpen = !isDropdownOpen">
-            <f7-icon ios="f7:chevron_down" md="material:arrow_drop_down" aurora="f7:chevron_down" size="14" />
-          </button>
-        </div>
-
-        <div v-if="isDropdownOpen" class="dropdown-backdrop" @click="isDropdownOpen = false"></div>
-
-        <div v-if="isDropdownOpen" class="advanced-dropdown-menu">
-          <f7-list list-strong inset-ios class="no-margin no-hairlines">
-            <f7-list-item
-              :title="`Modified only (${advancedNonDefaultCount})`"
-              link
-              no-chevron
-              :disabled="advancedNonDefaultCount === 0"
-              :class="{ 'selected-item': advancedMode === 'modified' }"
-              @click="setAdvancedMode('modified')">
-              <template #media>
-                <span class="selection-dot" :style="{ opacity: advancedMode === 'modified' ? 1 : 0 }" />
-              </template>
-            </f7-list-item>
-
-            <f7-list-item
-              title="Show all"
-              link
-              no-chevron
-              :class="{ 'selected-item': advancedMode === 'all' }"
-              @click="setAdvancedMode('all')">
-              <template #media>
-                <span class="selection-dot" :style="{ opacity: advancedMode === 'all' ? 1 : 0 }" />
-              </template>
-            </f7-list-item>
-
-            <f7-list-item
-              title="Hide all"
-              link
-              no-chevron
-              :class="{ 'selected-item': advancedMode === 'hidden' }"
-              @click="setAdvancedMode('hidden')">
-              <template #media>
-                <span class="selection-dot" :style="{ opacity: advancedMode === 'hidden' ? 1 : 0 }" />
-              </template>
-            </f7-list-item>
-          </f7-list>
-        </div>
-      </div>
+      <split-button
+        v-if="hasAdvanced"
+        class="advanced-filter-container"
+        chip
+        label="Advanced"
+        :items="advancedMenuItems"
+        :selected-value="advancedMode"
+        :outlined="advancedMode !== 'hidden'"
+        :filled="advancedMode === 'all'"
+        dropdown-aria-label="Filter options"
+        @action="toggleAdvancedMode"
+        @select="setAdvancedMode" />
     </div>
 
     <group-box v-if="searchQuery && !filteredDisplayedParameters.length" class="text-color-gray">
@@ -152,97 +103,7 @@
     margin 0
 
   .advanced-filter-container
-    position relative
-    display flex
-    align-items center
     margin-left auto
-
-    .advanced-split-chip
-      display inline-flex
-      align-items stretch
-      height 32px
-      border-radius 16px
-      border 1px solid var(--f7-chip-border-color, rgba(255, 255, 255, 0.2))
-      background-color var(--f7-chip-bg-color, rgba(0, 0, 0, 0.06))
-      color var(--f7-text-color, inherit)
-      overflow hidden
-      user-select none
-      transition background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease
-
-      &.is-active
-        border-color var(--f7-theme-color-alt, #2196f3)
-
-      &.is-filled
-        background-color var(--f7-theme-color-alt, #2196f3)
-        color #ffffff
-
-      .chip-label-btn,
-      .dropdown-trigger
-        appearance none
-        background transparent
-        border none
-        color inherit
-        font-family inherit
-        font-size 13px
-        font-weight 500
-        line-height 1
-        padding 0
-        margin 0
-        cursor pointer
-        display inline-flex
-        align-items center
-        justify-content center
-        transition background-color 0.15s ease
-
-        &:hover
-          background-color color-mix(unquote('in') srgb, currentColor 12%, transparent)
-
-      .chip-label-btn
-        padding 0 8px 0 12px
-
-      .dropdown-trigger
-        padding 0 8px
-        border-left 1px solid color-mix(unquote('in') srgb, currentColor 35%, transparent)
-
-    .dropdown-backdrop
-      position fixed
-      top 0
-      left 0
-      width 100vw
-      height 100vh
-      z-index 400
-      background transparent
-
-    .advanced-dropdown-menu
-      position absolute
-      top calc(100% + 6px)
-      right 0
-      z-index 500
-      min-width 180px
-      background var(--f7-popover-bg-color, var(--f7-card-bg-color))
-      box-shadow 0 4px 20px rgba(0, 0, 0, 0.15)
-      border-radius var(--f7-card-border-radius, 10px)
-      overflow hidden
-
-      .list .item-title
-        font-size 14px
-
-      .selected-item
-        color var(--f7-theme-color-alt, #2196f3)
-        background-color color-mix(unquote('in') srgb, var(--f7-theme-color-alt, #2196f3) 8%, transparent)
-
-      .item-media
-        min-width 0 !important
-        padding 0 !important
-        margin-right 2px !important
-        justify-content center
-
-      .selection-dot
-        width 6px
-        height 6px
-        border-radius 50%
-        background-color var(--f7-theme-color-alt, #2196f3)
-        transition opacity 0.15s ease
 
 .parameter-group
   padding-right 0 !important
@@ -261,6 +122,7 @@
 import { actionParams } from '@/assets/definitions/widgets/actions'
 import { defineAsyncComponent } from 'vue'
 import { f7 } from 'framework7-vue'
+import SplitButton from '@/components/util/split-button.vue'
 
 export default {
   props: {
@@ -283,12 +145,12 @@ export default {
   },
   emits: ['updated'],
   components: {
-    'config-parameter': defineAsyncComponent(() => import('./config-parameter.vue'))
+    'config-parameter': defineAsyncComponent(() => import('./config-parameter.vue')),
+    'split-button': SplitButton
   },
   data() {
     return {
       userAdvancedMode: null, // null = smart default based on modified count
-      isDropdownOpen: false,
       searchQuery: '',
       // Keeps advanced fields visible while editing—even if reverted back to default values—
       // to prevent Vue from unmounting the field out from under the user's cursor.
@@ -296,6 +158,13 @@ export default {
     }
   },
   computed: {
+    advancedMenuItems() {
+      return [
+        { value: 'modified', title: `Modified only (${this.advancedNonDefaultCount})`, disabled: this.advancedNonDefaultCount === 0 },
+        { value: 'all', title: 'Show all' },
+        { value: 'hidden', title: 'Hide all' }
+      ]
+    },
     configurationWithDefaults() {
       const conf = Object.assign({}, this.configuration)
       this.parameters.forEach((p) => {
@@ -385,14 +254,7 @@ export default {
     },
     setAdvancedMode(newMode) {
       this.userAdvancedMode = newMode
-      this.isDropdownOpen = false
       this.retainedKeys = []
-    },
-    closeAdvancedDropdown(event) {
-      if (!this.isDropdownOpen) return
-      this.isDropdownOpen = false
-      event.stopPropagation()
-      this.$refs.dropdownTrigger?.blur()
     },
     onSearch(searchbar, query) {
       this.searchQuery = (query || '').trim()
