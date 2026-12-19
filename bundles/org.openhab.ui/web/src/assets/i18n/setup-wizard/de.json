@@ -11,6 +11,7 @@
   "setupwizard.restartSetup": "Einrichtung neu starten",
   "setupwizard.beginSetup": "Setup starten",
   "setupwizard.skipSetup": "Überspringe Setup",
+  "setupwizard.steps": "Schritte",
   "setupwizard.skipSetup.confirm.title": "Überspringe Setup",
   "setupwizard.skipSetup.confirm.message": "Bist Du sicher? Der Setupassistent spart Dir Zeit, indem einige grundlegende Einstellungen gemacht werden. Du solltest nur überspringen wählen, wenn Du Dir absolut sicher bist.",
   "setupwizard.intro.title": "Einführung",
