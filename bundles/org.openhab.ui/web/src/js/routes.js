@@ -72,6 +72,7 @@ const BlocksEditPage = () => import('@/pages/developer/blocks/blocks-edit.vue')
 const SemanticsEditPage = () => import('@/pages/developer/semantics/semantic-tags-edit.vue')
 const ApiExplorerPage = () => import('@/pages/developer/api-explorer.vue')
 const LogViewerPage = () => import('@/pages/developer/log-viewer/log-viewer-page.vue')
+const NotificationsPage = () => import('@/pages/developer/notifications/notifications-page.vue')
 
 const SetupWizardPage = () => import('@/pages/wizards/setup-wizard.vue')
 
@@ -631,6 +632,11 @@ export default [
         options: {
           animate: false
         }
+      },
+      {
+        path: 'notifications/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(NotificationsPage)
       }
     ]
   },
