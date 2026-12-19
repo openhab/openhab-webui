@@ -95,6 +95,10 @@
           <span>{{ t('about.miscellaneous.theme.hideChatMenu') }}</span>
           <f7-toggle v-model:checked="hideChatMenu" />
         </f7-list-item>
+        <f7-list-item v-show="userStore.isAdmin() && runtimeStore.apiEndpoint('notifications')">
+          <span>{{ t('about.miscellaneous.theme.hideNotificationsIcon') }}</span>
+          <f7-toggle v-model:checked="hideNotificationsIcon" />
+        </f7-list-item>
         <f7-list-item>
           <span>{{ t('about.miscellaneous.home.disableCardExpansionAnimation') }}</span>
           <f7-toggle v-model:checked="disableExpandableCardAnimation" />
@@ -302,6 +306,7 @@ import { loadLocaleMessages } from '@/js/i18n'
 import { useI18n } from 'vue-i18n'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { useUserStore } from '@/js/stores/useUserStore'
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { BUILTIN_WAKE_WORDS, NONE_WAKE_WORD, CUSTOM_WAKE_WORD } from '@/js/voice/wakeword/wake-words'
 
@@ -349,7 +354,7 @@ export default {
       const getUserMediaSupported = !!(window.navigator && window.navigator.mediaDevices && window.navigator.mediaDevices.getUserMedia)
       return getUserMediaSupported && !!window.AudioContext && !!window.crypto
     },
-    ...mapStores(useRuntimeStore, useUIOptionsStore),
+    ...mapStores(useRuntimeStore, useUIOptionsStore, useUserStore),
     ...mapWritableState(useUIOptionsStore, [
       'disableLeftPanelSwipe',
       'disablePageTransitionAnimation',
@@ -359,6 +364,7 @@ export default {
       'homeBackground',
       'hideChatInput',
       'hideChatMenu',
+      'hideNotificationsIcon',
       'disableExpandableCardAnimation',
       'webAudio',
       'dialogEnabled',
