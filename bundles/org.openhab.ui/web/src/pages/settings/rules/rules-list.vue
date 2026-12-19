@@ -214,103 +214,16 @@
       </f7-fab>
     </template>
 
-    <f7-popup v-model:opened="copyPopupOpened" class="copy-definition-popup" backdrop closeOnEscape>
-      <div class="popup-content-wrapper page-content">
-        <f7-block-title>Copy Rule File Definition</f7-block-title>
-        <f7-block>
-          <p>Select the format to copy to clipboard</p>
-          <div class="button-stack">
-            <f7-button
-              fill
-              large
-              :color="canCopyToDSL ? 'teal' : 'red'"
-              :tooltip="canCopyToDSL ? 'Copy DSL to clipboard' : showDslErrors ? 'Hide DSL errors' : 'Show DSL errors'"
-              @click="exportDslClicked">
-              DSL{{ canCopyToDSL ? '' : showDslErrors ? ' ▲' : ' ▼' }}
-            </f7-button>
-            <f7-block v-if="!canCopyToDSL && showDslErrors" inset class="dsl-errors">
-              <f7-block-title small>DSL problems:</f7-block-title>
-              <f7-list>
-                <f7-list-item v-for="(line, idx) in dslCopyErrors" :key="idx">
-                  {{ line }}
-                </f7-list-item>
-              </f7-list>
-              <f7-button
-                v-if="dslCopyOk?.length"
-                fill
-                tooltip="Exclude rules that cannot be expressed using DSL"
-                @click="deselectIncompatibleDsl">
-                Deselect Incompatible
-              </f7-button>
-            </f7-block>
-            <f7-button
-              fill
-              large
-              :color="canCopyToYAML ? 'blue' : 'red'"
-              :tooltip="
-                canCopyToYAML
-                  ? showYamlExportOptions
-                    ? 'Hide YAML options'
-                    : 'Show YAML options'
-                  : showYamlErrors
-                    ? 'Hide YAML errors'
-                    : 'Show YAML errors'
-              "
-              @click="exportYamlClicked">
-              YAML{{ (canCopyToYAML && showYamlExportOptions) || (!canCopyToYAML && showYamlErrors) ? ' ▲' : ' ▼' }}
-            </f7-button>
-            <div v-if="canCopyToYAML && showYamlExportOptions" class="yaml-sub-menu">
-              <f7-button
-                fill
-                color="blue"
-                tooltip="Copy YAML, where empty collections and normally irrelevant elements are omitted, to clipboard"
-                @click="copyRuleDefinitionsToClipboard('YAML', serializationOptions.NORMAL)">
-                Normal
-              </f7-button>
-              <f7-button
-                fill
-                color="blue"
-                tooltip="Copy YAML, where empty collections and normally irrelevant elements are included, to clipboard"
-                @click="copyRuleDefinitionsToClipboard('YAML', serializationOptions.ALL)">
-                With All Details
-              </f7-button>
-              <f7-button
-                v-if="yamlCopyCanStub"
-                fill
-                color="blue"
-                tooltip="Copy YAML, where only templates and configured template parameters are included, to clipboard"
-                @click="copyRuleDefinitionsToClipboard('YAML', serializationOptions.STUB)">
-                Rule Stub Only
-              </f7-button>
-              <f7-button
-                v-if="yamlCopyCanStrip"
-                fill
-                color="blue"
-                tooltip="Copy YAML, where templates and configured parameters are removed, resulting in identical but fully independent rules, to clipboard"
-                @click="copyRuleDefinitionsToClipboard('YAML', serializationOptions.STRIPPED)">
-                Stripped Of Template
-              </f7-button>
-            </div>
-            <f7-block v-if="!canCopyToYAML && showYamlErrors" inset class="yaml-errors">
-              <f7-block-title small>YAML problems:</f7-block-title>
-              <f7-list>
-                <f7-list-item v-for="(line, idx) in yamlCopyErrors" :key="idx">
-                  {{ line }}
-                </f7-list-item>
-              </f7-list>
-              <f7-button
-                v-if="yamlCopyOk?.length"
-                fill
-                tooltip="Exclude rules that cannot be expressed using YAML"
-                @click="deselectIncompatibleYaml">
-                Deselect Incompatible
-              </f7-button>
-            </f7-block>
-            <f7-button fill large @click="copyPopupOpened = false" color="gray">Cancel</f7-button>
-          </div>
-        </f7-block>
-      </div>
-    </f7-popup>
+    <copy-definition-popup
+      v-model:opened="copyPopupOpened"
+      :can-dsl="canCopyToDSL"
+      :dsl-tooltip="canCopyToDSL ? 'Copy DSL to clipboard' : 'Unable to copy as DSL:\n\n' + dslCopyErrorTooltip"
+      :can-yaml="canCopyToYAML"
+      :yaml-tooltip="canCopyToYAML ? 'Copy YAML to clipboard' : 'Unable to copy as YAML:\n\n' + yamlCopyErrorTooltip"
+      :yaml-items="yamlExportItems"
+      @export-dsl="exportDslClicked"
+      @export-yaml="exportYamlClicked"
+      @select-yaml="selectYamlExportOption" />
   </f7-page>
 </template>
 
@@ -326,52 +239,6 @@
       a
         color var(--f7-toolbar-link-color, var(--f7-bars-link-color, var(--f7-theme-color)))
         font-size var(--f7-tabbar-label-font-size)
-
-.dark
-  .popup
-    &.copy-definition-popup
-      .yaml-sub-menu
-        background #fff3
-
-.popup
-  &.copy-definition-popup
-    @media (--media-SM-up) and (min-height: 630px)
-      width 90%
-      max-width 450px
-      height auto
-      max-height 80vh
-      top 50%
-      left 50%
-      overflow-y auto
-      margin 0
-      transition-property transform, margin-left, top
-      .block-title
-        font-size calc(var(--f7-block-title-font-size) + 3px)
-      &.modal-in
-        transform translate3d(-50%, -50%, 0)
-
-    .button-stack
-      display flex
-      flex-direction column
-      gap 10px
-
-    .yaml-sub-menu
-      display flex
-      flex-direction column
-      gap 8px
-      padding 10px
-      background #0001
-      .block-title
-        font-size var(--f7-block-title-font-size)
-
-    .yaml-errors, .dsl-errors
-      padding-block-start calc(var(--f7-block-padding-vertical) / 2)
-      background var(--f7-page-bg-color)
-      margin-top 0
-      margin-bottom 0
-
-      .block-title
-        font-size var(--f7-block-title-font-size)
 </style>
 
 <script>
@@ -394,6 +261,8 @@ import { plural } from '@/js/openhab/utils'
 
 import ListSelectionActions from '@/components/list/list-selection-actions.vue'
 import ListSelectionActionLink from '@/components/list/list-selection-action-link.vue'
+import CopyDefinitionPopup from '@/components/rule/copy-definition-popup.vue'
+import { getRuleYamlExportItems, RULE_SERIALIZATION_OPTIONS } from '@/components/rule/rule-file-definition'
 
 import OhSearchbar from '@/pages/oh-searchbar.vue'
 import * as api from '@/api'
@@ -410,7 +279,8 @@ export default {
     EmptyStatePlaceholder,
     OhSearchbar,
     ListSelectionActions,
-    ListSelectionActionLink
+    ListSelectionActionLink,
+    CopyDefinitionPopup
   },
   setup(props) {
     const rules = shallowRef([])
@@ -424,13 +294,6 @@ export default {
     function displayedTags(rule) {
       return rule.tags.filter((t) => t !== 'Script' && t !== 'Scene')
     }
-
-    const serializationOptions = Object.freeze({
-      NORMAL: 'Normal',
-      ALL: 'Include all',
-      STUB: 'Stub only',
-      STRIPPED: 'Strip template'
-    })
 
     const filtersDefinitions = {
       is: {
@@ -493,7 +356,6 @@ export default {
       isRuleStatusDisabled,
       displayedTags,
       ohSearchbarRef,
-      serializationOptions,
       filtersDefinitions,
       search,
       selection,
@@ -514,11 +376,8 @@ export default {
       templates: [],
 
       copyPopupOpened: false,
-      showYamlExportOptions: false,
       yamlCopyCanStub: false,
       yamlCopyCanStrip: false,
-      showYamlErrors: false,
-      showDslErrors: false,
       yamlCopyOk: [],
       dslCopyOk: [],
       yamlCopyErrors: [],
@@ -567,6 +426,16 @@ export default {
     },
     canCopyToDSL() {
       return this.dslCopyOk?.length && !this.dslCopyErrors?.length
+    },
+    yamlExportItems() {
+      if (!this.canCopyToYAML) return []
+      return getRuleYamlExportItems(this.yamlCopyCanStub, this.yamlCopyCanStrip)
+    },
+    dslCopyErrorTooltip() {
+      return this.dslCopyErrors.join('\n')
+    },
+    yamlCopyErrorTooltip() {
+      return this.yamlCopyErrors.join('\n')
     }
   },
   methods: {
@@ -875,16 +744,15 @@ export default {
     exportDslClicked() {
       if (this.canCopyToDSL) {
         this.copyRuleDefinitionsToClipboard('DSL')
-      } else {
-        this.showDslErrors = !this.showDslErrors
       }
     },
     exportYamlClicked() {
       if (this.canCopyToYAML) {
-        this.showYamlExportOptions = !this.showYamlExportOptions
-      } else {
-        this.showYamlErrors = !this.showYamlErrors
+        this.copyRuleDefinitionsToClipboard('YAML', RULE_SERIALIZATION_OPTIONS.NORMAL)
       }
+    },
+    selectYamlExportOption(value) {
+      this.copyRuleDefinitionsToClipboard('YAML', value)
     },
     copyRuleDefinitionsToClipboard(type, serializationOption) {
       if (this.selection.selected.size === 0) {
