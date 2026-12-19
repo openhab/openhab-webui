@@ -148,6 +148,8 @@
         <f7-icon ios="f7:close" md="material:close" aurora="f7:close" />
       </f7-fab>
     </template>
+
+    <inbox-entry-popup ref="inboxEntryPopup" :f7router :things="things" />
   </f7-page>
 </template>
 
@@ -177,25 +179,25 @@
 import { nextTick, shallowRef, reactive, ref, computed } from 'vue'
 import { f7, theme } from 'framework7-vue'
 
-import ThingInboxMixin from '@/pages/settings/things/thing-inbox-mixin'
 import EmptyStatePlaceholder from '@/components/empty-state-placeholder.vue'
 import { showToast } from '@/js/dialog-promises'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 
 import ListSelectionActions from '@/components/list/list-selection-actions.vue'
 import ListSelectionActionLink from '@/components/list/list-selection-action-link.vue'
+import InboxEntryPopup from '@/components/thing/inbox-entry-popup.vue'
 
 import { useSelection } from '@/components/useSelection'
 
 export default {
-  mixins: [ThingInboxMixin],
   props: {
     f7router: Object
   },
   components: {
     EmptyStatePlaceholder,
     ListSelectionActions,
-    ListSelectionActionLink
+    ListSelectionActionLink,
+    InboxEntryPopup
   },
   setup() {
     const inbox = shallowRef([])
@@ -340,31 +342,8 @@ export default {
       if (this.selection.selectionMode) {
         this.selection.toggleItemSelection(thing.thingUID)
       } else {
-        this.openEntryActions(thing)
+        this.$refs.inboxEntryPopup.openEntryActions(thing, this.load)
       }
-    },
-    openEntryActions(thing) {
-      let ignored = thing.flag === 'IGNORED'
-      let actions = f7.actions.create({
-        convertToPopover: true,
-        closeOnEscape: true,
-        buttons: [
-          [
-            {
-              text: thing.label,
-              label: true
-            }
-          ],
-          [
-            this.entryActionsAddAsThingButton(thing, this.load),
-            this.entryActionsCopyThingDefinitionButton(thing),
-            this.entryActionsIgnoreButton(thing, this.load, ignored)
-          ],
-          [this.entryActionsRemoveButton(thing, this.load)]
-        ]
-      })
-
-      actions.open()
     },
     changeIgnored() {
       setTimeout(() => {
