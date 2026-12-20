@@ -71,14 +71,44 @@
     <bnd.version>7.5.0</bnd.version>
     <bouncycastle.version>1.87</bouncycastle.version>
     <eea.version>2.4.0</eea.version>
-    <karaf.version>4.5.0</karaf.version>
-    <karaf.maven.plugin.version>4.5.0</karaf.maven.plugin.version>
+    <karaf.version>4.5.1</karaf.version>
+    <karaf.maven.plugin.version>4.5.1</karaf.maven.plugin.version>
     <ohc.version>5.4.0-SNAPSHOT</ohc.version>
     <sat.version>0.18.0</sat.version>
     <spotless.version>3.11.0</spotless.version>
     <spotless.eclipse.version>4.41</spotless.eclipse.version>
     <spotless.eclipse.wtp.version>4.21.0</spotless.eclipse.wtp.version>
   </properties>
+
+  <repositories>
+    <!-- Required for Karaf ${karaf.version} while the release vote is running. Remove once it is released. -->
+    <repository>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+      <id>apache-karaf-staging-1225</id>
+      <name>Apache Karaf Staging Repository</name>
+      <url>https://repository.apache.org/content/repositories/orgapachekaraf-1225/</url>
+    </repository>
+  </repositories>
+
+  <pluginRepositories>
+    <!-- Required for karaf-maven-plugin ${karaf.maven.plugin.version}, see the repository comment above. -->
+    <pluginRepository>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+      <id>apache-karaf-staging-1225</id>
+      <name>Apache Karaf Staging Repository</name>
+      <url>https://repository.apache.org/content/repositories/orgapachekaraf-1225/</url>
+    </pluginRepository>
+  </pluginRepositories>
 
   <build>
     <pluginManagement>
