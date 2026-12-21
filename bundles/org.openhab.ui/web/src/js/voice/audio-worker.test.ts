@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AudioWorker, { type SinkContext, takeWholeSamples } from './audio-worker'
 import { WorkerInCmd, WorkerOutCmd } from './types'
+import { Resampler } from './wakeword/resampler'
 
 /** A packet as the server sends it: stream id, sample rate, bit depth and channels, then the audio. */
 function packet(bitDepth: number, data: number[]): ArrayBuffer {
@@ -58,6 +59,17 @@ describe('AudioWorker sink', () => {
   })
 })
 
+/** One second of a 1 kHz tone at 48 kHz, in the 128 sample chunks of an audio worklet. */
+function tone(): Float32Array[] {
+  const samples = Float32Array.from({ length: 48000 }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * i) / 48000))
+  return Array.from({ length: samples.length / 128 }, (_, i) => samples.slice(i * 128, (i + 1) * 128))
+}
+
+/** The samples of int16 audio packets. */
+function decode(packets: ArrayBuffer[]): number[] {
+  return packets.flatMap((packet) => Array.from(new Int16Array(packet, 8), (sample) => (sample < 0 ? sample / 0x8000 : sample / 0x7fff)))
+}
+
 /** Records the sockets the worker opens, and lets a test open and close them as the server would. */
 class FakeWebSocket {
   static opened: FakeWebSocket[] = []
@@ -66,6 +78,7 @@ class FakeWebSocket {
   readonly CLOSING = 2
   readonly CLOSED = 3
   readyState = this.CONNECTING
+  readonly sent: unknown[] = []
   private readonly listeners = new Map<string, (ev: unknown) => void>()
 
   constructor() {
@@ -76,7 +89,9 @@ class FakeWebSocket {
     this.listeners.set(type, listener)
   }
 
-  send() {}
+  send(data: unknown) {
+    this.sent.push(data)
+  }
 
   close() {
     this.readyState = this.CLOSING
@@ -98,6 +113,14 @@ describe('AudioWorker connection', () => {
   let worker: AudioWorker
 
   const command = async (cmd: WorkerInCmd) => worker.onMainThreadCommand({ origin: '', data: { cmd } } as MessageEvent)
+
+  /** Sends the chunks through a new source port and returns the audio packets the socket got. */
+  const stream = async (chunks: Float32Array[]) => {
+    const port: { onmessage?: (ev: MessageEvent) => void; start(): void; close(): void } = { start() {}, close() {} }
+    await worker.onMainThreadCommand({ origin: '', data: { cmd: WorkerInCmd.SOURCE_PORT, port } } as MessageEvent)
+    chunks.forEach((chunk) => port.onmessage!({ data: chunk } as MessageEvent))
+    return FakeWebSocket.opened[0].sent.splice(0).filter((data): data is ArrayBuffer => data instanceof ArrayBuffer)
+  }
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -127,6 +150,26 @@ describe('AudioWorker connection', () => {
     vi.advanceTimersByTime(5000)
     expect(messages).toContainEqual({ cmd: WorkerOutCmd.OFFLINE, replaced: true })
     expect(FakeWebSocket.opened).toHaveLength(1)
+  })
+
+  it('sends 48 kHz microphone audio at 16 kHz', async () => {
+    ;(worker as unknown as { sampleRate: number }).sampleRate = 48000
+    const chunks = tone()
+    const packets = await stream(chunks)
+
+    expect(new Set(packets.map((packet) => new DataView(packet).getInt32(2, true)))).toEqual(new Set([16000]))
+    const resampler = new Resampler(48000)
+    const expected = chunks.flatMap((chunk) => Array.from(resampler.process(chunk)))
+    const sent = decode(packets)
+    expect(sent).toHaveLength(expected.length)
+    // int16 is off by less than one step
+    expect(Math.max(...sent.map((sample, i) => Math.abs(sample - expected[i])))).toBeLessThanOrEqual(1 / 0x7fff)
+  })
+
+  it('starts each stream with a new resampler', async () => {
+    ;(worker as unknown as { sampleRate: number }).sampleRate = 48000
+    const first = decode(await stream(tone()))
+    expect(decode(await stream(tone()))).toEqual(first)
   })
 
   it('does not open a second connection while connected', async () => {

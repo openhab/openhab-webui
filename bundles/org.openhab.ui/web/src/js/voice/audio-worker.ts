@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import { WebSocketInCmd, WebSocketOutCmd, type WebSocketOutMessage, WorkerInCmd, WorkerOutCmd, type WorkerOutMessage } from './types.ts'
+import { OUTPUT_SAMPLE_RATE, Resampler } from './wakeword/resampler.ts'
 
 /* oxlint-disable typescript/no-unsafe-member-access */
 /* oxlint-disable typescript/no-unsafe-argument */
@@ -119,7 +120,9 @@ export default class AudioWorker {
           this.sourcePort?.close()
           this.sourcePort = listenData.port
           if (this.sourcePort) {
-            this.sourcePort.onmessage = (ev) => this.handleSourceAudioBuffer(ev.data)
+            // Each stream gets its own resampler. A shared one would carry samples over from the last stream.
+            const resampler = new Resampler(this.sampleRate)
+            this.sourcePort.onmessage = (ev) => this.handleSourceAudioBuffer(resampler.process(ev.data))
             this.sourcePort.start()
           }
           this.postToMainThread(WorkerOutCmd.SOURCE_READY)
@@ -330,13 +333,16 @@ export default class AudioWorker {
   }
 
   /**
-   * Sends audio though a {@link WebSocket} after encode it as a int 16 lower-endian buffer.
+   * Sends 16 kHz audio through a {@link WebSocket} after encoding it as a 16-bit little-endian buffer.
    * Prepends the audio data with a header that contains the identity and format.
+   * The server's audio source runs at 16 kHz. Sending that rate skips its conversion.
+   *
+   * @param buffer mono samples at 16 kHz
    */
   handleSourceAudioBuffer(buffer: Float32Array) {
     if (this.socket && this.socket.readyState === this.socket.OPEN) {
       if (!this.sourcePacketHeader) {
-        this.sourcePacketHeader = generateAudioPacketHeader(this.sampleRate, 16, 1)
+        this.sourcePacketHeader = generateAudioPacketHeader(OUTPUT_SAMPLE_RATE, 16, 1)
       }
       const audioChunk = audioToInt16Buffer(buffer)
       let audioPacketByteArray = new Uint8Array(this.sourcePacketHeader.byteLength + audioChunk.byteLength)
