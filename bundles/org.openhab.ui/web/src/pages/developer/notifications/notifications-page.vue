@@ -73,7 +73,7 @@
                         <f7-badge v-if="n.hiddenAt" color="gray">{{ t('notifications.hidden') }}</f7-badge>
                       </div>
                     </div>
-                    <notification-media v-if="n.mediaStatus === 'stored'" :id="n.id" :alt="n.title || n.message" @open="open(n)" />
+                    <notification-media v-if="isPicture(n)" :id="n.id" :alt="n.title || n.message" @open="open(n)" />
                   </div>
                 </template>
               </f7-list-item>
@@ -97,7 +97,7 @@
           </f7-nav-right>
         </f7-navbar>
         <f7-block>
-          <notification-media v-if="selected.mediaStatus === 'stored'" :id="selected.id" :alt="selected.title || selected.message" full />
+          <notification-media v-if="isPicture(selected)" :id="selected.id" :alt="selected.title || selected.message" full />
           <p class="notification-detail-message">{{ selected.message }}</p>
         </f7-block>
         <f7-list>
@@ -197,6 +197,7 @@ interface NotificationEntry {
   sent: boolean
   reason?: string
   mediaStatus: string
+  mediaType?: string
   mediaSize?: number
   mediaError?: string
   hiddenAt?: number
@@ -348,6 +349,13 @@ function formatSize(bytes: number): string {
 
 function iconOf(n: NotificationEntry): string {
   return n.icon && n.icon !== 'none' ? n.icon : 'f7:bell_fill'
+}
+
+// the server only serves these as pictures, anything else as a download
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+
+function isPicture(n: NotificationEntry) {
+  return n.mediaStatus === 'stored' && PICTURE_TYPES.includes(n.mediaType ?? '')
 }
 
 function mediaLine(n: NotificationEntry): string {
