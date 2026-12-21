@@ -1,5 +1,11 @@
 <template>
-  <f7-page name="notifications" class="notifications-page" ptr @ptr:refresh="onPullRefresh" @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut">
+  <f7-page
+    name="notifications"
+    class="notifications-page"
+    ptr
+    @ptr:refresh="onPullRefresh"
+    @page:afterin="onPageAfterIn"
+    @page:beforeout="onPageBeforeOut">
     <f7-navbar>
       <oh-nav-content :title="t('notifications.title')" :back-link="$t('sidebar.developerTools')" back-link-url="/developer/" :f7router />
       <f7-subnavbar v-show="initSearchbar" :inner="false">
@@ -68,7 +74,9 @@
                       <div class="notification-badges">
                         <f7-badge v-if="n.tag" color="gray">{{ n.tag }}</f7-badge>
                         <f7-badge v-if="!n.sent" color="orange">{{ n.reason || t('notifications.notSent') }}</f7-badge>
-                        <f7-badge v-if="n.kind === 'user' && n.userId" color="blue">{{ t('notifications.toUser', { user: n.userId }) }}</f7-badge>
+                        <f7-badge v-if="n.kind === 'user' && n.userId" color="blue">{{
+                          t('notifications.toUser', { user: n.userId })
+                        }}</f7-badge>
                         <f7-badge v-if="n.kind === 'log'" color="gray">{{ t('notifications.log') }}</f7-badge>
                         <f7-badge v-if="n.hiddenAt" color="gray">{{ t('notifications.hidden') }}</f7-badge>
                       </div>
@@ -81,10 +89,19 @@
           </f7-list>
         </group-box>
         <p v-if="search.filteredList.length > renderLimit" class="text-align-center">
-          <f7-button outline round class="display-inline-block" @click="renderLimit += PAGE_SIZE">{{ t('notifications.showMore') }}</f7-button>
+          <f7-button outline round class="display-inline-block" @click="renderLimit += PAGE_SIZE">{{
+            t('notifications.showMore')
+          }}</f7-button>
         </p>
         <f7-block-footer class="text-align-center">
-          {{ t('notifications.footer', { count: summary.stored, size: formatSize(summary.mediaBytes), days: summary.days, mediaDays: summary.mediaDays }) }}
+          {{
+            t('notifications.footer', {
+              count: summary.stored,
+              size: formatSize(summary.mediaBytes),
+              days: summary.days,
+              mediaDays: summary.mediaDays
+            })
+          }}
         </f7-block-footer>
       </f7-col>
     </f7-block>
@@ -103,12 +120,21 @@
         <f7-list>
           <f7-list-item :title="t('notifications.details.time')" :after="formatDateTime(selected.timestamp)" />
           <f7-list-item v-if="selected.tag" :title="t('notifications.details.tag')" :after="selected.tag" />
-          <f7-list-item v-if="selected.kind === 'user' && selected.userId" :title="t('notifications.details.recipient')" :after="selected.userId" />
-          <f7-list-item v-if="!selected.sent" :title="t('notifications.details.reason')" :after="selected.reason || t('notifications.notSent')" />
+          <f7-list-item
+            v-if="selected.kind === 'user' && selected.userId"
+            :title="t('notifications.details.recipient')"
+            :after="selected.userId" />
+          <f7-list-item
+            v-if="!selected.sent"
+            :title="t('notifications.details.reason')"
+            :after="selected.reason || t('notifications.notSent')" />
           <f7-list-item v-if="selected.hiddenAt" :title="t('notifications.details.hidden')" :after="formatDateTime(selected.hiddenAt)" />
           <f7-list-item v-if="selected.referenceId" :title="t('notifications.details.reference')" :after="selected.referenceId" />
           <f7-list-item v-if="selected.onClickAction" :title="t('notifications.details.onClick')" :after="selected.onClickAction" />
-          <f7-list-item v-if="selected.actionButtons?.length" :title="t('notifications.details.buttons')" :after="selected.actionButtons.join(', ')" />
+          <f7-list-item
+            v-if="selected.actionButtons?.length"
+            :title="t('notifications.details.buttons')"
+            :after="selected.actionButtons.join(', ')" />
           <f7-list-item v-if="selected.mediaUrl" :title="t('notifications.details.media')" :after="mediaLine(selected)" />
         </f7-list>
         <f7-block>
@@ -273,7 +299,11 @@ const filtersDefinitions: Record<string, FilterDefinition> = {
   tag: { label: '', path: 'tag' },
   status: {
     label: '',
-    options: () => [t('notifications.filter.status.sent'), t('notifications.filter.status.notSent'), t('notifications.filter.status.hidden')],
+    options: () => [
+      t('notifications.filter.status.sent'),
+      t('notifications.filter.status.notSent'),
+      t('notifications.filter.status.hidden')
+    ],
     getFn: (n) => statusOf(n as NotificationEntry)
   },
   attachment: {
@@ -281,7 +311,9 @@ const filtersDefinitions: Record<string, FilterDefinition> = {
     options: () => [t('notifications.filter.attachment.with'), t('notifications.filter.attachment.without')],
     singleSelect: true,
     getFn: (n) =>
-      (n as NotificationEntry).mediaStatus === 'stored' ? t('notifications.filter.attachment.with') : t('notifications.filter.attachment.without')
+      (n as NotificationEntry).mediaStatus === 'stored'
+        ? t('notifications.filter.attachment.with')
+        : t('notifications.filter.attachment.without')
   },
   recipient: { label: '', getFn: (n) => recipientOf(n as NotificationEntry) }
 }
