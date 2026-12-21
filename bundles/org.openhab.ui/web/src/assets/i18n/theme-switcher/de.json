@@ -16,8 +16,11 @@
   "about.miscellaneous.home.background.standard": "Normal",
   "about.miscellaneous.home.background.white": "Weiß",
   "about.miscellaneous.home.hideChatInput": "Chat Eingabebox auf dem Startbildschirm nicht anzeigen",
+  "about.miscellaneous.theme.hideChatMenu": "Chat-Menü in der Seitenleiste ausblenden",
   "about.miscellaneous.home.disableCardExpansionAnimation": "Animation für Kartenerweiterung abschalten",
+  "about.miscellaneous.theme.disableLeftPanelSwipe": "Wischgeste für das linke Panel abschalten",
   "about.miscellaneous.theme.disablePageTransition": "Animation für Seitenübergänge abschalten",
+  "about.miscellaneous.theme.disableHideBarsOnScroll": "Ausblenden der Tabs beim Scrollen abschalten",
   "about.miscellaneous.webaudio.enable": "Unterstützung für Audioausgang über Web Audio im Browser aktivieren",
   "about.miscellaneous.commandItem.title": "Empfange UI-Befehle an ",
   "about.miscellaneous.commandItem.selectItem": "Item",
@@ -27,5 +30,11 @@
   "about.dialog.listeningItem": "Aufnahme aktiv (Listening Item)",
   "about.dialog.locationItem": "Standort (Location Item)",
   "about.dialog.connectOnWindowEvent": "Beim ersten Laden des Fensters automatisch starten",
-  "about.dialog.triggerOnConnect": "Beim ersten Klick aktivieren"
+  "about.dialog.triggerOnConnect": "Beim ersten Klick aktivieren",
+  "about.dialog.wakeWord": "Aktivierungswort",
+  "about.dialog.wakeWord.info": "Wird in diesem Browser erkannt und startet dann den Dialog. Benötigt Chrome 137, Firefox 131 oder Safari 18.4 oder neuer. Wird nach dem Neuladen der Seite wirksam.",
+  "about.dialog.wakeWord.none": "Keines, zum Sprechen klicken",
+  "about.dialog.wakeWord.custom": "Eigenes microWakeWord-Modell",
+  "about.dialog.wakeWordUrl": "URL des Modell-Manifests",
+  "about.dialog.wakeWordUrl.info": "Das JSON-Manifest eines microWakeWord-Modells der Version 2, zum Beispiel in $OPENHAB_CONF/html. Die zugehörige .tflite-Datei muss im selben Ordner liegen."
 }
