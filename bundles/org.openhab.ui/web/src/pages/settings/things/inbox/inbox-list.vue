@@ -290,7 +290,7 @@ export default {
     }
   },
   methods: {
-    load() {
+    load(onLoaded) {
       this.loading = true
       this.$oh.api.get('/rest/inbox?includeIgnored=true').then((data) => {
         this.inbox = data.sort((a, b) => a.label.localeCompare(b.label))
@@ -298,17 +298,17 @@ export default {
         this.loading = false
         nextTick(() => {
           if (this.$refs.listIndex) this.$refs.listIndex.update()
-          nextTick(() => {
-            if (this.$device.desktop && this.$refs.searchbar) {
-              this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
-            }
-          })
+          if (onLoaded) nextTick(onLoaded)
         })
         this.$oh.api.get('/rest/things?summary=true&staticDataOnly=true').then((things) => {
           this.things = things
           this.ready = true
         })
       })
+    },
+    focusSearchbar() {
+      if (!this.$device.desktop || !this.$refs.searchbar) return
+      this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
     },
     switchGroupOrder(groupBy) {
       this.groupBy = groupBy
@@ -323,7 +323,7 @@ export default {
       })
     },
     onPageAfterIn() {
-      this.load()
+      this.load(() => this.focusSearchbar())
       this.startEventSource()
     },
     startEventSource() {
