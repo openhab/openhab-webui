@@ -1,4 +1,4 @@
-name: Resolve itest dependencies
+name: Spotless apply
 
 on:
   schedule:
