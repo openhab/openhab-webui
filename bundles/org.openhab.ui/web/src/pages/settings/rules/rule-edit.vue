@@ -343,133 +343,20 @@
       </f7-tab>
     </f7-tabs>
 
-    <f7-popup v-model:opened="copyPopupOpened" class="copy-definition-popup" backdrop closeOnEscape>
-      <div class="popup-content-wrapper page-content">
-        <f7-block-title>Copy Rule File Definition</f7-block-title>
-        <f7-block>
-          <p>Select the format to copy to clipboard</p>
-          <div class="button-stack">
-            <f7-button
-              fill
-              large
-              :color="canDSL ? 'teal' : 'red'"
-              :tooltip="canDSL ? 'Copy DSL to clipboard' : showDslErrors ? 'Hide DSL errors' : 'Show DSL errors'"
-              @click="exportDslClicked">
-              DSL{{ canDSL ? '' : showDslErrors ? ' ▲' : ' ▼' }}
-            </f7-button>
-            <f7-block v-if="!canDSL && showDslErrors" inset class="dsl-errors">
-              <f7-block-title small>DSL problems:</f7-block-title>
-              {{ dslErrors }}
-            </f7-block>
-            <f7-button
-              fill
-              large
-              :color="canYAML ? 'blue' : 'red'"
-              :tooltip="
-                canYAML
-                  ? showYamlExportOptions
-                    ? 'Hide YAML options'
-                    : 'Show YAML options'
-                  : showYamlErrors
-                    ? 'Hide YAML errors'
-                    : 'Show YAML errors'
-              "
-              @click="exportYamlClicked">
-              YAML{{ (canYAML && showYamlExportOptions) || (!canYAML && showYamlErrors) ? ' ▲' : ' ▼' }}
-            </f7-button>
-            <div v-if="canYAML && showYamlExportOptions" class="yaml-sub-menu">
-              <f7-button
-                fill
-                color="blue"
-                tooltip="Copy YAML, where empty collections and normally irrelevant elements are omitted, to clipboard"
-                @click="copyRuleDefinitionToClipboard('YAML', serializationOptions.NORMAL)">
-                Normal
-              </f7-button>
-              <f7-button
-                fill
-                color="blue"
-                tooltip="Copy YAML, where empty collections and normally irrelevant elements are included, to clipboard"
-                @click="copyRuleDefinitionToClipboard('YAML', serializationOptions.ALL)">
-                With All Details
-              </f7-button>
-              <f7-button
-                v-if="rule.templateUID && Object.keys(rule.configuration).length > 0"
-                fill
-                color="blue"
-                tooltip="Copy YAML, where only the template and the configured template parameters are included, to clipboard"
-                @click="copyRuleDefinitionToClipboard('YAML', serializationOptions.STUB)">
-                Rule Stub Only
-              </f7-button>
-              <f7-button
-                v-if="rule.templateUID && rule.templateState === 'instantiated'"
-                fill
-                color="blue"
-                tooltip="Copy YAML, where the template and the configured parameters are removed, resulting in an identical but fully independent rule, to clipboard"
-                @click="copyRuleDefinitionToClipboard('YAML', serializationOptions.STRIPPED)">
-                Stripped Of Template
-              </f7-button>
-            </div>
-            <f7-block v-if="!canYAML && showYamlErrors" inset class="yaml-errors">
-              <f7-block-title small>YAML problems:</f7-block-title>
-              {{ yamlErrors }}
-            </f7-block>
-            <f7-button fill large @click="copyPopupOpened = false" color="gray">Cancel</f7-button>
-          </div>
-        </f7-block>
-      </div>
-    </f7-popup>
+    <copy-definition-popup
+      v-model:opened="copyPopupOpened"
+      :can-dsl="canDSL"
+      :dsl-tooltip="canDSL ? 'Copy DSL to clipboard' : 'Unable to copy as DSL:\n\n' + dslErrors"
+      :can-yaml="canYAML"
+      :yaml-tooltip="canYAML ? 'Copy YAML to clipboard' : 'Unable to copy as YAML:\n\n' + yamlErrors"
+      :yaml-items="yamlExportItems"
+      @export-dsl="exportDslClicked"
+      @export-yaml="exportYamlClicked"
+      @select-yaml="selectYamlExportOption" />
   </f7-page>
 </template>
 
 <style lang="stylus">
-.dark
-  .popup
-    &.copy-definition-popup
-      .yaml-sub-menu
-        background #fff3
-
-.popup
-  &.copy-definition-popup
-
-    @media (--media-SM-up) and (min-height: 630px)
-      width 90%
-      max-width 450px
-      height auto
-      max-height 80vh
-      top 50%
-      left 50%
-      overflow-y auto
-      margin 0
-      transition-property transform, margin-left, top
-      .block-title
-        font-size calc(var(--f7-block-title-font-size) + 3px)
-      &.modal-in
-        transform translate3d(-50%, -50%, 0)
-
-    .button-stack
-      display flex
-      flex-direction column
-      gap 10px
-
-    .yaml-sub-menu
-      display flex
-      flex-direction column
-      gap 8px
-      padding 10px
-      background #0001
-      .block-title
-        font-size var(--f7-block-title-font-size)
-
-    .yaml-errors, .dsl-errors
-      padding-block-start calc(var(--f7-block-padding-vertical) / 2)
-      padding-block-end var(--f7-block-padding-vertical)
-      background var(--f7-page-bg-color)
-      margin-top 0
-      margin-bottom 0
-
-      .block-title
-        font-size var(--f7-block-title-font-size)
-
 .enable-toggle
   vertical-align inherit
 .moduleconfig-popup
@@ -513,6 +400,8 @@ import { RULE_UID_PATTERN } from '@/js/openhab/uid.ts'
 
 import ConfigSheet from '@/components/config/config-sheet.vue'
 import RuleGeneralSettings from '@/components/rule/rule-general-settings.vue'
+import CopyDefinitionPopup from '@/components/rule/copy-definition-popup.vue'
+import { getRuleYamlExportItems, RULE_SERIALIZATION_OPTIONS } from '@/components/rule/rule-file-definition'
 import AUTOMATION_LANGUAGES from '@/assets/automation-languages'
 import FileDefinition from '@/pages/settings/file-definition-mixin'
 
@@ -530,6 +419,7 @@ export default {
   components: {
     RuleGeneralSettings,
     ConfigSheet,
+    CopyDefinitionPopup,
     editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
     CodeEditor: defineAsyncComponent(() => import('@/components/config/controls/code-editor.vue'))
   },
@@ -544,13 +434,7 @@ export default {
   },
   setup() {
     const { dirty, dirtyIndicator } = useDirty('rule-edit-page')
-    const serializationOptions = Object.freeze({
-      NORMAL: 'Normal',
-      ALL: 'Include all',
-      STUB: 'Stub only',
-      STRIPPED: 'Strip template'
-    })
-    return { theme, dirty, dirtyIndicator, serializationOptions, ruleStatusBadgeColor, BREAKPOINTS }
+    return { theme, dirty, dirtyIndicator, ruleStatusBadgeColor, BREAKPOINTS }
   },
   data() {
     return {
@@ -593,10 +477,6 @@ export default {
       dslErrors: undefined,
 
       copyPopupOpened: false,
-      showYamlExportOptions: false,
-      showYamlErrors: false,
-      showDslErrors: false,
-
       emptyMediaTypeTemplates: {
         'application/vnd.openhab.dsl.rule': () => {
           return `rule "${this.rule.name || 'New Rule'}" uid="${this.rule.uid || f7.utils.id()}"\nwhen\n\nthen\n\nend\n`
@@ -1354,19 +1234,24 @@ export default {
     exportDslClicked() {
       if (this.canDSL) {
         this.copyRuleDefinitionToClipboard('DSL')
-      } else {
-        this.showDslErrors = !this.showDslErrors
       }
     },
     exportYamlClicked() {
       if (this.canYAML) {
-        this.showYamlExportOptions = !this.showYamlExportOptions
-      } else {
-        this.showYamlErrors = !this.showYamlErrors
+        this.copyRuleDefinitionToClipboard('YAML', RULE_SERIALIZATION_OPTIONS.NORMAL)
       }
+    },
+    selectYamlExportOption(value) {
+      this.copyRuleDefinitionToClipboard('YAML', value)
     }
   },
   computed: {
+    yamlExportItems() {
+      if (!this.canYAML) return []
+      const canStub = this.rule.templateUID && Object.keys(this.rule.configuration || {}).length > 0
+      const canStrip = this.rule.templateUID && this.rule.templateState === 'instantiated'
+      return getRuleYamlExportItems(Boolean(canStub), Boolean(canStrip))
+    },
     pageTitle() {
       if (this.createMode) {
         return this.ruleCopy ? 'Create a duplicate rule' : 'Create rule'
