@@ -121,8 +121,8 @@
       </f7-list>
     </group-box>
 
-    <group-box v-if="showDialogOptions" :title="t('about.dialog')" class="dialog-options">
-      <f7-list>
+    <group-box :title="t('about.dialog')" class="dialog-options">
+      <f7-list v-if="showDialogOptions">
         <f7-list-item>
           <span>{{ t('about.dialog.enable') }}</span>
           <f7-toggle v-model:checked="dialogEnabled" />
@@ -172,6 +172,11 @@
           placeholder="/static/microwakeword/hey_computer.json"
           :value="dialogWakeWordUrl"
           @change="dialogWakeWordUrl = $event.target.value" />
+      </f7-list>
+      <f7-list v-else>
+        <f7-list-item>
+          <span>{{ t('about.dialog.notAvailable') }}</span>
+        </f7-list-item>
       </f7-list>
     </group-box>
   </f7-block>
