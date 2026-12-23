@@ -1,7 +1,7 @@
 <template>
   <f7-page @page:afterin="onPageAfterIn">
     <f7-navbar>
-      <oh-nav-content title="Persistence Configuration Issues" back-link="Health Checks" back-link-url="/settings/health/" :f7router />
+      <oh-nav-content title="Persistence Configuration Issues" back-link="Health" back-link-url="/health/" :f7router />
     </f7-navbar>
 
     <f7-block class="block-narrow">
