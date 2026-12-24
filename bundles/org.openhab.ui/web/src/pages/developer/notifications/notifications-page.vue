@@ -148,6 +148,10 @@
 <style lang="stylus">
 .notifications-page
   .notifications-list
+    // an unknown icon name is drawn as text or as several icons, do not let it cover the title
+    .item-media
+      width 28px
+      overflow hidden
     .item-title
       white-space normal
     .item-text
