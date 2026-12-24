@@ -298,6 +298,17 @@ const adminMenuItems: Record<AdminMenuSection, AdminMenuItemDefinition[]> = {
       sidebarDefault: true
     },
     {
+      id: 'notifications',
+      kind: 'link',
+      titleKey: 'developer.notifications.title',
+      footerKey: 'developer.notifications.footer',
+      link: '/developer/notifications/',
+      icon: 'bell',
+      pageGroup: 'maintenance',
+      sidebarDefault: true,
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'notifications')
+    },
+    {
       id: 'ui-logging',
       kind: 'select',
       controlId: 'ui-logging',

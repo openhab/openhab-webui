@@ -117,6 +117,8 @@
   "developer.api-explorer.footer": "Discover and access the REST API directly",
   "developer.log-viewer.title": "Log Viewer",
   "developer.log-viewer.footer": "Monitor openHAB log output",
+  "developer.notifications.title": "Notifications",
+  "developer.notifications.footer": "Browse the notifications sent through the openHAB Cloud",
   "developer.ui-logging.title": "UI Logging",
   "developer.ui-logging.footer": "Set the log level for the browser console logs",
   "developer.vim-mode.title": "Code Editor: Vim Mode",
