@@ -19,7 +19,7 @@ interface Metrics {
   pad: number
 }
 
-const NORMAL: Metrics = { icon: 14, gap: 6, char: 7.6, pad: 18 }
+const NORMAL: Metrics = { icon: 14, gap: 5, char: 7.6, pad: 18 }
 const COMPACT: Metrics = { icon: 12, gap: 4, char: 6.9, pad: 14 }
 
 /** Viewports narrower than this get the smaller chips. */

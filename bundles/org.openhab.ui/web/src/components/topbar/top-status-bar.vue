@@ -24,7 +24,7 @@
       @pointerdown="touch"
       @wheel.passive="touch">
       <button
-        v-if="needAttention.length"
+        v-if="needAttention.length && scrolling"
         type="button"
         class="top-bar-badge"
         :class="{ 'top-bar-badge-alert': needAttention.some((c) => c.level === 'alert') }"
@@ -44,7 +44,7 @@
         :title="chip.aria"
         @click="activate(chip, $event)">
         <oh-icon v-if="chip.icon" :icon="chip.icon" :width="iconSize" :height="iconSize" class="top-bar-chip-icon" />
-        <span v-if="!iconOnly(chip)" class="top-bar-chip-value">{{ chip.value }}</span>
+        <span v-if="!iconOnly(chip)" class="top-bar-chip-value" :style="roomOf(chip)">{{ chip.value }}</span>
         <span v-if="plan.words && chip.word" class="top-bar-chip-word">{{ chip.word }}</span>
       </button>
       <button
@@ -55,6 +55,16 @@
         :title="$t('topbar.more', { n: plan.hidden }, plan.hidden)"
         @click="openAll()">
         <span class="top-bar-chip-value">+{{ plan.hidden }}</span>
+      </button>
+      <button
+        v-if="needAttention.length && !scrolling"
+        type="button"
+        class="top-bar-badge"
+        :class="{ 'top-bar-badge-alert': needAttention.some((c) => c.level === 'alert') }"
+        :aria-label="attentionText"
+        :title="attentionText"
+        @click="openAll(true)">
+        {{ needAttention.length }}
       </button>
     </span>
     <button
@@ -69,7 +79,7 @@
     <span v-if="!scrolling && resolved.length" ref="probe" class="top-bar-chips top-bar-probe" aria-hidden="true">
       <span v-for="chip in resolved" :key="chip.id" :data-key="chip.id" class="top-bar-chip">
         <oh-icon v-if="chip.icon" :icon="chip.icon" :width="iconSize" :height="iconSize" class="top-bar-chip-icon" />
-        <span v-if="!iconOnly(chip)" class="top-bar-chip-value">{{ chip.value }}</span>
+        <span v-if="!iconOnly(chip)" class="top-bar-chip-value" :style="roomOf(chip)">{{ chip.value }}</span>
       </span>
     </span>
   </div>
@@ -93,19 +103,23 @@
   .top-bar-chips
     display inline-flex
     align-items center
-    gap 6px
+    gap 5px
     white-space nowrap
     font-size 12px
     line-height 1
     font-variant-numeric tabular-nums
   .top-bar-chip
+    position relative
     display inline-flex
     // a bare button is 100% wide in the stylesheet of the app
     width auto
     align-items center
+    justify-content center
     gap 3px
+    box-sizing border-box
+    height 22px
     margin 0
-    padding 4px 8px 4px 6px
+    padding 0 8px 0 6px
     border 0
     border-radius 999px
     font inherit
@@ -115,7 +129,6 @@
     --chip-color var(--f7-list-item-footer-text-color)
   // a chip that needs attention: a ring in its colour and a small dot that pulses, unless motion is reduced
   .top-bar-chip-attention, .top-bar-chip-alert
-    position relative
     background unquote('color-mix(in srgb, var(--chip-color) 24%, transparent)')
     box-shadow inset 0 0 0 1px unquote('color-mix(in srgb, var(--chip-color) 60%, transparent)')
     &::after
@@ -195,6 +208,12 @@
   .top-bar-chip-value
     font-weight 600
     color var(--f7-text-color)
+    text-align center
+    // room above and below the letters: a long value is cut with an ellipsis, and what is cut must not be a descender
+    line-height 1.4
+    max-width 18ch
+    overflow hidden
+    text-overflow ellipsis
   .top-bar-chip-word
     font-weight 500
     color var(--f7-text-color)
@@ -206,12 +225,37 @@
   gap 4px
   font-size 11px
   .top-bar-chip
-    padding 3px 6px 3px 5px
+    height 20px
+    padding 0 6px 0 5px
     gap 2px
 </style>
 
+<!-- plain CSS: the colour functions below are not for the Stylus parser -->
+<style>
+/* A chip that needs attention is filled with its colour, and its text is black or white, whichever reads on that colour. */
+@supports (color: oklch(from red l c h)) {
+  .top-status-bar .top-bar-chip-attention,
+  .top-status-bar .top-bar-chip-alert {
+    --chip-text: oklch(from var(--chip-color) clamp(0, (0.68 - l) * 1000, 1) 0 0);
+    background: var(--chip-color);
+    box-shadow: none;
+    color: var(--chip-text);
+  }
+  .top-status-bar .top-bar-chip-attention .top-bar-chip-value,
+  .top-status-bar .top-bar-chip-attention .top-bar-chip-word,
+  .top-status-bar .top-bar-chip-alert .top-bar-chip-value,
+  .top-status-bar .top-bar-chip-alert .top-bar-chip-word {
+    color: var(--chip-text);
+  }
+  .top-status-bar .top-bar-chip-attention::after,
+  .top-status-bar .top-bar-chip-alert::after {
+    background: var(--chip-text);
+  }
+}
+</style>
+
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { normalizeActionList } from '@/assets/definitions/widgets/actions'
@@ -282,6 +326,7 @@ let touched = false
 const largeNavbar = ref(true)
 let observer: ResizeObserver | null = null
 let classObserver: MutationObserver | null = null
+let stripObserver: MutationObserver | null = null
 
 const UNDEFINED_STATE = { state: '-', type: '-' }
 // what the chips show: the state of each Item as of its last visual update, at most one a second. Modbus Items report several
@@ -349,10 +394,29 @@ const phoneLayout = computed(() => props.phone ?? isPhone(viewport.value))
 // a phone swipes through the chips, in the order of their priority, unless the bar is set to fold them into "+N"
 const scrolling = computed(() => phoneLayout.value && (barDefinition.value?.phoneOverflow ?? DEFAULT_PHONE_OVERFLOW) === 'scroll')
 const iconSize = computed(() => (compact.value ? 12 : 14))
-// a word such as "Online" is left to the icon on a phone; the sheet and the label keep it
-const iconOnly = (chip: ResolvedChip) => compact.value && !!chip.icon && isTextual(chip.value)
+// a word such as "Online" is left to the icon on a phone; the sheet and the label keep it. A chip that needs attention says it.
+const iconOnly = (chip: ResolvedChip) =>
+  !!chip.icon && (chip.value.trim() === '' || (compact.value && isTextual(chip.value) && chip.level === 'info'))
+// a number keeps the widest room it has needed, so that the chips after it stay where they are when it loses a digit
+const MAX_ROOM_CH = 8
+const room = reactive(new Map<string, number>())
+const roomOf = (chip: ResolvedChip) => {
+  const ch = room.get(chip.id)
+  return ch ? { minWidth: `${ch}ch` } : undefined
+}
 const items = computed(() => resolved.value.map((c) => ({ key: c.id, value: c.value, word: c.word, priority: c.priority, level: c.level })))
 const needAttention = computed(() => resolved.value.filter((c) => c.level !== 'info'))
+watch(
+  resolved,
+  (list) => {
+    for (const chip of list) {
+      if (isTextual(chip.value)) continue
+      const ch = Math.min(MAX_ROOM_CH, chip.value.length)
+      if (ch > (room.get(chip.id) ?? 0)) room.set(chip.id, ch)
+    }
+  },
+  { immediate: true }
+)
 const attentionText = computed(() => t('topbar.attention', { n: needAttention.value.length }, needAttention.value.length))
 // the badge takes a little of the room the chips are planned in
 const BADGE_PX = 22
@@ -364,12 +428,9 @@ const plan = computed<BarPlan>((previous) =>
       : { keys: new Set<string>(), words: false, hidden: 0 }
   )
 )
-const shown = computed(() => {
-  const byId = new Map(resolved.value.map((c) => [c.id, c]))
-  return orderChips(items.value)
-    .filter((i) => scrolling.value || plan.value.keys.has(i.key))
-    .map((i) => byId.get(i.key)!)
-})
+// a row that scrolls starts with the chips that need attention; any other row keeps every chip where it is set up, so
+// that a chip that starts to need attention moves none of the others
+const shown = computed(() => (scrolling.value ? orderChips(resolved.value) : resolved.value.filter((c) => plan.value.keys.has(c.id))))
 const boxStyle = computed(() =>
   props.inline ? undefined : { left: left.value + 'px', maxWidth: width.value + 'px', display: enabled.value ? undefined : 'none' }
 )
@@ -519,15 +580,42 @@ function measure() {
   let leftEdge = (inner.querySelector('.left') as HTMLElement | null)?.getBoundingClientRect().right ?? inner.getBoundingClientRect().left
   // the title is in the row of a regular navbar: the bar starts after it
   if (!largeNavbar.value) leftEdge = Math.max(leftEdge, titleEnd(inner))
-  // any other strip in the top bar that is drawn before this one, such as a live power strip, keeps its place
+  // any other strip in the top bar that is drawn before this one, such as a live power strip, keeps its place; this
+  // bar follows it at the distance of two chips
+  let follows = false
   for (const other of Array.from(right.querySelectorAll('[data-top-bar-strip]'))) {
     if (other === el) continue
     const r = other.getBoundingClientRect()
-    if (r.width > 0) leftEdge = Math.max(leftEdge, r.right)
+    if (r.width > 0 && r.right > leftEdge) {
+      leftEdge = r.right
+      follows = true
+    }
   }
   const rightEdge = right.getBoundingClientRect().left
-  left.value = Math.round(leftEdge - box.left + 8)
-  width.value = Math.max(0, Math.floor(rightEdge - leftEdge - 16))
+  const before = follows ? (compact.value ? 4 : 5) : 8
+  left.value = Math.round(leftEdge - box.left + before)
+  width.value = Math.max(0, Math.floor(rightEdge - leftEdge - before - 8))
+}
+
+// another strip can be drawn, replaced or resized at any time: each one that exists is watched
+const watchedStrips = new Set<Element>()
+function watchStrips() {
+  const el = root.value
+  const right = el?.parentElement
+  if (!el || !right || !observer) return
+  const strips = new Set(Array.from(right.querySelectorAll('[data-top-bar-strip]')).filter((other) => other !== el))
+  for (const strip of watchedStrips) {
+    if (!strips.has(strip)) {
+      observer.unobserve(strip)
+      watchedStrips.delete(strip)
+    }
+  }
+  for (const strip of strips) {
+    if (!watchedStrips.has(strip)) {
+      observer.observe(strip)
+      watchedStrips.add(strip)
+    }
+  }
 }
 
 let frame = 0
@@ -560,9 +648,12 @@ onMounted(() => {
     const right = el.parentElement
     if (right) {
       observer.observe(right)
-      right.querySelectorAll('[data-top-bar-strip]').forEach((other) => {
-        if (other !== el) observer?.observe(other)
+      watchStrips()
+      stripObserver = new MutationObserver(() => {
+        watchStrips()
+        measureSoon()
       })
+      stripObserver.observe(right, { childList: true, subtree: true })
     }
     const l = parent?.querySelector('.left')
     if (l) observer.observe(l)
@@ -596,6 +687,7 @@ onBeforeUnmount(() => {
   throttle.dispose()
   cancelAnimationFrame(frame)
   classObserver?.disconnect()
+  stripObserver?.disconnect()
   window.removeEventListener('resize', measureSoon)
   document.fonts?.removeEventListener('loadingdone', settle)
   window.removeEventListener('orientationchange', measureSoon)
