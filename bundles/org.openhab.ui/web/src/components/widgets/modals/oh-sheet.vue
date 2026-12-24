@@ -1,5 +1,5 @@
 <template>
-  <f7-sheet :style="modalStyle">
+  <f7-sheet :style="modalStyle" :swipe-to-close="swipeToClose" :swipe-handler="swipeHandler">
     <f7-toolbar>
       <div class="left padding-left">
         {{ context.component.config && context.component.config.label ? context.component.config.label : '' }}
@@ -37,6 +37,15 @@ export default {
     uid: String,
     el: Object,
     modalConfig: Object
+  },
+  computed: {
+    swipeToClose() {
+      return this.context.component?.config?.swipeToClose === true
+    },
+    swipeHandler() {
+      // Limit the gesture to the toolbar by default, so it does not interfere with scrolling, sliders etc. in the content
+      return this.context.component?.config?.swipeHandler || '.toolbar'
+    }
   },
   setup() {
     useViewArea()
