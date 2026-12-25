@@ -10,11 +10,14 @@
     </f7-navbar>
     <f7-toolbar tabbar position="top">
       <f7-link @click="switchTab('design', fromYaml)" :tab-link-active="currentTab === 'design'" tab-link="#design"> Design </f7-link>
-      <f7-link @click="switchTab('code', toYaml)" :tab-link-active="currentTab === 'code'" tab-link="#code"> Code </f7-link>
+      <f7-link v-if="ready" @click="switchTab('code', toYaml)" :tab-link-active="currentTab === 'code'" tab-link="#code"> Code </f7-link>
     </f7-toolbar>
     <f7-tabs class="topbar-editor-tabs">
       <f7-tab id="design" :tab-active="currentTab === 'design'">
-        <f7-block v-if="!ready" class="text-align-center">
+        <f7-block v-if="loadError" class="text-align-center text-color-red">
+          {{ $t('settings.topbar.load.error', { error: loadError }) }}
+        </f7-block>
+        <f7-block v-else-if="!ready" class="text-align-center">
           <f7-preloader />
           <div>Loading...</div>
         </f7-block>
@@ -200,6 +203,7 @@ const { dirty, dirtyIndicator, setupDirtyWatch } = useDirty(pageRef)
 const { currentTab, switchTab } = useTabs('design')
 
 const ready = ref(false)
+const loadError = ref('')
 const draft = ref<TopBarDefinition>({ chips: [] })
 const editing = ref<TopBarChip | null>(null)
 const phone = ref(false)
@@ -215,7 +219,13 @@ const hideTopBar = computed({
 })
 
 onMounted(async () => {
-  await loadDefinition(true)
+  try {
+    await loadDefinition(true)
+  } catch (e) {
+    // the defaults in its place could be saved over the bar that is stored
+    loadError.value = String(e)
+    return
+  }
   draft.value = cloneDeep(storedDefinition.value ?? defaultDefinition())
   setupDirtyWatch(draft)
   ready.value = true

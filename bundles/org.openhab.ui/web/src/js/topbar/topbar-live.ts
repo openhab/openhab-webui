@@ -1,9 +1,10 @@
-import { computed, reactive, shallowRef, watch } from 'vue'
+import { computed, effectScope, reactive, shallowRef, watch, type EffectScope } from 'vue'
 
 import { f7 } from 'framework7-vue'
 
 import * as api from '@/api'
 import oh from '@/js/openhab'
+import type { SSEConnection } from '@/js/openhab/sse'
 import { useModelStore } from '@/js/stores/useModelStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useStatesStore, type ItemState } from '@/js/stores/useStatesStore'
@@ -18,7 +19,7 @@ export interface SheetRow {
   color: string | undefined
   title: string
   value: string
-  /** Opens the chip's own tap action. */
+  /** Opens the chip's own tap action; a popover is anchored to the chip in the bar, else to what opened the sheet. */
   open: () => void
 }
 
@@ -37,6 +38,8 @@ export { cardRequest }
 
 // the definition on the server, loaded once per page load and again after a save
 const stored = shallowRef<TopBarDefinition | null>(null)
+// a component is stored, also one that does not parse
+const present = shallowRef(false)
 const loaded = shallowRef(false)
 let loading: Promise<void> | null = null
 
@@ -47,35 +50,79 @@ export async function loadDefinition(force = false): Promise<void> {
   // the endpoints are known once the app has started; a site without the UI endpoint has nowhere to store a bar
   if (!useRuntimeStore().apiEndpoint('ui')) return
   if (!loading || force) {
-    loading = api
-      .getUiComponentInNamespace({ namespace: TOPBAR_NAMESPACE, componentUID: TOPBAR_UID })
-      .then((component) => {
+    // the list of the namespace is empty while nothing is stored, where the component itself would answer 404
+    const attempt: Promise<void> = api
+      .getRegisteredUiComponentsInNamespace({ namespace: TOPBAR_NAMESPACE })
+      .then((components) => {
+        if (!Array.isArray(components)) throw new TypeError('The list of stored bars is not a list')
+        const component = components.find((c) => c.uid === TOPBAR_UID)
+        present.value = !!component
         stored.value = definitionFromComponent(component)
-      })
-      .catch(() => {
-        // nothing stored yet answers 404: the default bar stands
-        stored.value = null
-      })
-      .finally(() => {
         loaded.value = true
+        stopLoadRetry()
       })
+      .catch((e: unknown) => {
+        // not known is not the same as nothing stored: no bar until a later load gets an answer
+        if (loading === attempt) {
+          loading = null
+          scheduleLoadRetry()
+        }
+        throw e
+      })
+    loading = attempt
   }
   await loading
+}
+
+// the delays between tries while the stored bar cannot be read; the last one repeats
+const LOAD_RETRY_MS = [5_000, 30_000, 120_000]
+let loadRetry: ReturnType<typeof setTimeout> | null = null
+let loadFailures = 0
+
+function retryLoadNow(): void {
+  if (loadRetry) clearTimeout(loadRetry)
+  loadRetry = null
+  loadDefinition().catch((e: unknown) => console.debug('Top bar: still could not read the stored bar', e))
+}
+
+function retryLoadWhenVisible(): void {
+  if (document.visibilityState === 'visible') retryLoadNow()
+}
+
+function scheduleLoadRetry(): void {
+  if (!consumers.size || loaded.value) return
+  if (loadRetry) clearTimeout(loadRetry)
+  loadRetry = setTimeout(retryLoadNow, LOAD_RETRY_MS[Math.min(loadFailures, LOAD_RETRY_MS.length - 1)])
+  loadFailures++
+  window.addEventListener('online', retryLoadNow)
+  document.addEventListener('visibilitychange', retryLoadWhenVisible)
+}
+
+function stopLoadRetry(): void {
+  if (loadRetry) clearTimeout(loadRetry)
+  loadRetry = null
+  loadFailures = 0
+  window.removeEventListener('online', retryLoadNow)
+  document.removeEventListener('visibilitychange', retryLoadWhenVisible)
 }
 
 export async function saveDefinition(next: TopBarDefinition, component: api.RootUiComponent, exists: boolean): Promise<void> {
   if (exists) await api.updateUiComponentInNamespace({ namespace: TOPBAR_NAMESPACE, componentUID: TOPBAR_UID, rootUiComponent: component })
   else await api.addUiComponentToNamespace({ namespace: TOPBAR_NAMESPACE, rootUiComponent: component })
   stored.value = next
+  present.value = true
+  readGroupsAgain()
 }
 
 export async function removeDefinition(): Promise<void> {
   await api.removeUiComponentFromNamespace({ namespace: TOPBAR_NAMESPACE, componentUID: TOPBAR_UID })
   stored.value = null
+  present.value = false
+  readGroupsAgain()
 }
 
 /** Whether a definition is stored on the server, as opposed to the defaults standing in. */
-export const hasStoredDefinition = computed(() => stored.value !== null)
+export const hasStoredDefinition = computed(() => present.value)
 
 // ---- the Items the bars need ----
 
@@ -89,13 +136,26 @@ const consumers = new Map<number, Consumer>()
 let nextConsumer = 1
 const entries = shallowRef<HouseEntry[]>([])
 const members = reactive<Record<string, string[] | undefined>>({})
-const deniedNames = reactive(new Set<string>())
+// when each Group was last read, also in vain; an older one is read again and shows what it had until then
+const groupReadAt = new Map<string, number>()
+const GROUP_FRESH_MS = 60_000
 const loadingGroups = new Set<string>()
-let stopModelWatch: (() => void) | null = null
+let modelScope: EffectScope | null = null
 
-let connection: unknown = null
+let connection: SSEConnection | null = null
 let connectionId: string | null = null
 let tracked = ''
+let reopenTimer: ReturnType<typeof setTimeout> | null = null
+let pushTimer: ReturnType<typeof setTimeout> | null = null
+// the stream's own reconnects may not be enough; the delay doubles until a stream or a list gets through
+const RETRY_FIRST_MS = 30_000
+const RETRY_MAX_MS = 300_000
+let reopenDelay = RETRY_FIRST_MS
+let pushDelay = RETRY_FIRST_MS
+// the server refused the login, and sse.ts has closed the stream for good
+let refused = false
+// a closed source without a reconnect seen by the last timer run; sse.ts is in that state while its probe of the login runs
+let closedSource: EventSource | null = null
 
 function pushNames(): void {
   if (!connectionId) return
@@ -103,28 +163,45 @@ function pushNames(): void {
   const key = names.join(',')
   if (key === tracked) return
   tracked = key
-  api.updateItemListForStateUpdates({ connectionId, body: names }).catch((e: unknown) => {
-    console.warn('Top bar: tracking list refused, probing the Items one by one', e)
-    void probe(names)
-  })
-}
-
-function isRefusal(e: unknown): boolean {
-  const status =
-    (e as { status?: number; response?: { status?: number } } | undefined)?.status ??
-    (e as { response?: { status?: number } })?.response?.status
-  return status === 401 || status === 403 || status === 404
-}
-
-/** The server refused the whole list: ask for the Items alone to find the ones this viewer may not read. */
-async function probe(names: string[]): Promise<void> {
-  for (const name of names.slice(0, 200)) {
-    try {
-      await api.getItemByName({ itemName: name })
-    } catch (e) {
-      if (isRefusal(e)) deniedNames.add(name)
+  const id = connectionId
+  api.updateItemListForStateUpdates({ connectionId: id, body: names }).then(
+    () => {
+      pushDelay = RETRY_FIRST_MS
+    },
+    (e: unknown) => {
+      console.warn('Top bar: could not set the Items to track', e)
+      if (tracked !== key || connectionId !== id) return
+      tracked = ''
+      pushTimer ??= setTimeout(() => {
+        pushTimer = null
+        pushNames()
+      }, pushDelay)
+      pushDelay = Math.min(pushDelay * 2, RETRY_MAX_MS)
     }
+  )
+}
+
+function reopenUnlessRefused(): void {
+  reopenTimer = null
+  // after a 401 to its probe, sse.ts closes the source and schedules no reconnect
+  const source = connection && !connection.reconnectTimeout ? connection.currentEventSource : null
+  if (source?.readyState === 2) {
+    if (source === closedSource) {
+      refused = true
+      return
+    }
+    closedSource = source
+    reopenTimer = setTimeout(reopenUnlessRefused, reopenDelay)
+    return
   }
+  closedSource = null
+  reopenDelay = Math.min(reopenDelay * 2, RETRY_MAX_MS)
+  reopen()
+}
+
+function reopen(): void {
+  disconnect()
+  sync()
 }
 
 function connect(): void {
@@ -132,6 +209,11 @@ function connect(): void {
   connection = oh.sse.connectStateTracker(
     '/rest/events/states',
     (id: string) => {
+      if (reopenTimer) clearTimeout(reopenTimer)
+      reopenTimer = null
+      reopenDelay = RETRY_FIRST_MS
+      refused = false
+      closedSource = null
       connectionId = id
       tracked = ''
       pushNames()
@@ -140,13 +222,27 @@ function connect(): void {
       const states = useStatesStore()
       for (const [name, state] of Object.entries(updates)) states.setItemState(name, state)
     },
-    () => {},
-    () => {}
+    () => {
+      // the server forgets the id with the stream; a new one comes with the next `ready`
+      connectionId = null
+      tracked = ''
+      if (!refused) reopenTimer ??= setTimeout(reopenUnlessRefused, reopenDelay)
+    },
+    (alive: boolean) => {
+      // a stream without heartbeats is dead, but it does not fail by itself
+      if (!alive) reopen()
+    }
   )
 }
 
 function disconnect(): void {
-  if (connection) oh.sse.close(connection as never)
+  if (connection) oh.sse.close(connection)
+  if (reopenTimer) clearTimeout(reopenTimer)
+  reopenTimer = null
+  if (pushTimer) clearTimeout(pushTimer)
+  pushTimer = null
+  refused = false
+  closedSource = null
   connection = null
   connectionId = null
   tracked = ''
@@ -162,18 +258,22 @@ function modelOf(store: ReturnType<typeof useModelStore>): HouseModel {
 
 function sync(): void {
   const needSemantic = [...consumers.values()].some((c) => c.semantic)
-  if (needSemantic && !stopModelWatch) {
+  if (needSemantic && !modelScope) {
     const model = useModelStore()
-    stopModelWatch = watch(
-      () => [model.ready, model.equipment, model.locations, model.properties],
-      () => {
-        entries.value = model.ready ? buildEntries(modelOf(model)) : []
-      },
-      { immediate: true }
+    // detached, or the component whose setup got here first would stop it when it goes
+    modelScope = effectScope(true)
+    modelScope.run(() =>
+      watch(
+        () => [model.ready, model.equipment, model.locations, model.properties],
+        () => {
+          entries.value = model.ready ? buildEntries(modelOf(model)) : []
+        },
+        { immediate: true }
+      )
     )
-  } else if (!needSemantic && stopModelWatch) {
-    stopModelWatch()
-    stopModelWatch = null
+  } else if (!needSemantic && modelScope) {
+    modelScope.stop()
+    modelScope = null
     entries.value = []
   }
   for (const group of new Set([...consumers.values()].flatMap((c) => c.groups))) void loadMembers(group)
@@ -185,31 +285,39 @@ function sync(): void {
   }
 }
 
-function leaves(item: api.EnrichedGroupItem | undefined, out: string[] = []): string[] {
+function leaves(item: api.EnrichedGroupItem | undefined, out = new Set<string>()): Set<string> {
   for (const m of item?.members ?? []) {
-    if (m.type === 'Group' && (m as api.EnrichedGroupItem).members?.length) leaves(m, out)
-    else out.push(m.name)
+    if (m.type !== 'Group') out.add(m.name)
+    else if ((m as api.EnrichedGroupItem).members?.length) leaves(m, out)
   }
   return out
 }
 
 async function loadMembers(group: string): Promise<void> {
-  if (!group || group in members || loadingGroups.has(group)) return
+  if (!group || loadingGroups.has(group)) return
+  const readAt = groupReadAt.get(group)
+  if (readAt !== undefined && Date.now() - readAt < GROUP_FRESH_MS) return
   loadingGroups.add(group)
   try {
     const item = await api.getItemByName({ itemName: group, recursive: true })
-    members[group] = leaves(item)
+    members[group] = [...leaves(item)]
   } catch (e) {
-    if (isRefusal(e)) deniedNames.add(group)
-    members[group] = []
+    // no sync from here, or a Group that keeps failing is asked for in a loop
+    console.warn(`Top bar: could not read the members of ${group}`, e)
+    return
   } finally {
     loadingGroups.delete(group)
-    sync()
+    groupReadAt.set(group, Date.now())
   }
+  sync()
+}
+
+function readGroupsAgain(): void {
+  groupReadAt.clear()
+  sync()
 }
 
 export const semanticEntries = computed(() => entries.value)
-export const isDenied = (name: string): boolean => deniedNames.has(name)
 export const groupMembers = (group: string): string[] | undefined => members[group]
 
 /**
@@ -230,6 +338,7 @@ export function update(id: number, need: Consumer): void {
 
 export function release(id: number): void {
   consumers.delete(id)
+  if (!consumers.size) stopLoadRetry()
   sync()
 }
 

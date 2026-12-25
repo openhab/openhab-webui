@@ -100,7 +100,7 @@
           <f7-toggle v-model:checked="disableExpandableCardAnimation" />
         </f7-list-item>
         <f7-list-item>
-          <span>{{ t('about.miscellaneous.theme.hideTopBar') }}</span>
+          <span>{{ t('about.miscellaneous.theme.showTopBar') }}</span>
           <f7-toggle :checked="!hideTopBar" @toggle:change="(shown) => (hideTopBar = !shown)" />
         </f7-list-item>
         <f7-list-item v-if="!$device.desktop">

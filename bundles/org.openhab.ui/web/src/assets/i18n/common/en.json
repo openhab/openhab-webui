@@ -114,6 +114,7 @@
   "settings.topbar.warn": "Pick what the chip shows",
   "settings.topbar.saved": "Top bar saved",
   "settings.topbar.save.error": "Could not save the top bar: {error}",
+  "settings.topbar.load.error": "Could not read the stored top bar, so it cannot be edited now: {error}",
   "topbar.label": "Status",
   "topbar.scroll.left": "Scroll to the previous chips",
   "topbar.scroll.right": "Scroll to the next chips",

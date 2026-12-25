@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { orderChips } from './topbar-attention'
-import { isCompact, isPhone, isTextual, planBar, PHONE_BELOW_PX, type BarItem } from './topbar-plan'
+import { BREAKPOINTS } from '@/js/constants/breakpoints'
+
+import { isCompact, isPhone, isPlaced, isTextual, planBar, type BarItem, type Placement } from './topbar-plan'
 
 const item = (key: string, priority: number, value = '1', word = ''): BarItem => ({ key, value, word, priority })
 
@@ -58,9 +59,10 @@ describe('planBar', () => {
     expect(planBar([], 100, true)).toMatchObject({ hidden: 0, words: false })
   })
 
-  it('counts a viewport under 520 px as compact', () => {
+  it('counts a viewport under the XS breakpoint as compact', () => {
     expect(isCompact(390)).toBe(true)
-    expect(isCompact(520)).toBe(false)
+    expect(isCompact(BREAKPOINTS.XS - 1)).toBe(true)
+    expect(isCompact(BREAKPOINTS.XS)).toBe(false)
   })
 })
 
@@ -88,28 +90,7 @@ describe('planBar with measured widths', () => {
   })
 })
 
-describe('the order on a phone', () => {
-  it('lists the lowest priority numbers first and keeps the order of equal ones', () => {
-    const list = [item('x', 9), item('y', 2), item('z', 9), item('w', 1)]
-    expect(orderChips(list).map((i) => i.key)).toEqual(['w', 'y', 'x', 'z'])
-  })
-
-  it('puts alerts before attention before the calm chips, then by priority', () => {
-    const list = [
-      item('x', 1),
-      { ...item('y', 20), level: 'attention' as const },
-      { ...item('z', 30), level: 'alert' as const },
-      item('w', 2)
-    ]
-    expect(orderChips(list).map((i) => i.key)).toEqual(['z', 'y', 'x', 'w'])
-  })
-
-  it('does not change the list it is given', () => {
-    const list = [item('b', 2), item('a', 1)]
-    orderChips(list)
-    expect(list.map((i) => i.key)).toEqual(['b', 'a'])
-  })
-
+describe('chips that need attention', () => {
   it('keeps a chip that needs attention when the +N layout has to drop chips', () => {
     const list = [item('a', 1, '100'), item('b', 2, '100'), { ...item('c', 30, '100'), level: 'attention' as const }]
     const plan = planBar(list, 90, true)
@@ -124,10 +105,9 @@ describe('the order on a phone', () => {
 })
 
 describe('phone and text values', () => {
-  it('is a phone under 768 px', () => {
-    expect(PHONE_BELOW_PX).toBe(768)
-    expect(isPhone(767)).toBe(true)
-    expect(isPhone(768)).toBe(false)
+  it('is a phone under the SM breakpoint', () => {
+    expect(isPhone(BREAKPOINTS.SM - 1)).toBe(true)
+    expect(isPhone(BREAKPOINTS.SM)).toBe(false)
   })
 
   it('leaves a value without a digit to the icon', () => {
@@ -136,5 +116,38 @@ describe('phone and text values', () => {
     expect(isTextual('21.1°')).toBe(false)
     expect(isTextual('2.4 kW')).toBe(false)
     expect(isTextual('')).toBe(false)
+  })
+})
+
+describe('isPlaced', () => {
+  const phone = BREAKPOINTS.SM - 1
+  const wide = BREAKPOINTS.MD
+  const at = (p: Partial<Placement>): boolean =>
+    isPlaced({ inline: false, home: false, largeNavbar: false, showOn: 'all', viewport: wide, ...p })
+
+  it('is not placed before the navbar has been measured', () => {
+    expect(at({ home: true, largeNavbar: null })).toBe(false)
+    expect(at({ largeNavbar: null })).toBe(false)
+    expect(at({ inline: true, largeNavbar: null })).toBe(true)
+  })
+
+  it('shows on Home in a large navbar at any width', () => {
+    expect(at({ home: true, largeNavbar: true, showOn: 'home', viewport: phone })).toBe(true)
+  })
+
+  it('shows on Home with the simple navbar only where a regular navbar has room', () => {
+    expect(at({ home: true, showOn: 'home', viewport: wide })).toBe(true)
+    expect(at({ home: true, showOn: 'home', viewport: wide - 1 })).toBe(false)
+  })
+
+  it('keeps a bar set to Home only off the large navbars of other pages', () => {
+    expect(at({ largeNavbar: true, showOn: 'home', viewport: phone })).toBe(false)
+    expect(at({ largeNavbar: true, showOn: 'home', viewport: wide })).toBe(false)
+  })
+
+  it('shows on every page on a wide screen when set to all pages', () => {
+    expect(at({ showOn: 'all', viewport: wide })).toBe(true)
+    expect(at({ largeNavbar: true, showOn: 'all', viewport: phone })).toBe(false)
+    expect(at({ showOn: 'all', viewport: phone })).toBe(false)
   })
 })

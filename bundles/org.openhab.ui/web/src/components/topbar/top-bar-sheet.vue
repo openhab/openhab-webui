@@ -5,11 +5,11 @@
     backdrop
     close-by-backdrop-click
     :opened="barSheet.mode !== 'none'"
-    @sheet:closed="barSheet.mode = 'none'">
+    @sheet:closed="onClosed">
     <div class="sheet-modal-swipe-step">
       <div class="top-bar-sheet-head">
         <span class="top-bar-sheet-title">{{ barSheet.title }}</span>
-        <f7-link sheet-close :aria-label="$t('topbar.sheet.close')" icon-f7="xmark_circle_fill" />
+        <f7-link sheet-close :aria-label="$t('dialogs.close')" icon-f7="xmark_circle_fill" />
       </div>
     </div>
     <div class="top-bar-sheet-body">
@@ -27,6 +27,9 @@
         </f7-list-item>
       </f7-list>
       <generic-widget-component v-else-if="fetched.length" :context="listContext" :key="barSheet.title + fetched.length" />
+      <div v-else-if="loading" class="top-bar-sheet-empty">
+        <f7-preloader />
+      </div>
       <div v-else class="top-bar-sheet-empty">{{ $t('topbar.sheet.empty') }}</div>
     </div>
   </f7-sheet>
@@ -36,9 +39,9 @@
 .top-bar-sheet.sheet-modal
   height auto
   max-height 75%
-  @media (min-width 700px)
-    left calc(50% - 320px)
-    width 640px
+  @media (--media-SM-up)
+    left unquote('max(0px, calc(50% - 320px))')
+    width unquote('min(640px, 100%)')
   .top-bar-sheet-head
     display flex
     align-items center
@@ -66,10 +69,16 @@ import type { WidgetContext } from '@/components/widgets/types'
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { barSheet } from '@/js/topbar/topbar-live'
 
+// --- Constants/Store/Types ---
 const MAX_ITEMS = 60
 
+// --- State/Data ---
 const fetched = ref<api.EnrichedItem[]>([])
+const loading = ref(false)
+// only the answers to the latest request are shown
+let request = 0
 
+// --- Computed ---
 const listContext = computed<WidgetContext>(() => {
   const slots = fetched.value.map((item) => {
     const component = itemDefaultListComponent(item)
@@ -82,16 +91,29 @@ const listContext = computed<WidgetContext>(() => {
   } as unknown as WidgetContext
 })
 
+// --- Watchers ---
 watch(
   () => [barSheet.mode, barSheet.names.join(',')],
   async () => {
+    const current = ++request
+    fetched.value = []
     if (barSheet.mode !== 'items' || !barSheet.names.length) {
-      fetched.value = []
+      loading.value = false
       return
     }
+    loading.value = true
     const names = barSheet.names.slice(0, MAX_ITEMS)
     const items = await Promise.all(names.map((itemName) => api.getItemByName({ itemName, metadata: 'semantics' }).catch(() => undefined)))
+    if (current !== request) return
     fetched.value = items.filter((i): i is api.EnrichedItem => !!i)
+    loading.value = false
   }
 )
+
+// --- Methods ---
+function onClosed() {
+  barSheet.mode = 'none'
+  // the rows hold the bar that opened them
+  barSheet.overview = []
+}
 </script>

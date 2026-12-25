@@ -114,12 +114,19 @@ export default {
     'cardRequest.n'() {
       this.openRequestedCard()
     },
-    ready() {
-      this.openRequestedCard()
+    // after the cards are drawn
+    ready: {
+      handler() {
+        this.openRequestedCard()
+      },
+      flush: 'post'
     }
   },
   mounted() {
     this.openRequestedCard()
+  },
+  beforeUnmount() {
+    clearTimeout(this.cardWait)
   },
   computed: {
     ready() {
@@ -130,8 +137,9 @@ export default {
     }
   },
   methods: {
-    // the house bar asks for the card of a chip; the cards are drawn a moment after the tab shows
+    // the house bar asks for the card of a chip
     openRequestedCard(attempt = 0) {
+      clearTimeout(this.cardWait)
       const request = this.cardRequest
       if (!request.key || request.tab !== this.type || !this.ready) return
       const el = this.$el?.querySelector?.(`[data-card-key="${CSS.escape(request.key)}"] .card-expandable`)
@@ -139,7 +147,10 @@ export default {
         request.key = ''
         f7.card.open(el)
       } else if (attempt < 15) {
-        setTimeout(() => this.openRequestedCard(attempt + 1), 200)
+        // a card whose visibility depends on an Item state is drawn once that state arrives
+        this.cardWait = setTimeout(() => this.openRequestedCard(attempt + 1), 200)
+      } else {
+        request.key = ''
       }
     },
     isCardExcluded(card) {

@@ -24,7 +24,7 @@
       </f7-nav-title>
       <f7-nav-right>
         <voice-button />
-        <top-status-bar />
+        <top-status-bar home />
         <developer-icons />
         <f7-link
           v-if="userStore.isAdmin()"

@@ -1,4 +1,7 @@
+import { BREAKPOINTS } from '@/js/constants/breakpoints'
+
 import { orderChips, type AttentionLevel } from './topbar-attention'
+import type { ShowOn } from './topbar-config'
 
 /** What the planner needs to know of a chip to size it. */
 export interface BarItem {
@@ -8,7 +11,7 @@ export interface BarItem {
   word: string
   /** The lower, the sooner the chip is kept when the bar is narrow; chips of equal priority keep their order. */
   priority: number
-  /** A chip that needs attention comes first and is never folded away. */
+  /** A chip that needs attention is never folded away. */
   level?: AttentionLevel
 }
 
@@ -23,17 +26,33 @@ const NORMAL: Metrics = { icon: 14, gap: 5, char: 7.6, pad: 18 }
 const COMPACT: Metrics = { icon: 12, gap: 4, char: 6.9, pad: 14 }
 
 /** Viewports narrower than this get the smaller chips. */
-export const COMPACT_BELOW_PX = 520
-
-export const isCompact = (viewport: number): boolean => viewport < COMPACT_BELOW_PX
+export const isCompact = (viewport: number): boolean => viewport < BREAKPOINTS.XS
 
 /** Viewports narrower than this are phones: the chips scroll sideways, or fold into a "+N" chip. */
-export const PHONE_BELOW_PX = 768
+export const isPhone = (viewport: number): boolean => viewport < BREAKPOINTS.SM
 
-export const isPhone = (viewport: number): boolean => viewport < PHONE_BELOW_PX
+export interface Placement {
+  /** Drawn in the flow of a page, such as the preview. */
+  inline: boolean
+  /** The bar of the Home page. */
+  home: boolean
+  /** Whether the navbar is a large one that has not collapsed; null until it has been measured. */
+  largeNavbar: boolean | null
+  showOn: ShowOn
+  viewport: number
+}
 
-/** Regular navbars carry the bar only from this viewport width on. */
-export const REGULAR_NAVBAR_FROM_PX = 1024
+/**
+ * Whether the bar shows in its navbar. A large navbar has room for it at any width, a regular one (or a collapsed large
+ * one) only from the width where the left panel shows. Pages other than Home carry it only on such wide screens.
+ */
+export function isPlaced(p: Placement): boolean {
+  if (p.inline) return true
+  if (p.largeNavbar === null) return false
+  const wide = p.viewport >= BREAKPOINTS.MD
+  if (p.home) return p.largeNavbar || wide
+  return p.showOn === 'all' && wide
+}
 
 /** A value without a digit, such as "Online": on a phone its chip shows the icon alone. */
 export const isTextual = (value: string): boolean => value.trim() !== '' && !/\d/.test(value)
