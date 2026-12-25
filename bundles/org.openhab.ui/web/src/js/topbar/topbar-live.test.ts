@@ -240,6 +240,26 @@ describe('Group members', () => {
     expect(live.groupMembers('All')).toEqual(['A', 'B'])
   })
 
+  it('opens no stream, tracks nothing and reads no Group for a bar that needs nothing, and starts them once it does', async () => {
+    mocks.getItemByName.mockResolvedValue(groupItem('G', [item('M')]))
+    const id = live.register()
+    live.update(id, { names: [], semantic: false, groups: [] })
+    await flushPromises()
+    expect(mocks.connectStateTracker).not.toHaveBeenCalled()
+    expect(mocks.updateTracking).not.toHaveBeenCalled()
+    expect(mocks.getItemByName).not.toHaveBeenCalled()
+
+    live.update(id, { names: ['A'], semantic: false, groups: ['G'] })
+    await flushPromises()
+    expect(mocks.connectStateTracker).toHaveBeenCalledOnce()
+    expect(mocks.getItemByName).toHaveBeenCalledWith({ itemName: 'G', recursive: true })
+    stream().ready('c1')
+    expect(mocks.updateTracking).toHaveBeenCalledWith({ connectionId: 'c1', body: ['A'] })
+
+    live.update(id, { names: [], semantic: false, groups: [] })
+    expect(mocks.close).toHaveBeenCalledOnce()
+  })
+
   it('does not read the Groups again for a bar that shows nothing', async () => {
     vi.useFakeTimers()
     mocks.getItemByName.mockResolvedValue(groupItem('All', [item('A')]))

@@ -1,6 +1,6 @@
 import { HOUSE_ATTENTION, HOUSE_KINDS, type HouseKind, type HouseSummary } from './house-status'
 import { parseAttentionRules, pickLevel, type AttentionLevel } from './topbar-attention'
-import { isAggregate, isShowWhen, priorityOf, type Audience, type TopBarChip } from './topbar-config'
+import { isAggregate, isAudience, isShowWhen, priorityOf, type Audience, type TopBarChip } from './topbar-config'
 import {
   aggregate,
   colorValue,
@@ -153,7 +153,7 @@ function isHidden(chip: TopBarChip, reading: Reading, env: ResolveEnv): boolean 
 }
 
 function isForbidden(chip: TopBarChip, env: ResolveEnv): boolean {
-  return !env.allowed(chip.audience)
+  return !env.allowed(isAudience(chip.audience) ? chip.audience : undefined)
 }
 
 export function resolveChip(chip: TopBarChip, env: ResolveEnv): ResolvedChip {

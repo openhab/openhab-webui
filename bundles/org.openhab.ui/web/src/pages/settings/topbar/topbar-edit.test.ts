@@ -33,6 +33,9 @@ vi.mock('@/components/config/controls/script-editor.vue', () => ({ default: { te
 vi.mock('@/js/stores/useUIOptionsStore', () => ({ useUIOptionsStore: () => ({ hideTopBar: false }) }))
 vi.mock('@/js/dialog-promises', () => ({ showConfirmDialog: vi.fn(), showToast: vi.fn() }))
 
+import { chipParameters } from '@/assets/definitions/topbar-chip'
+import { showConfirmDialog } from '@/js/dialog-promises'
+import { removeDefinition } from '@/js/topbar/topbar-live'
 import TopbarEdit from './topbar-edit.vue'
 
 const chip = (id: string) => ({ id, kind: 'item', item: id })
@@ -54,7 +57,7 @@ const stubs = {
   'f7-list': { template: '<ul><slot /></ul>' },
   'f7-list-item': { template: '<li><slot /></li>' },
   'f7-list-button': { template: '<button><slot /></button>' },
-  'f7-list-input': true,
+  'f7-list-input': { props: ['label'], template: '<div class="list-input" :data-label="label"><slot /></div>' },
   'f7-toggle': true,
   'f7-preloader': true,
   'f7-popup': { template: '<div><slot /></div>' },
@@ -72,8 +75,8 @@ const stubs = {
 
 let wrapper: VueWrapper | null = null
 
-async function open(chips: unknown[] = [chip('a'), chip('b')]) {
-  mocks.stored!.value = { chips }
+async function open(chips: unknown[] = [chip('a'), chip('b')], showTo?: string) {
+  mocks.stored!.value = { chips, ...(showTo ? { showTo } : {}) }
   wrapper = mount(TopbarEdit, {
     attachTo: document.body,
     global: { stubs, mocks: { $t: (key: string) => key, $device: { desktop: true } } }
@@ -193,6 +196,93 @@ describe('topbar-edit.vue', () => {
       expect(texts(w).warningOf(item)).toBe(
         'settings.topbar.warn.entries {"entries":"> 5 : red"} · settings.topbar.warn.mistyped {"entries":"!= ONLINE : Alarm"}'
       )
+    })
+  })
+
+  describe('a site that has the bar off', () => {
+    type State = {
+      draft: { chips: unknown[]; showTo?: string }
+      currentTab: string
+      yaml: string
+      yamlError: string
+      save: () => Promise<void>
+      resetToDefaults: () => Promise<void>
+    }
+    const state = (w: VueWrapper) => (w.vm as unknown as { $: { setupState: State } }).$.setupState
+    const notice = (w: VueWrapper) => w.find('.topbar-off')
+
+    it('offers nobody as the fourth choice of who sees the bar', async () => {
+      const w = await open()
+      const showTo = w.find('[data-label="settings.topbar.showTo"]')
+      expect(showTo.findAll('option').map((o) => o.attributes('value'))).toEqual(['users', 'all', 'admins', 'none'])
+    })
+    it('does not offer nobody as the audience of a chip', () => {
+      const audience = chipParameters((id) => id).find((p) => p.name === 'audience')
+      expect(audience?.options?.map((o) => o.value)).toEqual(['all', 'users', 'admins'])
+    })
+    it('says the bar is off and keeps the page usable, and the notice follows a save both ways', async () => {
+      mocks.save.mockImplementation(async (next: unknown) => {
+        await Promise.resolve()
+        mocks.stored!.value = next
+      })
+      const w = await open([chip('a')], 'none')
+      expect(notice(w).text()).toBe('settings.topbar.off')
+      expect(w.findAll('.topbar-off')).toHaveLength(2)
+      expect(w.find('.topbar-code-messages .topbar-off').exists()).toBe(true)
+      expect(w.findAll('.f7-link').map((l) => l.text())).toEqual(['Design', 'Code'])
+
+      state(w).draft = { ...state(w).draft, showTo: 'users' }
+      await state(w).save()
+      await nextTick()
+      expect(mocks.save.mock.lastCall?.[0].showTo).toBe('users')
+      expect(notice(w).exists()).toBe(false)
+
+      state(w).draft = { ...state(w).draft, showTo: 'none' }
+      await state(w).save()
+      await nextTick()
+      expect(mocks.save.mock.lastCall?.[0].showTo).toBe('none')
+      expect(mocks.save.mock.lastCall?.[1].config).toEqual({ showTo: 'none' })
+      expect(notice(w).text()).toBe('settings.topbar.off')
+    })
+    it('turns the bar off from the code tab', async () => {
+      mocks.save.mockImplementation(async (next: unknown) => {
+        await Promise.resolve()
+        mocks.stored!.value = next
+      })
+      const w = await open([chip('a')])
+      state(w).currentTab = 'code'
+      state(w).yaml =
+        'config:\n  showTo: none\nslots:\n  chips:\n    - component: TopBarChip\n      config: { id: a, kind: item, item: a }\n'
+      await state(w).save()
+      await nextTick()
+      expect(mocks.save.mock.lastCall?.[0]).toEqual({ chips: [chip('a')], showTo: 'none' })
+      expect(mocks.save.mock.lastCall?.[1].config).toEqual({ showTo: 'none' })
+      expect(state(w).yamlError).toBe('')
+      expect(w.find('.topbar-code-messages .topbar-off').exists()).toBe(true)
+    })
+    it('says when a value of the bar typed in the code tab is not known', async () => {
+      const w = await open([chip('a')])
+      state(w).currentTab = 'code'
+      state(w).yaml = 'config:\n  showTo: nobody\n  showOn: home\nslots:\n  chips: []\n'
+      await state(w).save()
+      expect(mocks.save.mock.lastCall?.[0]).toEqual({ chips: [], showOn: 'home' })
+      expect(state(w).yamlError).toBe('settings.topbar.yaml.unknown {"entries":"showTo: nobody"}')
+    })
+    it('says nothing while the bar is on', async () => {
+      const w = await open()
+      expect(notice(w).exists()).toBe(false)
+    })
+    it('brings the default audience back on a reset', async () => {
+      vi.mocked(showConfirmDialog).mockResolvedValueOnce(true)
+      vi.mocked(removeDefinition).mockImplementationOnce(async () => {
+        await Promise.resolve()
+        mocks.stored!.value = null
+      })
+      const w = await open([chip('a')], 'none')
+      await state(w).resetToDefaults()
+      await nextTick()
+      expect(state(w).draft.showTo).toBeUndefined()
+      expect(notice(w).exists()).toBe(false)
     })
   })
 

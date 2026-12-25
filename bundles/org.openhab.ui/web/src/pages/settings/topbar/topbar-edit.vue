@@ -22,6 +22,9 @@
           <div>{{ $t('settings.topbar.loading') }}</div>
         </f7-block>
         <template v-else>
+          <f7-block v-if="siteOff" class="block-narrow no-margin-bottom">
+            <p class="topbar-off" role="status">{{ $t('settings.topbar.off') }}</p>
+          </f7-block>
           <f7-block class="block-narrow no-margin-bottom">
             <group-box :title="$t('settings.topbar.preview')" :description="$t('settings.topbar.preview.description')">
               <f7-segmented strong class="topbar-preview-width">
@@ -112,7 +115,10 @@
           :value="yaml"
           @input="onEditorInput"
           @save="saveByKey()" />
-        <pre v-if="yamlError" class="topbar-yaml-message text-color-red">{{ yamlError }}</pre>
+        <div v-if="siteOff || yamlError" class="topbar-code-messages">
+          <p v-if="siteOff" class="topbar-off" role="status">{{ $t('settings.topbar.off') }}</p>
+          <pre v-if="yamlError" class="topbar-yaml-message text-color-red">{{ yamlError }}</pre>
+        </div>
       </f7-tab>
     </f7-tabs>
 
@@ -147,6 +153,10 @@
 
 <style lang="stylus">
 .topbar-editor
+  .topbar-off
+    margin 0 16px
+    font-weight 600
+    color var(--f7-color-orange)
   .topbar-preview-width
     margin 8px 16px
   .topbar-preview
@@ -166,11 +176,14 @@
   .topbar-code-editor.code-editor-fit
     position absolute
     height calc(100% - var(--f7-navbar-height) - var(--f7-toolbar-height))
-  .topbar-yaml-message
+  .topbar-code-messages
     position absolute
     bottom 8px
     left 16px
     right 16px
+    .topbar-off
+      margin 0 0 4px
+  .topbar-yaml-message
     margin 0
     white-space pre-wrap
     font-size 12px
@@ -219,7 +232,7 @@ import { useTabs } from '@/pages/useTabs'
 
 // the first value of each is the default, which is not stored
 const OPTIONS: Array<{ key: 'showTo' | 'showOn' | 'phoneOverflow'; values: string[]; note?: string }> = [
-  { key: 'showTo', values: ['users', 'all', 'admins'], note: 'settings.topbar.showTo.note' },
+  { key: 'showTo', values: ['users', 'all', 'admins', 'none'], note: 'settings.topbar.showTo.note' },
   { key: 'showOn', values: ['all', 'home'] },
   { key: 'phoneOverflow', values: ['scroll', 'more'] }
 ]
@@ -271,6 +284,9 @@ const hideTopBar = computed({
     uiOptions.hideTopBar = value
   }
 })
+
+// what the site has saved, not the draft
+const siteOff = computed(() => storedDefinition.value?.showTo === 'none')
 
 // --- Lifecycle hooks ---
 
@@ -440,8 +456,13 @@ function parseYaml(text: string): TopBarDefinition | null {
     } | null
     const chips = parsed?.slots?.chips
     if (!Array.isArray(chips)) throw new Error(t('settings.topbar.yaml.chips'))
-    yamlError.value = ''
-    return definitionFromComponent({ config: parsed?.config, slots: { chips: chips as never } })
+    const definition = definitionFromComponent({ config: parsed?.config, slots: { chips: chips as never } })
+    // a value of the bar it does not know is dropped, and the default takes its place
+    const dropped = OPTIONS.filter(({ key }) => parsed?.config?.[key] !== undefined && definition?.[key] === undefined).map(
+      ({ key }) => `${key}: ${String(parsed?.config?.[key])}`
+    )
+    yamlError.value = dropped.length ? t('settings.topbar.yaml.unknown', { entries: dropped.join('; ') }) : ''
+    return definition
   } catch (e) {
     yamlError.value = (e as Error).message
     return null

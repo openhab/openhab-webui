@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, reactive, ref } from 'vue'
 
-const { evaluateExpression, loadDefinition, performAction } = vi.hoisted(() => ({
+const { evaluateExpression, loadDefinition, performAction, viewer } = vi.hoisted(() => ({
   evaluateExpression: vi.fn((_key: string, text: string) => text.slice(1)),
   loadDefinition: vi.fn(async () => {}),
-  performAction: vi.fn()
+  performAction: vi.fn(),
+  viewer: { noAuth: true, user: null as null | { name: string }, admin: true }
 }))
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -19,7 +20,9 @@ vi.mock('@/js/stores/useUIOptionsStore', async () => {
   const options = reactive({ hideTopBar: false })
   return { useUIOptionsStore: () => options }
 })
-vi.mock('@/js/stores/useUserStore', () => ({ useUserStore: () => ({ noAuth: true, user: null, isAdmin: () => true }) }))
+vi.mock('@/js/stores/useUserStore', () => ({
+  useUserStore: () => ({ noAuth: viewer.noAuth, user: viewer.user, isAdmin: () => viewer.admin })
+}))
 vi.mock('@/js/stores/useRuntimeStore', () => ({ useRuntimeStore: () => ({ measurementSystem: 'SI', apiEndpoint: () => true }) }))
 vi.mock('@/components/widgets/useWidgetAction', () => ({ useWidgetAction: () => ({ performAction }) }))
 vi.mock('@/components/widgets/useWidgetExpression', () => ({ useWidgetExpression: () => ({ evaluateExpression }) }))
@@ -39,7 +42,7 @@ vi.mock('@/js/topbar/topbar-live', () => ({
 
 import type { WidgetContext } from '@/components/widgets/types'
 import type { TopBarDefinition } from '@/js/topbar/topbar-config'
-import { barSheet, definition } from '@/js/topbar/topbar-live'
+import { barSheet, definition, update } from '@/js/topbar/topbar-live'
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import TopStatusBar from './top-status-bar.vue'
@@ -72,6 +75,8 @@ describe('top-status-bar.vue', () => {
     document.body.innerHTML = ''
     definition.value = null
     useStatesStore().itemStates.clear()
+    useUIOptionsStore().hideTopBar = false
+    Object.assign(viewer, { noAuth: true, user: null, admin: true })
     vi.unstubAllGlobals()
   })
 
@@ -190,6 +195,79 @@ describe('top-status-bar.vue', () => {
     options.hideTopBar = false
     await nextTick()
     expect(loadDefinition).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('shows nothing and needs no Items, Groups or model while the site has the bar off, and needs them once it is on', async () => {
+    const chips = [
+      { id: 'a', kind: 'item', item: 'A' },
+      { id: 'g', kind: 'group', group: 'G' },
+      { id: 's', kind: 'semantic', preset: 'lights' }
+    ]
+    definition.value = { ...preview, showTo: 'none', chips } as unknown as TopBarDefinition
+    vi.mocked(update).mockClear()
+    const wrapper = mount(TopStatusBar, {
+      props: { home: true },
+      attachTo: document.body,
+      global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
+    })
+    ;(wrapper.vm as unknown as { $: { setupState: { largeNavbar: boolean } } }).$.setupState.largeNavbar = false
+    await nextTick()
+    expect(wrapper.findAll('[data-chip]')).toHaveLength(0)
+    expect((wrapper.element as HTMLElement).style.display).toBe('none')
+    expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: [], semantic: false, groups: [] }])
+
+    definition.value = { ...definition.value!, showTo: 'users' }
+    await nextTick()
+    expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: ['A'], semantic: true, groups: ['G'] }])
+    expect((wrapper.element as HTMLElement).style.display).toBe('')
+
+    definition.value = { ...definition.value!, showTo: 'none' }
+    await nextTick()
+    expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: [], semantic: false, groups: [] }])
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['a visitor', { noAuth: false, user: null, admin: false }],
+    ['a user', { noAuth: false, user: { name: 'u' }, admin: false }],
+    ['an administrator', { noAuth: false, user: { name: 'a' }, admin: true }]
+  ])(
+    'shows %s no bar while the site has it off, whatever the device switch says, and the bar once it is on for everyone',
+    async (_who, who) => {
+      Object.assign(viewer, who)
+      definition.value = { ...preview, showTo: 'none', chips: [{ id: 'a', kind: 'item', item: 'A' }] } as unknown as TopBarDefinition
+      vi.mocked(update).mockClear()
+      const wrapper = mount(TopStatusBar, {
+        props: { home: true },
+        attachTo: document.body,
+        global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
+      })
+      ;(wrapper.vm as unknown as { $: { setupState: { largeNavbar: boolean } } }).$.setupState.largeNavbar = false
+      await nextTick()
+      const shown = () => (wrapper.element as HTMLElement).style.display !== 'none'
+      const empty = [1, { names: [], semantic: false, groups: [] }]
+      expect(shown()).toBe(false)
+      expect(vi.mocked(update).mock.lastCall).toEqual(empty)
+
+      useUIOptionsStore().hideTopBar = true
+      await nextTick()
+      expect(shown()).toBe(false)
+      expect(vi.mocked(update).mock.lastCall).toEqual(empty)
+
+      useUIOptionsStore().hideTopBar = false
+      definition.value = { ...definition.value!, showTo: 'all' }
+      await nextTick()
+      expect(shown()).toBe(true)
+      expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: ['A'], semantic: false, groups: [] }])
+      wrapper.unmount()
+    }
+  )
+
+  it('still draws the preview of a bar that is off for the site', async () => {
+    const wrapper = bar({ ...preview, showTo: 'none' } as unknown as TopBarDefinition)
+    await nextTick()
+    expect(wrapper.findAll('[data-chip]').length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 

@@ -150,7 +150,28 @@ describe('audiences', () => {
     const component = componentFromDefinition({ chips: [], showTo: 'admins' })
     expect(definitionFromComponent(component)?.showTo).toBe('admins')
     expect(definitionFromComponent({ slots: { chips: [] }, config: { showTo: 'nobody' } })?.showTo).toBeUndefined()
-    expect(chipFromConfig({ audience: 'nobody' }, 0).audience).toBeUndefined()
+  })
+  it('keeps a bad audience of a chip as typed and reports it', () => {
+    expect(chipFromConfig({ audience: 'nobody' }, 0).audience).toBe('nobody')
+    expect(chipFromConfig({ audience: true }, 0).audience).toBeUndefined()
+    expect(unusableEntries({ id: 'a', kind: 'item', item: 'X', audience: 'nobody' as never }).unused).toEqual(['audience: nobody'])
+    expect(unusableEntries({ id: 'a', kind: 'item', item: 'X', audience: 'admins' }).unused).toEqual([])
+  })
+  it('lets nobody in when the bar is off for the site', () => {
+    expect(inAudience('none', anonymous)).toBe(false)
+    expect(inAudience('none', user)).toBe(false)
+    expect(inAudience('none', admin)).toBe(false)
+  })
+  it('stores a bar that is off and reads it back, also through the bar to save', () => {
+    const component = componentFromDefinition(definitionForSave({ chips: [{ id: 'a', kind: 'item', item: 'X' }], showTo: 'none' }))
+    expect(component.config).toEqual({ showTo: 'none' })
+    expect(definitionFromComponent(component)).toEqual({ chips: [{ id: 'a', kind: 'item', item: 'X' }], showTo: 'none' })
+    expect(definitionFromComponent({ slots: { chips: [] } })?.showTo).toBeUndefined()
+  })
+  it('keeps nobody for the bar only, and reports it on a chip', () => {
+    const chip = chipFromConfig({ kind: 'item', item: 'X', audience: 'none' }, 0)
+    expect(unusableEntries(chip).unused).toEqual(['audience: none'])
+    expect(componentFromDefinition({ chips: [chip] }).slots?.chips[0].config).toMatchObject({ audience: 'none' })
   })
 })
 

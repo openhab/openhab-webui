@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { HouseSummary } from './house-status'
 import type { TopBarChip } from './topbar-config'
@@ -75,6 +75,11 @@ describe('who may see what', () => {
     const c = chip({ item: 'Ping', audience: 'admins' })
     expect(resolveChip(c, envOf({ Ping: '5' }, { allowed: (a) => a !== 'admins' })).hidden).toBe(true)
     expect(resolveChip(c, envOf({ Ping: '5' })).hidden).toBe(false)
+  })
+  it('reads an audience it does not know, also nobody, as everyone who sees the bar', () => {
+    const allowed = vi.fn((a: unknown) => a === undefined)
+    expect(resolveChip(chip({ item: 'Ping', audience: 'none' as never }), envOf({ Ping: '5' }, { allowed })).hidden).toBe(false)
+    expect(allowed).toHaveBeenCalledWith(undefined)
   })
   it('keeps a chip whose Item or Group is not there on the bar, with a dash', () => {
     expect(resolveChip(chip({ item: 'Missing' }), envOf({}))).toMatchObject({ value: '–', hidden: false })

@@ -11,6 +11,8 @@ export const TOPBAR_UID = 'topbar'
 export type ChipKind = 'item' | 'semantic' | 'group' | 'expression'
 export type ShowWhen = 'always' | 'nonzero' | 'known' | 'expression'
 export type Audience = 'all' | 'users' | 'admins'
+/** Who sees the bar: an audience, or nobody when the site does not use the bar. */
+export type ShowTo = Audience | 'none'
 
 /** One chip of the bar, as stored: the config of a `TopBarChip` component. Everything but the id and the kind is optional. */
 export interface TopBarChip {
@@ -44,7 +46,7 @@ export interface TopBarChip {
   showExpression?: string
   /** Kept first when the bar is narrow, and shown first in a phone row that scrolls: the lower the sooner. */
   priority?: number
-  /** Who sees this chip, on top of who sees the bar; without it everyone who sees the bar. */
+  /** Who sees this chip, on top of who sees the bar; without it, or with a value the bar does not know, everyone who sees the bar. */
   audience?: Audience
   /** The standard action config of widgets. */
   [action: string]: unknown
@@ -56,7 +58,7 @@ export type PhoneOverflow = 'scroll' | 'more'
 export interface TopBarDefinition {
   chips: TopBarChip[]
   /** Who sees the bar at all. */
-  showTo?: Audience
+  showTo?: ShowTo
   /** Where: on the Home page only, or also in the regular navbar of other pages when there is room. */
   showOn?: ShowOn
   /** What a phone does with chips that do not fit: scroll sideways, or fold them into a "+N" chip. */
@@ -71,11 +73,17 @@ const isPhoneOverflow = (v: unknown): v is PhoneOverflow => v === 'scroll' || v 
 export const DEFAULT_AUDIENCE: Audience = 'users'
 const AUDIENCES: Audience[] = ['all', 'users', 'admins']
 
-const isAudience = (v: unknown): v is Audience => AUDIENCES.includes(v as Audience)
+export const isAudience = (v: unknown): v is Audience => AUDIENCES.includes(v as Audience)
+const isShowTo = (v: unknown): v is ShowTo => v === 'none' || isAudience(v)
 
-/** Whether a viewer is in the audience: everyone, whoever is logged in (or any visitor when the site has no login), or administrators. */
-export function inAudience(audience: Audience | undefined, viewer: { loggedIn: boolean; admin: boolean }): boolean {
+/**
+ * Whether a viewer is in the audience: everyone, whoever is logged in (or any visitor when the site has no login), administrators,
+ * or nobody.
+ */
+export function inAudience(audience: ShowTo | undefined, viewer: { loggedIn: boolean; admin: boolean }): boolean {
   switch (audience ?? 'all') {
+    case 'none':
+      return false
     case 'admins':
       return viewer.admin
     case 'users':
@@ -126,7 +134,9 @@ export function chipFromConfig(config: Record<string, unknown> | undefined, inde
     if (l?.length) chip[key] = l
     else delete chip[key]
   }
-  if (chip.audience !== undefined && !isAudience(chip.audience)) delete chip.audience
+  // an unknown audience stays as typed, so that it is reported and not lost on the next save
+  if (typeof c.audience === 'string' && c.audience.trim()) chip.audience = c.audience as Audience
+  else delete chip.audience
   // an unknown way to combine or show rule stays as typed, so that a typo is not lost on the next save
   if (typeof c.aggregate === 'string' && c.aggregate.trim()) chip.aggregate = (c.aggregate === 'average' ? 'avg' : c.aggregate) as Aggregate
   else delete chip.aggregate
@@ -154,7 +164,7 @@ export function definitionFromComponent(
         seen.add(id)
         return id === chip.id ? chip : { ...chip, id }
       }),
-    ...(isAudience(showTo) ? { showTo } : {}),
+    ...(isShowTo(showTo) ? { showTo } : {}),
     ...(isShowOn(showOn) ? { showOn } : {}),
     ...(isPhoneOverflow(phoneOverflow) ? { phoneOverflow } : {})
   }
@@ -277,8 +287,8 @@ export function definitionForSave(definition: TopBarDefinition): TopBarDefinitio
 }
 
 /**
- * What the bar skips in a chip: color rules, attention rules and state names as the parsers read them, and a way to combine or show
- * rule it does not know. Apart from those, attention rules that are used but may hold a mistyped level.
+ * What the bar skips in a chip: color rules, attention rules and state names as the parsers read them, and a way to combine, show
+ * rule or audience it does not know. Apart from those, attention rules that are used but may hold a mistyped level.
  */
 export function unusableEntries(chip: TopBarChip): { unused: string[]; mistyped: string[] } {
   const unusable = (entries: string[] | undefined, usable: (entry: string) => boolean): string[] =>
@@ -289,6 +299,7 @@ export function unusableEntries(chip: TopBarChip): { unused: string[]; mistyped:
         ? [`aggregate: ${String(chip.aggregate)}`]
         : []),
       ...(chip.showWhen !== undefined && !isShowWhen(chip.showWhen) ? [`showWhen: ${String(chip.showWhen)}`] : []),
+      ...(chip.audience !== undefined && !isAudience(chip.audience) ? [`audience: ${String(chip.audience)}`] : []),
       ...unusable(chip.colorRules, (e) => parseColorRules([e]).length > 0),
       ...unusable(chip.attention, (e) => parseAttentionRules([e]).length > 0),
       ...unusable(chip.valueMap, (e) => parseValueMap([e]).size > 0)
