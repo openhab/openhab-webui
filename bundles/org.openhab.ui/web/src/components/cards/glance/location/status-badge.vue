@@ -58,6 +58,7 @@
 <script>
 import { findEquipment, allEquipmentPoints, findPoints, equipmentNoPointsSelected } from '../glance-helpers'
 import expr from 'jse-eval'
+import { isLightOn, isOnOrOpen } from '../badge-states'
 
 export default {
   props: {
@@ -219,18 +220,13 @@ export default {
         case 'blinds':
           return this.map.filter((state) => state === 'OPEN' || state === 'ON' || Number.parseInt(state) === 0).length
         case 'lights':
-          return this.map.filter(
-            (state) =>
-              state === 'ON' ||
-              (state.split(',').length === 3 && state.split(',')[2] !== '0') ||
-              (state.indexOf(',') < 0 && Number.parseInt(state) > 0)
-          ).length
+          return this.map.filter(isLightOn).length
         case 'projectors':
         case 'screens':
         case 'speakers':
           return this.map.filter((state) => state === 'ON' || state === 'PLAY' || state === 'FASTFORWARD' || state === 'REWIND').length
         default:
-          return this.map.filter((state) => state === 'ON' || state === 'OPEN').length
+          return this.map.filter(isOnOrOpen).length
       }
     },
     queryLightPoints() {
