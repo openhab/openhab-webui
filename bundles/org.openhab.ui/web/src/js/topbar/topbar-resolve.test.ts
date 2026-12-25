@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { HouseSummary } from './house-status'
 import type { TopBarChip } from './topbar-config'
-import { namesOf, resolveChip, resolveChips, type ResolveEnv } from './topbar-resolve'
+import { namesOf, resolveChip, resolveChips, sourceName, type ResolveEnv } from './topbar-resolve'
 
 function envOf(states: Record<string, string>, extra: Partial<ResolveEnv> = {}): ResolveEnv {
   return {
@@ -10,7 +10,6 @@ function envOf(states: Record<string, string>, extra: Partial<ResolveEnv> = {}):
     members: (group) => (group === 'Lights' ? ['L1', 'L2', 'L3'] : undefined),
     semantic: null,
     allowed: () => true,
-    denied: () => false,
     evaluate: () => undefined,
     text: (key, params) => key + (params ? JSON.stringify(params) : ''),
     ...extra
@@ -33,6 +32,16 @@ describe('item chips', () => {
   })
   it('shows a dash for an Item that has no state yet, and stays on the bar', () => {
     expect(resolveChip(chip({ item: 'Ping' }), envOf({}))).toMatchObject({ value: '–', hidden: false })
+  })
+  it('shows a date, a time or a color as it is, and never matches a number rule on it', () => {
+    const c = chip({ item: 'X', colorRules: ['> 100 : red'], showWhen: 'nonzero' })
+    for (const state of ['2026-12-25T10:00:00.000+0100', '12:30', '120,100,50', '5.3.0']) {
+      expect(resolveChip(c, envOf({ X: state }))).toMatchObject({ value: state, color: undefined, hidden: false })
+    }
+  })
+  it('shows a text state as the server formats it', () => {
+    const env = envOf({}, { state: () => ({ state: 'OPEN', displayState: 'Open' }) })
+    expect(resolveChip(chip({ item: 'Door' }), env).value).toBe('Open')
   })
   it('uses the label for the screen reader', () => {
     expect(resolveChip(chip({ item: 'Ping', label: 'Ping' }), envOf({ Ping: '5' })).aria).toBe('Ping: 5')
@@ -67,14 +76,9 @@ describe('who may see what', () => {
     expect(resolveChip(c, envOf({ Ping: '5' }, { allowed: (a) => a !== 'admins' })).hidden).toBe(true)
     expect(resolveChip(c, envOf({ Ping: '5' })).hidden).toBe(false)
   })
-  it('hides a chip whose Item the server refused, an expression if it reads any such Item', () => {
-    const denied = (n: string) => n === 'Secret'
-    expect(resolveChip(chip({ item: 'Secret' }), envOf({}, { denied })).hidden).toBe(true)
-    expect(resolveChip(chip({ item: 'Open' }), envOf({ Open: '1' }, { denied })).hidden).toBe(false)
-    expect(resolveChip(chip({ kind: 'group', group: 'Secret' }), envOf({}, { denied })).hidden).toBe(true)
-    expect(
-      resolveChip(chip({ kind: 'expression', expression: '=items.Open.state + items.Secret.state' }), envOf({}, { denied })).hidden
-    ).toBe(true)
+  it('keeps a chip whose Item or Group is not there on the bar, with a dash', () => {
+    expect(resolveChip(chip({ item: 'Missing' }), envOf({}))).toMatchObject({ value: '–', hidden: false })
+    expect(resolveChip(chip({ kind: 'group', group: 'Missing' }), envOf({})).hidden).toBe(false)
   })
 })
 
@@ -87,8 +91,49 @@ describe('group chips', () => {
     const c = chip({ kind: 'group', group: 'Lights', aggregate: 'avg', when: '> 10', decimals: 1 })
     expect(resolveChip(c, envOf({ L1: '10 W', L2: '20 W', L3: '40 W' })).value).toBe('30.0 W')
   })
+  it('cuts a sum or an average to two decimals unless the chip sets its own', () => {
+    const avg = chip({ kind: 'group', group: 'Lights', aggregate: 'avg' })
+    const temperatures = envOf({ L1: '21.1 °C', L2: '21.2 °C', L3: '21.4 °C' })
+    expect(resolveChip(avg, temperatures).value).toBe('21.23 °C')
+    expect(resolveChip({ ...avg, decimals: 3 }, temperatures).value).toBe('21.233 °C')
+    const sum = chip({ kind: 'group', group: 'Lights', aggregate: 'sum' })
+    expect(resolveChip(sum, envOf({ L1: '0.1 kW', L2: '0.2 kW', L3: 'NULL' })).value).toBe('0.3 kW')
+    expect(resolveChip(sum, envOf({ L1: '10 W', L2: '20 W', L3: '30 W' })).value).toBe('60 W')
+    expect(resolveChip({ ...avg, unit: '°' }, temperatures).value).toBe('21.23 °')
+  })
+  it('cuts only the shown text, so a small sum is not 0 for the eye, the rules or the visibility', () => {
+    const sum = chip({
+      kind: 'group',
+      group: 'Lights',
+      aggregate: 'sum',
+      showWhen: 'nonzero',
+      colorRules: ['> 0 : orange'],
+      attention: ['> 0']
+    })
+    const resolved = resolveChip(sum, envOf({ L1: '0.003 kW', L2: '0.001 kW', L3: 'NULL' }))
+    expect(resolved).toMatchObject({ value: '0.004 kW', hidden: false, level: 'attention' })
+    expect(resolveChip({ ...sum, attention: undefined }, envOf({ L1: '0.003 kW', L2: '0.001 kW' })).color).toBe('var(--f7-color-orange)')
+    expect(resolveChip(sum, envOf({ L1: '0 kW', L2: '0 kW' })).hidden).toBe(true)
+  })
   it('waits for the members', () => {
     expect(resolveChip(chip({ kind: 'group', group: 'Other' }), envOf({})).value).toBe('–')
+  })
+})
+
+describe('a way to combine the bar does not know', () => {
+  it('counts the members, as when none is set', () => {
+    const c = chip({ kind: 'group', group: 'Lights', aggregate: 'median' as never })
+    expect(resolveChip(c, envOf({ L1: 'ON', L2: 'OFF', L3: 'ON' })).value).toBe('2')
+  })
+})
+
+describe('the name of a chip', () => {
+  it('is the Item or the Group of its kind, not a field left from another kind', () => {
+    expect(sourceName(chip({ item: 'Door' }))).toBe('Door')
+    expect(sourceName(chip({ kind: 'group', group: 'Lights', item: 'Old' }))).toBe('Lights')
+    expect(sourceName(chip({ kind: 'expression', expression: '=1', item: 'Old' }))).toBe('')
+    expect(resolveChip(chip({ kind: 'group', group: 'Lights', item: 'Old' }), envOf({})).label).toBe('Lights')
+    expect(resolveChip(chip({ kind: 'expression', expression: '=1', item: 'Old' }), envOf({})).label).toBe('')
   })
 })
 
@@ -97,6 +142,11 @@ describe('expression chips', () => {
     const c = chip({ kind: 'expression', expression: '=1' })
     expect(resolveChip(c, envOf({}, { evaluate: () => 42 })).value).toBe('42')
     expect(resolveChip(c, envOf({}, { evaluate: () => '12 Mbit/s' })).value).toBe('12 Mbit/s')
+  })
+  it('shows a time or a date an expression gives as text', () => {
+    const c = chip({ kind: 'expression', expression: '=1', colorRules: ['> 10 : orange'] })
+    expect(resolveChip(c, envOf({}, { evaluate: () => '12:30' }))).toMatchObject({ value: '12:30', color: undefined })
+    expect(resolveChip(c, envOf({}, { evaluate: () => '2026-12-25' }))).toMatchObject({ value: '2026-12-25', color: undefined })
   })
   it('colours by the number it gives', () => {
     const c = chip({ kind: 'expression', expression: '=1', colorRules: ['> 100 : orange'] })
@@ -132,6 +182,11 @@ describe('semantic chips', () => {
     const c = chip({ kind: 'semantic', preset: 'temperature' })
     expect(resolveChip(c, envOf({}, { semantic: summary(0, 21.14) })).value).toBe('21.1°')
     expect(resolveChip(c, envOf({}, { semantic: summary(0, null) })).hidden).toBe(true)
+  })
+  it('hides a count of zero when its show rule is one the bar does not know', () => {
+    const c = chip({ kind: 'semantic', preset: 'lights', showWhen: 'sometimes' as never })
+    expect(resolveChip(c, envOf({}, { semantic: summary(0, null) })).hidden).toBe(true)
+    expect(resolveChip(c, envOf({}, { semantic: summary(3, null) })).hidden).toBe(false)
   })
   it('lets the user override what the preset decides', () => {
     const c = chip({ kind: 'semantic', preset: 'lights', priority: 99, colorRules: ['> 2 : red'], showWhen: 'always', label: 'Lamps' })

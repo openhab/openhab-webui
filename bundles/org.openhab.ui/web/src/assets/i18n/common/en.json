@@ -103,6 +103,8 @@
   "settings.topbar.add.semantic": "House status",
   "settings.topbar.add.group": "A Group of Items",
   "settings.topbar.add.expression": "An expression",
+  "settings.topbar.preset.house": "House status",
+  "settings.topbar.preset.network": "Network",
   "settings.topbar.presets": "Add a preset",
   "settings.topbar.reset": "Reset to defaults",
   "settings.topbar.reset.confirm": "Throw away the saved bar and go back to the house status chips?",

@@ -1,6 +1,8 @@
 import type { RootUiComponent } from '@/api'
 
 import { HOUSE_KINDS, HOUSE_PRIORITY, type HouseKind } from './house-status'
+import { maybeMistypedLevel, parseAttentionRules } from './topbar-attention'
+import { parseColorRules, parseValueMap, type Aggregate } from './topbar-eval'
 
 /** The namespace and uid under which the bar is stored on the server, shared by every user and device. */
 export const TOPBAR_NAMESPACE = 'ui:topbar'
@@ -9,7 +11,6 @@ export const TOPBAR_UID = 'topbar'
 export type ChipKind = 'item' | 'semantic' | 'group' | 'expression'
 export type ShowWhen = 'always' | 'nonzero' | 'known' | 'expression'
 export type Audience = 'all' | 'users' | 'admins'
-export type GroupAggregate = 'count' | 'sum' | 'avg' | 'min' | 'max'
 
 /** One chip of the bar, as stored: the config of a `TopBarChip` component. Everything but the id and the kind is optional. */
 export interface TopBarChip {
@@ -21,7 +22,8 @@ export interface TopBarChip {
   preset?: HouseKind
   /** group: the Group whose members are aggregated, how, and which members count. */
   group?: string
-  aggregate?: GroupAggregate
+  /** A value the bar does not know is kept as typed and read as `count`. */
+  aggregate?: Aggregate
   when?: string
   /** expression: a widget expression such as `=items.Ping.numericState`. */
   expression?: string
@@ -35,11 +37,12 @@ export interface TopBarChip {
   valueMap?: string[]
   /** Rules such as `> 100 : orange`; the first that matches picks the colour. */
   colorRules?: string[]
-  /** Rules such as `> 0 : attention` or `OFFLINE : alert`; a chip that matches is highlighted and kept first. */
+  /** Rules such as `> 0 : attention` or `OFFLINE : alert`; a chip that matches is highlighted and always stays on the bar; in the scrolling phone row it comes first. */
   attention?: string[]
+  /** A value the bar does not know is kept as typed and read as the default of the kind. */
   showWhen?: ShowWhen
   showExpression?: string
-  /** Kept first when the bar is narrow, and shown first on a phone: the lower the sooner. */
+  /** Kept first when the bar is narrow, and shown first in a phone row that scrolls: the lower the sooner. */
   priority?: number
   /** Who sees this chip, on top of who sees the bar; without it everyone who sees the bar. */
   audience?: Audience
@@ -62,13 +65,13 @@ export interface TopBarDefinition {
 
 export const DEFAULT_SHOW_ON: ShowOn = 'all'
 export const DEFAULT_PHONE_OVERFLOW: PhoneOverflow = 'scroll'
-export const isShowOn = (v: unknown): v is ShowOn => v === 'home' || v === 'all'
-export const isPhoneOverflow = (v: unknown): v is PhoneOverflow => v === 'scroll' || v === 'more'
+const isShowOn = (v: unknown): v is ShowOn => v === 'home' || v === 'all'
+const isPhoneOverflow = (v: unknown): v is PhoneOverflow => v === 'scroll' || v === 'more'
 
 export const DEFAULT_AUDIENCE: Audience = 'users'
 const AUDIENCES: Audience[] = ['all', 'users', 'admins']
 
-export const isAudience = (v: unknown): v is Audience => AUDIENCES.includes(v as Audience)
+const isAudience = (v: unknown): v is Audience => AUDIENCES.includes(v as Audience)
 
 /** Whether a viewer is in the audience: everyone, whoever is logged in (or any visitor when the site has no login), or administrators. */
 export function inAudience(audience: Audience | undefined, viewer: { loggedIn: boolean; admin: boolean }): boolean {
@@ -83,6 +86,12 @@ export function inAudience(audience: Audience | undefined, viewer: { loggedIn: b
 }
 
 const KINDS: ChipKind[] = ['item', 'semantic', 'group', 'expression']
+const AGGREGATES: Aggregate[] = ['count', 'sum', 'avg', 'min', 'max']
+const SHOW_WHEN: ShowWhen[] = ['always', 'nonzero', 'known', 'expression']
+export const isAggregate = (v: unknown): v is Aggregate => AGGREGATES.includes(v as Aggregate)
+export const isShowWhen = (v: unknown): v is ShowWhen => SHOW_WHEN.includes(v as ShowWhen)
+
+const TEXT_FIELDS = ['item', 'group', 'when', 'expression', 'showExpression', 'icon', 'label', 'word', 'unit'] as const
 
 export function newChipId(): string {
   return `c${Math.random().toString(36).slice(2, 8)}`
@@ -96,8 +105,17 @@ export function chipFromConfig(config: Record<string, unknown> | undefined, inde
     const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
     return Number.isFinite(n) ? n : undefined
   }
-  const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String).filter(Boolean) : undefined)
+  const list = (v: unknown): string[] | undefined => {
+    if (typeof v === 'string') return v ? [v] : undefined
+    return Array.isArray(v) ? v.map(String).filter(Boolean) : undefined
+  }
   const chip: TopBarChip = { ...c, id: typeof c.id === 'string' && c.id ? c.id : `chip-${index}`, kind }
+  // YAML types an unquoted 20 or true as a number or boolean; anything else is not text and is ignored
+  for (const key of TEXT_FIELDS) {
+    const v = c[key]
+    if (typeof v === 'number' || typeof v === 'boolean') chip[key] = String(v)
+    else if (typeof v !== 'string') delete chip[key]
+  }
   for (const key of ['decimals', 'priority'] as const) {
     const n = num(c[key])
     if (n === undefined) delete chip[key]
@@ -109,9 +127,11 @@ export function chipFromConfig(config: Record<string, unknown> | undefined, inde
     else delete chip[key]
   }
   if (chip.audience !== undefined && !isAudience(chip.audience)) delete chip.audience
-  // the former "pin first" is a priority ahead of every other
-  if (c.phoneFirst === true || c.phoneFirst === 'true') chip.priority = Math.min(chip.priority ?? 0, 0) - 1
-  delete chip.phoneFirst
+  // an unknown way to combine or show rule stays as typed, so that a typo is not lost on the next save
+  if (typeof c.aggregate === 'string' && c.aggregate.trim()) chip.aggregate = (c.aggregate === 'average' ? 'avg' : c.aggregate) as Aggregate
+  else delete chip.aggregate
+  if (typeof c.showWhen === 'string' && c.showWhen.trim()) chip.showWhen = c.showWhen as ShowWhen
+  else delete chip.showWhen
   if (chip.kind === 'semantic' && !HOUSE_KINDS.some((k) => k.id === chip.preset)) delete chip.preset
   return chip
 }
@@ -122,8 +142,18 @@ export function definitionFromComponent(
   const chips = component?.slots?.chips
   if (!Array.isArray(chips)) return null
   const { showTo, showOn, phoneOverflow } = component?.config ?? {}
+  const seen = new Set<string>()
   return {
-    chips: chips.filter((c) => c && typeof c === 'object').map((c, i) => chipFromConfig(c.config as Record<string, unknown>, i)),
+    chips: chips
+      .filter((c) => c && typeof c === 'object')
+      .map((c, i) => chipFromConfig(c.config as Record<string, unknown>, i))
+      .map((chip) => {
+        // a repeated id would make the chips one for removing, keying and measuring
+        let id = chip.id
+        while (seen.has(id)) id = newChipId()
+        seen.add(id)
+        return id === chip.id ? chip : { ...chip, id }
+      }),
     ...(isAudience(showTo) ? { showTo } : {}),
     ...(isShowOn(showOn) ? { showOn } : {}),
     ...(isPhoneOverflow(phoneOverflow) ? { phoneOverflow } : {})
@@ -158,22 +188,16 @@ const semantic = (preset: HouseKind): TopBarChip => ({ id: `house-${preset}`, ki
 
 export interface Preset {
   id: string
-  label: string
-  description: string
   chips: () => TopBarChip[]
 }
 
 export const PRESETS: Preset[] = [
   {
     id: 'house',
-    label: 'House status',
-    description: 'Lights on, windows, doors, gates and locks open, alarms, low batteries, plugs, airco, heating, temperature and humidity',
     chips: () => HOUSE_KINDS.map((k) => semantic(k.id))
   },
   {
     id: 'network',
-    label: 'Network',
-    description: 'Internet online, ping and traffic: replace the Item names with yours',
     chips: () => [
       {
         id: newChipId(),
@@ -222,4 +246,53 @@ export function priorityOf(chip: TopBarChip): number {
 
 export function newChip(kind: ChipKind = 'item'): TopBarChip {
   return { id: newChipId(), kind }
+}
+
+const SOURCE_FIELDS: Record<ChipKind, string[]> = {
+  item: ['item'],
+  semantic: ['preset'],
+  group: ['group', 'aggregate', 'when'],
+  expression: ['expression']
+}
+
+/** Drops the source fields of the other kinds, which the editor keeps hidden when the kind of a chip is changed. */
+export function clearOtherSources(chip: TopBarChip): void {
+  for (const [kind, fields] of Object.entries(SOURCE_FIELDS)) {
+    if (kind !== chip.kind) for (const field of fields) delete chip[field]
+  }
+}
+
+/** The bar to store: every chip tidied, and holding only the source fields of its own kind. */
+export function definitionForSave(definition: TopBarDefinition): TopBarDefinition {
+  return {
+    showTo: definition.showTo,
+    showOn: definition.showOn,
+    phoneOverflow: definition.phoneOverflow,
+    chips: definition.chips.map((c, i) => {
+      const chip = chipFromConfig(c, i)
+      clearOtherSources(chip)
+      return chip
+    })
+  }
+}
+
+/**
+ * What the bar skips in a chip: color rules, attention rules and state names as the parsers read them, and a way to combine or show
+ * rule it does not know. Apart from those, attention rules that are used but may hold a mistyped level.
+ */
+export function unusableEntries(chip: TopBarChip): { unused: string[]; mistyped: string[] } {
+  const unusable = (entries: string[] | undefined, usable: (entry: string) => boolean): string[] =>
+    (entries ?? []).filter((entry) => entry.trim() && !usable(entry))
+  return {
+    unused: [
+      ...(chip.kind === 'group' && chip.aggregate !== undefined && !isAggregate(chip.aggregate)
+        ? [`aggregate: ${String(chip.aggregate)}`]
+        : []),
+      ...(chip.showWhen !== undefined && !isShowWhen(chip.showWhen) ? [`showWhen: ${String(chip.showWhen)}`] : []),
+      ...unusable(chip.colorRules, (e) => parseColorRules([e]).length > 0),
+      ...unusable(chip.attention, (e) => parseAttentionRules([e]).length > 0),
+      ...unusable(chip.valueMap, (e) => parseValueMap([e]).size > 0)
+    ],
+    mistyped: (chip.attention ?? []).filter(maybeMistypedLevel)
+  }
 }

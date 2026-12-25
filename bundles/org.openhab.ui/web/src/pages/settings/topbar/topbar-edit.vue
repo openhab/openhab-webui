@@ -298,7 +298,7 @@ function choosePreset() {
     .create({
       buttons: [
         PRESETS.map((preset) => ({
-          text: preset.label,
+          text: t(`settings.topbar.preset.${preset.id}`),
           onClick: () => {
             draft.value = { ...draft.value, chips: [...draft.value.chips, ...preset.chips()] }
             listKey.value++

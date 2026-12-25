@@ -142,7 +142,7 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
     kind: 'windows',
     equipment: ['Equipment_Window'],
     partial: false,
-    properties: ['Property_Opening'],
+    properties: ['Property_Opening', 'Property_Tilt'],
     types: OPEN_TYPES
   },
   {
@@ -168,8 +168,21 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
   },
   { kind: 'gates', equipment: ['Equipment_Door_Gate'], partial: false, properties: ['Property_Opening'], types: OPEN_TYPES },
   { kind: 'locks', equipment: ['Equipment_Lock'], partial: false, properties: ['Property_Opening'], types: OPEN_TYPES },
-  { kind: 'plugs', equipment: ['Equipment_PowerOutlet'], partial: true, properties: ['Property_Power'], types: SWITCH_TYPES },
-  { kind: 'airco', equipment: ['Equipment_HVAC_AirConditioner'], partial: true, properties: ['Property_Power'], types: SWITCH_TYPES },
+  {
+    kind: 'plugs',
+    equipment: ['Equipment_PowerOutlet'],
+    partial: true,
+    // a plug that switches a lamp relates its switch to the light
+    properties: ['Property_Power', 'Property_Enabled', 'Property_Light'],
+    types: SWITCH_TYPES
+  },
+  {
+    kind: 'airco',
+    equipment: ['Equipment_HVAC_AirConditioner'],
+    partial: true,
+    properties: ['Property_Power', 'Property_Airconditioning', 'Property_Enabled', 'Property_Mode'],
+    types: SWITCH_TYPES
+  },
   {
     kind: 'heating',
     equipment: [
@@ -181,7 +194,7 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
       'Equipment_HVAC_Thermostat'
     ],
     partial: true,
-    properties: ['Property_Heating', 'Property_Power'],
+    properties: ['Property_Heating', 'Property_Power', 'Property_Enabled', 'Property_Mode'],
     types: SWITCH_TYPES
   }
 ]
@@ -202,7 +215,9 @@ function pick(equipment: HouseNode, properties: string[], types: string[]): Hous
     const hit = points.filter((p) => relates(p, property))
     if (hit.length) return hit
   }
-  if (points.length) return [points[0]]
+  // a point that relates to another property, such as a low battery, says nothing about this one
+  const free = points.find((p) => !rel(p))
+  if (free) return [free]
   const itself = equipment.type === 'Group' || types.includes(baseType(equipment))
   return itself ? [equipment] : []
 }
@@ -315,14 +330,19 @@ export function isActive(kind: HouseKind, state: string | undefined): boolean {
   }
 }
 
-/** A temperature state in °C, whatever its unit; unreadable or foreign units give null. */
-export function celsiusOf(state: string | undefined): number | null {
+export type TemperatureUnit = '°C' | '°F'
+
+/** A temperature state in the given unit, whatever its own; a number without a unit is taken as it is. Unreadable or foreign units give null. */
+export function temperatureOf(state: string | undefined, unit: TemperatureUnit = '°C'): number | null {
   const q = parseQuantity(state)
   if (!q) return null
-  if (q.unit === '' || q.unit === '°C') return q.value
-  if (q.unit === '°F') return ((q.value - 32) * 5) / 9
-  if (q.unit === 'K') return q.value - 273.15
-  return null
+  if (q.unit === '' || q.unit === unit) return q.value
+  let celsius: number
+  if (q.unit === '°C') celsius = q.value
+  else if (q.unit === '°F') celsius = ((q.value - 32) * 5) / 9
+  else if (q.unit === 'K') celsius = q.value - 273.15
+  else return null
+  return unit === '°F' ? (celsius * 9) / 5 + 32 : celsius
 }
 
 /** A humidity state as a percentage; unreadable or foreign units give null. */
@@ -350,7 +370,12 @@ export interface HouseSummary {
 const emptyKinds = (): Record<HouseKind, HouseEntry[]> =>
   Object.fromEntries(HOUSE_KINDS.map((k) => [k.id, [] as HouseEntry[]])) as Record<HouseKind, HouseEntry[]>
 
-export function summarize(entries: HouseEntry[], stateOf: (name: string) => string | undefined): HouseSummary {
+/** What counts now and the averages of the house, the temperature in the unit of the site. */
+export function summarize(
+  entries: HouseEntry[],
+  stateOf: (name: string) => string | undefined,
+  temperatureUnit: TemperatureUnit = '°C'
+): HouseSummary {
   const all = emptyKinds()
   const active = emptyKinds()
   const temperatures: number[] = []
@@ -358,7 +383,7 @@ export function summarize(entries: HouseEntry[], stateOf: (name: string) => stri
   for (const entry of entries) {
     all[entry.kind].push(entry)
     if (entry.kind === 'temperature') {
-      const value = celsiusOf(stateOf(entry.names[0]))
+      const value = temperatureOf(stateOf(entry.names[0]), temperatureUnit)
       if (value !== null) {
         temperatures.push(value)
         active.temperature.push(entry)

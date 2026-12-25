@@ -1,7 +1,7 @@
 import type { ResolvedChip } from './topbar-resolve'
 
 /** At most one visual update per Item and second: Modbus Items can report several times a second. */
-export const STATE_THROTTLE_MS = 1000
+const STATE_THROTTLE_MS = 1000
 
 export interface StateThrottle<T> {
   push: (name: string, state: T) => void
