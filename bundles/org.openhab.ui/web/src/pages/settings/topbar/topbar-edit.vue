@@ -19,14 +19,14 @@
         </f7-block>
         <f7-block v-else-if="!ready" class="text-align-center">
           <f7-preloader />
-          <div>Loading...</div>
+          <div>{{ $t('settings.topbar.loading') }}</div>
         </f7-block>
         <template v-else>
           <f7-block class="block-narrow no-margin-bottom">
             <group-box :title="$t('settings.topbar.preview')" :description="$t('settings.topbar.preview.description')">
               <f7-segmented strong class="topbar-preview-width">
-                <f7-button :active="!phone" text="Wide" @click="phone = false" />
-                <f7-button :active="phone" text="Phone" @click="phone = true" />
+                <f7-button :active="!phone" :text="$t('settings.topbar.preview.wide')" @click="phone = false" />
+                <f7-button :active="phone" :text="$t('settings.topbar.preview.phone')" @click="phone = true" />
               </f7-segmented>
               <div class="topbar-preview" :class="{ 'topbar-preview-phone': phone }">
                 <top-status-bar :preview="draft" inline :phone="phone" :key="'preview-' + phone" />
@@ -38,6 +38,7 @@
                   :key="option.key"
                   type="select"
                   :label="$t(`settings.topbar.${option.key}`)"
+                  :info="option.note ? $t(option.note) : undefined"
                   :value="draft[option.key] ?? option.values[0]"
                   @change="(e: Event) => (draft = { ...draft, [option.key]: (e.target as HTMLSelectElement).value })">
                   <option v-for="value in option.values" :key="value" :value="value">
@@ -54,10 +55,28 @@
 
           <f7-block class="block-narrow no-margin-top no-margin-bottom" style="padding-bottom: 10rem">
             <group-box :title="$t('settings.topbar.chips')">
+              <template #after-title>
+                <f7-button
+                  v-if="draft.chips.length > 1"
+                  small
+                  outline
+                  :fill="reordering"
+                  :aria-pressed="reordering"
+                  color="gray"
+                  icon-size="12"
+                  icon-ios="material:wrap_text"
+                  icon-md="material:wrap_text"
+                  icon-aurora="material:wrap_text"
+                  style="margin-left: 8px"
+                  @click="reordering = !reordering">
+                  &nbsp;{{ $t('settings.topbar.reorder') }}
+                </f7-button>
+              </template>
               <f7-list
                 v-if="draft.chips.length"
                 media-list
                 sortable
+                :sortable-enabled="reordering"
                 class="topbar-chip-list"
                 :key="'list-' + listKey"
                 @sortable:sort="reorder">
@@ -68,7 +87,7 @@
                   link="#"
                   :title="titleOf(chip)"
                   :subtitle="summaryOf(chip)"
-                  :footer="emptyOf(chip) ? $t('settings.topbar.warn') : ''"
+                  :footer="warningOf(chip)"
                   @click="edit(chip)">
                   <template #media>
                     <oh-icon :icon="chipIcon(chip)" :width="28" :height="28" color="gray" />
@@ -85,14 +104,14 @@
         </template>
       </f7-tab>
 
-      <f7-tab id="code" :tab-active="currentTab === 'code'">
+      <f7-tab v-if="ready" id="code" :tab-active="currentTab === 'code'">
         <editor
           v-if="currentTab === 'code'"
           class="topbar-code-editor"
           mode="application/yaml"
           :value="yaml"
           @input="onEditorInput"
-          @save="save()" />
+          @save="saveByKey()" />
         <pre v-if="yamlError" class="topbar-yaml-message text-color-red">{{ yamlError }}</pre>
       </f7-tab>
     </f7-tabs>
@@ -105,14 +124,14 @@
           </f7-nav-left>
           <f7-nav-title>{{ titleOf(editing) }}</f7-nav-title>
           <f7-nav-right>
-            <f7-link popup-close>Done</f7-link>
+            <f7-link popup-close>{{ $t('dialogs.done') }}</f7-link>
           </f7-nav-right>
         </f7-navbar>
         <f7-block class="no-margin no-padding">
           <f7-col class="margin-top">
             <config-sheet
               :parameterGroups="chipParameterGroups()"
-              :parameters="chipParameters()"
+              :parameters="chipParameters(houseLabel)"
               :configuration="editing"
               :set-empty-array-as-array="true"
               @updated="onChipUpdated" />
@@ -137,7 +156,6 @@
     border-radius 12px
     background var(--f7-list-strong-bg-color, var(--f7-card-bg-color))
     border 1px solid var(--f7-list-item-border-color)
-    --top-bar-fade var(--f7-list-strong-bg-color, var(--f7-card-bg-color))
     display flex
     align-items center
     &.topbar-preview-phone
@@ -159,24 +177,29 @@
 </style>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { onKeyStroke } from '@vueuse/core'
 import { f7 } from 'framework7-vue'
 import YAML from 'yaml'
 import cloneDeep from 'lodash/cloneDeep'
+import debounce from 'lodash/debounce'
 
 import { chipParameterGroups, chipParameters } from '@/assets/definitions/topbar-chip'
 import ConfigSheet from '@/components/config/config-sheet.vue'
 import TopStatusBar from '@/components/topbar/top-status-bar.vue'
 import { showConfirmDialog, showToast } from '@/js/dialog-promises'
-import { chipIcon } from '@/js/topbar/topbar-resolve'
+import { chipIcon, sourceName } from '@/js/topbar/topbar-resolve'
 import {
-  chipFromConfig,
   componentFromDefinition,
+  definitionForSave,
   definitionFromComponent,
   defaultDefinition,
+  isAggregate,
   newChip,
+  newChipId,
   PRESETS,
+  unusableEntries,
   type ChipKind,
   type TopBarChip,
   type TopBarDefinition
@@ -192,24 +215,55 @@ import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { useDirty } from '@/pages/useDirty'
 import { useTabs } from '@/pages/useTabs'
 
-defineProps<{ f7router?: unknown }>()
+// --- Constants / Store / Types ---
+
+// the first value of each is the default, which is not stored
+const OPTIONS: Array<{ key: 'showTo' | 'showOn' | 'phoneOverflow'; values: string[]; note?: string }> = [
+  { key: 'showTo', values: ['users', 'all', 'admins'], note: 'settings.topbar.showTo.note' },
+  { key: 'showOn', values: ['all', 'home'] },
+  { key: 'phoneOverflow', values: ['scroll', 'more'] }
+]
+
+// what Framework7 puts on a modal while it is open; a toast does not take the page from the user
+const OPEN_OVERLAY = '.modal-in:is(.dialog, .popup, .popover, .sheet-modal, .actions-modal)'
 
 const editor = defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue'))
+const uiOptions = useUIOptionsStore()
+
+// --- Defines ---
+
+defineProps<{ f7router?: unknown }>()
+
+// --- Composables ---
 
 const { t } = useI18n()
-const uiOptions = useUIOptionsStore()
 const pageRef = useTemplateRef('pageRef')
 const { dirty, dirtyIndicator, setupDirtyWatch } = useDirty(pageRef)
 const { currentTab, switchTab } = useTabs('design')
 
+if (f7.device.desktop) {
+  onKeyStroke(['s', 'S'], (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault()
+      void saveByKey()
+    }
+  })
+}
+
+// --- State ---
+
 const ready = ref(false)
+const saving = ref(false)
 const loadError = ref('')
 const draft = ref<TopBarDefinition>({ chips: [] })
 const editing = ref<TopBarChip | null>(null)
 const phone = ref(false)
+const reordering = ref(false)
 const listKey = ref(0)
 const yaml = ref('')
 const yamlError = ref('')
+
+// --- Computed ---
 
 const hideTopBar = computed({
   get: () => uiOptions.hideTopBar,
@@ -217,6 +271,8 @@ const hideTopBar = computed({
     uiOptions.hideTopBar = value
   }
 })
+
+// --- Lifecycle hooks ---
 
 onMounted(async () => {
   try {
@@ -231,46 +287,64 @@ onMounted(async () => {
   ready.value = true
 })
 
+onBeforeUnmount(() => applyYaml.cancel())
+
+// the Reorder button is gone with fewer than two chips, and the mode must go with it
+watch(
+  () => draft.value.chips.length,
+  (count) => {
+    if (count < 2) reordering.value = false
+  }
+)
+
+// --- Methods ---
+
 function onAfterIn() {
   // the page can be entered again with the editor closed
   editing.value = null
 }
 
-// the first value of each is the default, which is not stored
-const OPTIONS = [
-  { key: 'showTo', values: ['users', 'all', 'admins'] },
-  { key: 'showOn', values: ['all', 'home'] },
-  { key: 'phoneOverflow', values: ['scroll', 'more'] }
-] as const
+const houseLabel = (id: string): string => t(`topbar.kind.${id}.title`)
 
-const KIND_LABELS: Record<ChipKind, string> = {
-  item: 'Item',
-  semantic: 'House status',
-  group: 'Group',
-  expression: 'Expression'
+function kindLabel(kind: ChipKind): string {
+  return kind === 'semantic' ? t('settings.topbar.add.semantic') : t(`settings.topbar.kind.${kind}`)
 }
 
 function titleOf(chip: TopBarChip): string {
   if (chip.label) return chip.label
-  if (chip.kind === 'semantic' && chip.preset) return t(`topbar.kind.${chip.preset}.title`)
-  return chip.item || chip.group || chip.expression || t('settings.topbar.new')
+  if (chip.kind === 'semantic' && chip.preset) return houseLabel(chip.preset)
+  return sourceName(chip) || (chip.kind === 'expression' ? chip.expression : '') || t('settings.topbar.new')
 }
 
 function summaryOf(chip: TopBarChip): string {
   switch (chip.kind) {
     case 'semantic':
-      return `${KIND_LABELS.semantic}${chip.preset ? ': ' + chip.preset : ''}`
-    case 'group':
-      return `${KIND_LABELS.group}: ${chip.aggregate ?? 'count'} of ${chip.group ?? '?'}`
+      return `${kindLabel('semantic')}${chip.preset ? ': ' + houseLabel(chip.preset) : ''}`
+    case 'group': {
+      // the bar counts with a way to combine it does not know
+      const aggregate = t(`settings.topbar.aggregate.${isAggregate(chip.aggregate) ? chip.aggregate : 'count'}`)
+      return `${kindLabel('group')}: ${t('settings.topbar.summary.group', { aggregate, group: chip.group ?? '?' })}`
+    }
     case 'expression':
-      return `${KIND_LABELS.expression}: ${chip.expression ?? ''}`
+      return `${kindLabel('expression')}: ${chip.expression ?? ''}`
     default:
-      return `${KIND_LABELS.item}: ${chip.item ?? '?'}`
+      return `${kindLabel('item')}: ${chip.item ?? '?'}`
   }
 }
 
 const emptyOf = (chip: TopBarChip): boolean =>
   !{ item: chip.item, semantic: chip.preset, group: chip.group, expression: chip.expression }[chip.kind]
+
+function warningOf(chip: TopBarChip): string {
+  if (emptyOf(chip)) return t('settings.topbar.warn')
+  const { unused, mistyped } = unusableEntries(chip)
+  return [
+    unused.length ? t('settings.topbar.warn.entries', { entries: unused.join('; ') }) : '',
+    mistyped.length ? t('settings.topbar.warn.mistyped', { entries: mistyped.join('; ') }) : ''
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 function edit(chip: TopBarChip) {
   editing.value = chip
@@ -310,7 +384,7 @@ function choosePreset() {
         PRESETS.map((preset) => ({
           text: t(`settings.topbar.preset.${preset.id}`),
           onClick: () => {
-            draft.value = { ...draft.value, chips: [...draft.value.chips, ...preset.chips()] }
+            draft.value = { ...draft.value, chips: [...draft.value.chips, ...preset.chips().map((chip) => ({ ...chip, id: newChipId() }))] }
             listKey.value++
           }
         })),
@@ -324,6 +398,8 @@ function reorder(ev: { from: number; to: number }) {
   const chips = [...draft.value.chips]
   chips.splice(ev.to, 0, chips.splice(ev.from, 1)[0])
   draft.value = { ...draft.value, chips }
+  // the list has already been moved in the page
+  void nextTick(() => listKey.value++)
 }
 
 function removeEditing() {
@@ -339,6 +415,8 @@ async function resetToDefaults() {
   try {
     if (hasStoredDefinition.value) await removeDefinition()
     draft.value = defaultDefinition()
+    // the dirty check has to see the defaults first, or it keeps the stored bar as its pristine copy
+    await nextTick()
     dirty.value = false
     listKey.value++
     void showToast(t('settings.topbar.reset.done'))
@@ -361,7 +439,7 @@ function parseYaml(text: string): TopBarDefinition | null {
       slots?: { chips?: Array<{ config?: Record<string, unknown> }> }
     } | null
     const chips = parsed?.slots?.chips
-    if (!Array.isArray(chips)) throw new Error('slots.chips must be a list of TopBarChip components')
+    if (!Array.isArray(chips)) throw new Error(t('settings.topbar.yaml.chips'))
     yamlError.value = ''
     return definitionFromComponent({ config: parsed?.config, slots: { chips: chips as never } })
   } catch (e) {
@@ -370,13 +448,19 @@ function parseYaml(text: string): TopBarDefinition | null {
   }
 }
 
-function onEditorInput(text: string) {
-  yaml.value = text
+// each keystroke would otherwise change the Items the preview, which stays mounted, asks the server for
+const applyYaml = debounce((text: string) => {
   const parsed = parseYaml(text)
   if (parsed) draft.value = parsed
+}, 300)
+
+function onEditorInput(text: string) {
+  yaml.value = text
+  applyYaml(text)
 }
 
 function fromYaml(): boolean {
+  applyYaml.cancel()
   const parsed = parseYaml(yaml.value)
   if (!parsed) return false
   draft.value = parsed
@@ -384,20 +468,28 @@ function fromYaml(): boolean {
   return true
 }
 
+// unlike the Save link, the shortcut is not disabled while nothing changed or something covers the page
+async function saveByKey() {
+  // an edit in the code tab only reaches the draft, and so the dirty check, after a short wait
+  applyYaml.flush()
+  await nextTick()
+  if (!dirty.value || editing.value || document.querySelector(OPEN_OVERLAY)) return
+  await save()
+}
+
 async function save() {
+  if (!ready.value || saving.value) return
   if (currentTab.value === 'code' && !fromYaml()) return
-  const next: TopBarDefinition = {
-    showTo: draft.value.showTo,
-    showOn: draft.value.showOn,
-    phoneOverflow: draft.value.phoneOverflow,
-    chips: draft.value.chips.map((c, i) => chipFromConfig(c, i))
-  }
+  const next = definitionForSave(draft.value)
+  saving.value = true
   try {
     await saveDefinition(next, componentFromDefinition(next), hasStoredDefinition.value)
     dirty.value = false
     void showToast(t('settings.topbar.saved'))
   } catch (e) {
     void showToast(t('settings.topbar.save.error', { error: String(e) }))
+  } finally {
+    saving.value = false
   }
 }
 </script>
