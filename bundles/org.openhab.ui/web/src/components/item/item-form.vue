@@ -170,6 +170,7 @@
           :multiple="true"
           filterType="Group"
           :filterGroupType="compatibleGroupTypes"
+          :excludeSemanticTypes="excludedParentSemanticTypes"
           :set-value-text="false" />
       </f7-list-group>
     </f7-list>
@@ -315,6 +316,12 @@ export default {
         compatibleGroupTypes.push('Switch')
       }
       return compatibleGroupTypes
+    },
+    excludedParentSemanticTypes() {
+      const semanticType = this.item.metadata?.semantics?.value
+      if (semanticType?.startsWith('Location')) return ['Equipment', 'Point']
+      if (semanticType?.startsWith('Equipment')) return ['Point']
+      return null
     }
   },
   methods: {

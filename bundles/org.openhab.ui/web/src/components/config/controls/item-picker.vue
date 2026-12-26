@@ -118,6 +118,7 @@ export default {
     filterGroupType: [String, Array],
     filterSemantic: [String, Array],
     filterTag: [String, Array],
+    excludeSemanticTypes: [String, Array],
     required: Boolean,
     editableOnly: Boolean,
     disabled: Boolean,
@@ -179,6 +180,12 @@ export default {
       }
       if (this.filterExcludeSemantic) {
         filteredItems = filteredItems.filter((i) => !i.metadata?.semantics?.value)
+      }
+      if (this.excludeSemanticTypes?.length) {
+        const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
+        filteredItems = filteredItems.filter(
+          (i) => !excludeSemanticTypes.some((semanticType) => i.metadata?.semantics?.value?.startsWith(semanticType))
+        )
       }
       if (this.filterSemantic?.length) {
         filteredItems = this.filterSemanticItems(filteredItems, this.filterSemantic)
@@ -306,7 +313,10 @@ export default {
             multiple: this.multiple,
             allowEmpty: true,
             popupTitle: this.label,
-            groupsOnly: this.filterType && this.filterType === 'Group',
+            groupsOnly: Array.isArray(this.filterType) ? this.filterType.includes('Group') : this.filterType === 'Group',
+            filterType: this.filterType,
+            filterGroupType: this.filterGroupType,
+            excludeSemanticTypes: this.excludeSemanticTypes,
             editableOnly: this.editableOnly
           }
         }
