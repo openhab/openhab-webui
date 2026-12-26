@@ -133,6 +133,16 @@ const adminMenuItems: Record<AdminMenuSection, AdminMenuItemDefinition[]> = {
       isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'persistence')
     },
     {
+      id: 'backups',
+      kind: 'link',
+      titleKey: 'settings.backups.title',
+      footerKey: 'settings.backups.footer',
+      link: '/settings/backups/',
+      icon: 'archivebox',
+      pageGroup: 'configuration',
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'backups')
+    },
+    {
       id: 'pages',
       kind: 'link',
       titleKey: 'settings.pages.title',

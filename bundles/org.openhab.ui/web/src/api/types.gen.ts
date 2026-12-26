@@ -274,6 +274,10 @@ export type AddonType = {
     label: string;
 };
 
+export type BackupDownload = {
+    token: string;
+};
+
 export type ChannelType = {
     parameters: Array<ConfigDescriptionParameter>;
     parameterGroups: Array<ConfigDescriptionParameterGroup>;
@@ -770,6 +774,26 @@ export type EnrichedItemChannelLink = {
         };
     };
     editable: boolean;
+};
+
+export type Backup = {
+    name: string;
+    created: string;
+    size: number;
+    version: string;
+};
+
+export type BackupJob = {
+    state: 'RUNNING' | 'COMPLETED' | 'FAILED';
+    name: string;
+    error: string;
+    skippedFiles: Array<string>;
+};
+
+export type Backups = {
+    folder: string;
+    backups: Array<Backup>;
+    job: BackupJob;
 };
 
 export type BrokenItemChannelLink = {
@@ -2684,6 +2708,153 @@ export type UninstallAddonResponses = {
      */
     200: unknown;
 };
+
+export type GetBackupsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/backups';
+};
+
+export type GetBackupsResponses = {
+    /**
+     * OK
+     */
+    200: Backups;
+};
+
+export type GetBackupsResponse = GetBackupsResponses[keyof GetBackupsResponses];
+
+export type CreateBackupData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/backups';
+};
+
+export type CreateBackupErrors = {
+    /**
+     * A backup is already being created.
+     */
+    409: unknown;
+};
+
+export type CreateBackupResponses = {
+    /**
+     * Accepted, the backup is created in the background.
+     */
+    202: unknown;
+};
+
+export type CreateBackupDownloadData = {
+    body?: never;
+    path: {
+        /**
+         * backup name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/backups/{name}/download';
+};
+
+export type CreateBackupDownloadErrors = {
+    /**
+     * Backup not found
+     */
+    404: unknown;
+};
+
+export type CreateBackupDownloadResponses = {
+    /**
+     * OK
+     */
+    200: BackupDownload;
+};
+
+export type CreateBackupDownloadResponse = CreateBackupDownloadResponses[keyof CreateBackupDownloadResponses];
+
+export type DeleteBackupData = {
+    body?: never;
+    path: {
+        /**
+         * backup name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/backups/{name}';
+};
+
+export type DeleteBackupErrors = {
+    /**
+     * Backup not found
+     */
+    404: unknown;
+};
+
+export type DeleteBackupResponses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type DownloadBackupData = {
+    body?: never;
+    path: {
+        /**
+         * backup name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/backups/{name}';
+};
+
+export type DownloadBackupErrors = {
+    /**
+     * Backup not found
+     */
+    404: unknown;
+};
+
+export type DownloadBackupResponses = {
+    /**
+     * OK
+     */
+    200: Blob | File;
+};
+
+export type DownloadBackupResponse = DownloadBackupResponses[keyof DownloadBackupResponses];
+
+export type DownloadBackupByTokenData = {
+    body?: never;
+    path: {
+        /**
+         * download token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/backups/downloads/{token}';
+};
+
+export type DownloadBackupByTokenErrors = {
+    /**
+     * Token or backup not found
+     */
+    404: unknown;
+};
+
+export type DownloadBackupByTokenResponses = {
+    /**
+     * OK
+     */
+    200: Blob | File;
+};
+
+export type DownloadBackupByTokenResponse = DownloadBackupByTokenResponses[keyof DownloadBackupByTokenResponses];
 
 export type GetChannelTypesData = {
     body?: never;
