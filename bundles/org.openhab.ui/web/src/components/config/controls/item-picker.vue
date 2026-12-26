@@ -172,20 +172,20 @@ export default {
       }
     },
     filteredItems() {
-      if (this.showFilterToggle && !this.filtered) return this.unfilteredItems
-
       let filteredItems = this.unfilteredItems
-      if (this.editableOnly) {
-        filteredItems = filteredItems.filter((i) => i.editable)
-      }
-      if (this.filterExcludeSemantic) {
-        filteredItems = filteredItems.filter((i) => !i.metadata?.semantics?.value)
-      }
       if (this.excludeSemanticTypes?.length) {
         const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
         filteredItems = filteredItems.filter(
           (i) => !excludeSemanticTypes.some((semanticType) => i.metadata?.semantics?.value?.startsWith(semanticType))
         )
+      }
+      if (this.showFilterToggle && !this.filtered) return filteredItems
+
+      if (this.editableOnly) {
+        filteredItems = filteredItems.filter((i) => i.editable)
+      }
+      if (this.filterExcludeSemantic) {
+        filteredItems = filteredItems.filter((i) => !i.metadata?.semantics?.value)
       }
       if (this.filterSemantic?.length) {
         filteredItems = this.filterSemanticItems(filteredItems, this.filterSemantic)

@@ -18,6 +18,7 @@
           label="Members"
           :editableOnly="true"
           :filterType="compatibleItemTypes"
+          :excludeSemanticTypes="excludedMemberSemanticTypes"
           :showFilterToggle="true"
           @input="(members) => (pickedMemberNames = members)" />
       </f7-list-group>
@@ -78,6 +79,12 @@ export default {
       } else {
         return null
       }
+    },
+    excludedMemberSemanticTypes() {
+      const semanticType = this.groupItem.metadata?.semantics?.value
+      if (semanticType?.startsWith('Equipment')) return ['Location']
+      if (semanticType?.startsWith('Point')) return ['Location', 'Equipment']
+      return null
     }
   },
   methods: {
