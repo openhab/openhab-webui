@@ -1922,6 +1922,193 @@
         ]
       }
     },
+    "/backups": {
+      "get": {
+        "tags": ["backups"],
+        "summary": "Gets the available backups and the state of the last backup job.",
+        "operationId": "getBackups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
+      },
+      "post": {
+        "tags": ["backups"],
+        "summary": "Starts creating a backup of the configuration and user data.",
+        "operationId": "createBackup",
+        "responses": {
+          "202": {
+            "description": "Accepted, the backup is created in the background."
+          },
+          "409": {
+            "description": "A backup is already being created."
+          }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
+      }
+    },
+    "/backups/{name}/download": {
+      "post": {
+        "tags": ["backups"],
+        "summary": "Creates a token that allows downloading a backup without authentication for one minute.",
+        "operationId": "createBackupDownload",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "backup name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupDownload"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Backup not found"
+          }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
+      }
+    },
+    "/backups/{name}": {
+      "get": {
+        "tags": ["backups"],
+        "summary": "Downloads a backup.",
+        "operationId": "downloadBackup",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "backup name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Backup not found"
+          }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
+      },
+      "delete": {
+        "tags": ["backups"],
+        "summary": "Deletes a backup.",
+        "operationId": "deleteBackup",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "backup name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Backup not found"
+          }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
+      }
+    },
+    "/backups/downloads/{token}": {
+      "get": {
+        "tags": ["backups"],
+        "summary": "Downloads the backup that a download token was created for.",
+        "operationId": "downloadBackupByToken",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "download token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Token or backup not found"
+          }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
+      }
+    },
     "/channel-types": {
       "get": {
         "tags": ["channel-types"],
@@ -8795,6 +8982,14 @@
           }
         }
       },
+      "BackupDownload": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
       "ChannelType": {
         "required": ["UID", "advanced", "kind", "label", "parameterGroups", "parameters", "tags"],
         "type": "object",
@@ -10287,6 +10482,63 @@
           },
           "editable": {
             "type": "boolean"
+          }
+        }
+      },
+      "Backup": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupJob": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["RUNNING", "COMPLETED", "FAILED"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "skippedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Backups": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "backups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Backup"
+            }
+          },
+          "job": {
+            "$ref": "#/components/schemas/BackupJob"
           }
         }
       },
