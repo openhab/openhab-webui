@@ -1,14 +1,19 @@
 <template>
   <f7-page @page:afterin="onPageAfterIn">
     <f7-navbar>
-      <oh-nav-content title="Block Libraries" back-link="Developer Tools" back-link-url="/developer/" :f7router>
-        <template #right>
-          <f7-link
-            icon-md="material:done_all"
-            @click="selection.toggleSelectionMode()"
-            :text="!theme.md ? (selection.selectionMode ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        title="Block Libraries"
+        back-link="Developer Tools"
+        back-link-url="/developer/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: selection.selectionMode ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => selection.toggleSelectionMode()
+          }
+        ]" />
       <f7-subnavbar v-show="initSearchbar" :inner="false">
         <f7-searchbar
           v-if="initSearchbar"

@@ -82,12 +82,6 @@ export enum PeriodType {
   Y = 'Y'
 }
 
-export enum TimeFormat {
-  LTS = 'LTS',
-  LT = 'LT',
-  HH_mm_ss = 'HH:mm:ss'
-}
-
 export enum Timezone {
   Africa_Abidjan = 'Africa/Abidjan',
   Africa_Accra = 'Africa/Accra',
@@ -507,12 +501,6 @@ export enum Timezone {
   Pacific_Truk = 'Pacific/Truk',
   Pacific_Wake = 'Pacific/Wake',
   Pacific_Wallis = 'Pacific/Wallis'
-}
-
-export enum DateFormat {
-  LL = 'LL',
-  L = 'L',
-  MM_DD_YYYY = 'MM/DD/YYYY'
 }
 
 export enum Modules {

@@ -2,9 +2,7 @@
 
 import { guardConfig, guardComponent, type ConfigGuardFn } from '@/types/widget-ts-template'
 import {
-  TimeFormat,
   Timezone,
-  DateFormat,
   Action,
   ActionHttpMethod,
   ActionPageTransition,
@@ -13,6 +11,18 @@ import {
   ActionAnalyzerAggregation
 } from '../common.gen.ts'
 
+
+export enum TimeFormat {
+  LTS = 'LTS',
+  LT = 'LT',
+  HH_mm_ss = 'HH:mm:ss'
+}
+
+export enum DateFormat {
+  LL = 'LL',
+  L = 'L',
+  MM_DD_YYYY = 'MM/DD/YYYY'
+}
 
 export enum DatePos {
   above = 'above',
@@ -27,10 +37,10 @@ export interface Config {
   outline?: boolean
   timeFormat?: TimeFormat | string
   timezone?: Timezone | string
-  dateFormat?: DateFormat | string
   timeFontSize?: string
   timeFontWeight?: string
   showDate?: boolean
+  dateFormat?: DateFormat | string
   datePos?: DatePos
   dateFontSize?: string
   dateFontWeight?: string
@@ -77,9 +87,7 @@ export const isComponent = (component: unknown, defaultConfig?: Config): compone
 }
 
 export {
-  TimeFormat,
   Timezone,
-  DateFormat,
   Action,
   ActionHttpMethod,
   ActionPageTransition,

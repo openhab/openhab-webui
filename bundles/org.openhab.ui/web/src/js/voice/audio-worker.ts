@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import { WebSocketInCmd, WebSocketOutCmd, type WebSocketOutMessage, WorkerInCmd, WorkerOutCmd, type WorkerOutMessage } from './types.ts'
+import { OUTPUT_SAMPLE_RATE, Resampler } from './wakeword/resampler.ts'
 
 /* oxlint-disable typescript/no-unsafe-member-access */
 /* oxlint-disable typescript/no-unsafe-argument */
@@ -12,11 +13,16 @@ import { WebSocketInCmd, WebSocketOutCmd, type WebSocketOutMessage, WorkerInCmd,
 /** WebSocket reconnection timeout */
 const RECONNECT_MS = 5000
 
-interface SinkContext {
+/** Close code from the server when a newer connection with the same speaker id replaced this one. */
+const CLOSE_REPLACED = 4000
+
+export interface SinkContext {
   bitDepth: number
   buffersCache: Float32Array[]
   streamEnded: boolean
   port?: MessagePort
+  /** Bytes of a sample split across packets, kept for the next packet. */
+  partialSample?: Uint8Array
 }
 
 type MessageCallback = (message: any, transfer?: Transferable[]) => void
@@ -114,7 +120,9 @@ export default class AudioWorker {
           this.sourcePort?.close()
           this.sourcePort = listenData.port
           if (this.sourcePort) {
-            this.sourcePort.onmessage = (ev) => this.handleSourceAudioBuffer(ev.data)
+            // Each stream gets its own resampler. A shared one would carry samples over from the last stream.
+            const resampler = new Resampler(this.sampleRate)
+            this.sourcePort.onmessage = (ev) => this.handleSourceAudioBuffer(resampler.process(ev.data))
             this.sourcePort.start()
           }
           this.postToMainThread(WorkerOutCmd.SOURCE_READY)
@@ -221,6 +229,14 @@ export default class AudioWorker {
       }
       this.reconnectTimeoutRef = setTimeout(this.connectWebSocket.bind(this), RECONNECT_MS)
     }
+    if (this.socket) {
+      // a second connection with the same id would replace this one
+      if (this.socket.readyState === this.socket.CONNECTING || this.socket.readyState === this.socket.OPEN) {
+        return this.socket
+      }
+      // still closing, such as after a quick suspend and resume
+      this.socketClosed(false)
+    }
     let wsRef = this.socket
     let secHeader: string[] = []
     if (this.token.length) {
@@ -273,19 +289,36 @@ export default class AudioWorker {
           console.error('websocket => audio-worker: unprocessed message typeof ' + msgType)
       }
     })
-    wsRef.addEventListener('close', () => {
+    wsRef.addEventListener('close', (ev) => {
+      // a socket that was already given up, see above
+      if (this.socket !== wsRef) {
+        return
+      }
       console.warn('websocket => audio-worker: connection closed')
-      this.sourcePort?.close()
-      this.sourcePacketHeader = undefined
-      this.sourcePort = undefined
-      this.socket = undefined
-      this.postToMainThread(WorkerOutCmd.OFFLINE)
+      this.socketClosed(ev.code === CLOSE_REPLACED)
       if (this.reconnect) {
         retry()
       }
     })
     wsRef.addEventListener('error', (err) => console.error('ERROR:', err))
     return wsRef
+  }
+
+  /**
+   * Drops the current socket and tells the main thread the connection is offline.
+   *
+   * @param replaced a newer connection with the same id replaced it
+   */
+  private socketClosed(replaced: boolean) {
+    this.sourcePort?.close()
+    this.sourcePacketHeader = undefined
+    this.sourcePort = undefined
+    this.socket = undefined
+    // reconnecting would replace the newer connection in turn, and the two would take turns
+    if (replaced) {
+      this.reconnect = false
+    }
+    this.postToMainThread(WorkerOutCmd.OFFLINE, { replaced })
   }
 
   /**
@@ -300,13 +333,16 @@ export default class AudioWorker {
   }
 
   /**
-   * Sends audio though a {@link WebSocket} after encode it as a int 16 lower-endian buffer.
+   * Sends 16 kHz audio through a {@link WebSocket} after encoding it as a 16-bit little-endian buffer.
    * Prepends the audio data with a header that contains the identity and format.
+   * The server's audio source runs at 16 kHz. Sending that rate skips its conversion.
+   *
+   * @param buffer mono samples at 16 kHz
    */
   handleSourceAudioBuffer(buffer: Float32Array) {
     if (this.socket && this.socket.readyState === this.socket.OPEN) {
       if (!this.sourcePacketHeader) {
-        this.sourcePacketHeader = generateAudioPacketHeader(this.sampleRate, 16, 1)
+        this.sourcePacketHeader = generateAudioPacketHeader(OUTPUT_SAMPLE_RATE, 16, 1)
       }
       const audioChunk = audioToInt16Buffer(buffer)
       let audioPacketByteArray = new Uint8Array(this.sourcePacketHeader.byteLength + audioChunk.byteLength)
@@ -379,7 +415,7 @@ export default class AudioWorker {
         console.error(`Unsupported bitDepth ${sinkContext.bitDepth} on audio sink ${streamId} ignoring`)
         return
     }
-    const audioSamples = decodeFn(dataBuffer)
+    const audioSamples = decodeFn(takeWholeSamples(sinkContext, dataBuffer))
     // transform the incoming buffer to the browser format and send
     if (sinkContext.port) {
       sinkContext.port.postMessage(audioSamples)
@@ -387,6 +423,22 @@ export default class AudioWorker {
       sinkContext.buffersCache.push(audioSamples)
     }
   }
+}
+
+/**
+ * Returns the whole samples in `data`, with the bytes left over from the previous packet in front. The server
+ * can split a sample across packets, so the bytes that don't make a whole sample are kept for the next one.
+ */
+export function takeWholeSamples(context: SinkContext, data: ArrayBuffer): ArrayBuffer {
+  const bytesPerSample = context.bitDepth / 8
+  if (!context.partialSample && data.byteLength % bytesPerSample === 0) return data
+  const pending = context.partialSample ?? new Uint8Array(0)
+  const bytes = new Uint8Array(pending.byteLength + data.byteLength)
+  bytes.set(pending, 0)
+  bytes.set(new Uint8Array(data), pending.byteLength)
+  const whole = bytes.byteLength - (bytes.byteLength % bytesPerSample)
+  context.partialSample = whole < bytes.byteLength ? bytes.slice(whole) : undefined
+  return bytes.buffer.slice(0, whole)
 }
 
 // Audio packet header parser/generator
@@ -445,7 +497,7 @@ function audioToInt16Buffer(audioSamples: Float32Array): ArrayBuffer {
 function audioFromInt8Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 1
-  const nSamples = buffer.byteLength / bytesPerSample
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = view.getInt8(offset)
@@ -461,10 +513,7 @@ function audioFromInt8Buffer(buffer: ArrayBuffer): Float32Array {
 function audioFromInt16Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 2
-  const nSamples = buffer.byteLength / bytesPerSample
-  if (buffer.byteLength % bytesPerSample) {
-    console.warn('Voice: Missing bytes on audio data ' + (buffer.byteLength % bytesPerSample))
-  }
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = view.getInt16(offset, true)
@@ -480,10 +529,7 @@ function audioFromInt16Buffer(buffer: ArrayBuffer): Float32Array {
 function audioFromInt32Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 4
-  const nSamples = buffer.byteLength / bytesPerSample
-  if (buffer.byteLength % bytesPerSample) {
-    console.warn('Voice: Missing bytes on audio data ' + (buffer.byteLength % bytesPerSample))
-  }
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = view.getInt32(offset, true)
@@ -511,10 +557,7 @@ function getInt24(view: DataView, byteOffset = 0, littleEndian = false): number 
 function audioFromInt24Buffer(buffer: ArrayBuffer): Float32Array {
   const view = new DataView(buffer)
   const bytesPerSample = 3
-  const nSamples = buffer.byteLength / bytesPerSample
-  if (buffer.byteLength % bytesPerSample) {
-    console.warn('Voice: Missing bytes on audio data ' + (buffer.byteLength % bytesPerSample))
-  }
+  const nSamples = Math.floor(buffer.byteLength / bytesPerSample)
   const audioSamples = new Float32Array(nSamples)
   for (let i = 0, offset = 0; i < nSamples; i += 1, offset += bytesPerSample) {
     const intValue = getInt24(view, offset, true)

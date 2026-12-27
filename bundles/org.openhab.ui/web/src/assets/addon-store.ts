@@ -22,6 +22,30 @@ export const AddonTitles: Record<AddonType, string> = {
   voice: 'Voice & Speech'
 }
 
+/**
+ * Maps add-on types to the folder names used below `/addons/` on the website and in the docs source.
+ */
+export const AddonDocPaths: Record<AddonType, string> = {
+  binding: 'bindings',
+  automation: 'automation',
+  transformation: 'transformations',
+  persistence: 'persistence',
+  ui: 'ui',
+  misc: 'integrations',
+  voice: 'voice'
+}
+
+/**
+ * Featured add-ons per add-on type, also see https://github.com/openhab/openhab-website/blob/main/addons/index.md.
+ */
+export const AddonFeatured: Partial<Record<AddonType, string[]>> = {
+  misc: ['homekit', 'mcp', 'openhabcloud', 'yamlcomposer'].map((id) => `misc-${id}`),
+  automation: ['jsscripting', 'jrubyscripting', 'pythonscripting', 'groovyscripting'].map((id) => `automation-${id}`),
+  persistence: ['rrd4j', 'mapdb', 'influxdb', 'jdbc-postgresql'].map((id) => `persistence-${id}`),
+  transformation: ['jsonpath', 'map', 'regex'].map((id) => `transformation-${id}`),
+  voice: ['microwakewordks', 'whisperstt', 'voskstt', 'pipertts'].map((id) => `voice-${id}`)
+}
+
 export const AddonSuggestionLabels: Record<string, { title: string; subtitle: string }> = {
   binding: {
     title: 'Suggested Bindings',

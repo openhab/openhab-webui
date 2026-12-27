@@ -337,14 +337,14 @@ describe('useSearch record-level negation', () => {
     const search = createSearch([items[0], items[1]])
     search.onUpdateTokenizedSearch(tokenizeString('-tag:Kitchen'))
     await nextTick()
-    search.addDataToFuse(items[3], true)
+    search.addDataToFuse(items[3], 2)
     expect(search.filteredUids.value).toEqual(['outdoor', 'missing'])
     expect(search.filteredIndices.value).toEqual([0, 1])
 
-    search.addDataToFuse(items[0], false)
+    search.addDataToFuse(items[0])
     expect(search.filteredUids.value).toEqual(['outdoor', 'missing'])
 
-    search.addDataToFuse(items[2], false)
+    search.addDataToFuse(items[2])
     expect(search.filteredUids.value).toEqual(['outdoor', 'missing', 'empty'])
     expect(search.filteredIndices.value).toEqual([0, 1, 3])
   })
@@ -353,7 +353,7 @@ describe('useSearch record-level negation', () => {
     const search = createSearch([])
     search.onUpdateTokenizedSearch(tokenizeString('name:light -tag:Kitchen'))
     await nextTick()
-    search.addDataToFuse(items[1], false)
+    search.addDataToFuse(items[1])
     expect(search.filteredUids.value).toEqual(['outdoor'])
     expect(search.filteredResults.value[0].matches?.[0].key).toBe('name')
   })
@@ -365,7 +365,7 @@ describe('useSearch record-level negation', () => {
     const remainingMatches = search.filteredResults.value[1].matches
     const searchSpy = vi.spyOn(Fuse.prototype, 'search')
     try {
-      search.addDataToFuse(items[3], true)
+      search.addDataToFuse(items[3], 3)
       expect(search.filteredUids.value).toEqual(['outdoor'])
       expect(search.filteredIndices.value).toEqual([0])
       expect(search.filteredResults.value[0].matches).toEqual(remainingMatches)
@@ -379,10 +379,10 @@ describe('useSearch record-level negation', () => {
   it('handles repeated capped additions with no active filter and an initially empty index', () => {
     const list: Item[] = []
     const search = createSearch(list)
-    search.addDataToFuse(items[0], true)
+    search.addDataToFuse(items[0], 1)
     expect(search.filteredUids.value).toEqual(['kitchen'])
     expect(search.filteredIndices.value).toEqual([0])
-    search.addDataToFuse(items[1], true)
+    search.addDataToFuse(items[1], 1)
     expect(list).toEqual([items[1]])
     expect(search.filteredUids.value).toEqual(['outdoor'])
     expect(search.filteredIndices.value).toEqual([0])
@@ -394,7 +394,7 @@ describe('useSearch record-level negation', () => {
     await nextTick()
     const searchSpy = vi.spyOn(Fuse.prototype, 'search')
     try {
-      search.addDataToFuse({ id: 'new', name: 'Light', type: 'Switch' }, true)
+      search.addDataToFuse({ id: 'new', name: 'Light', type: 'Switch' }, 3)
       expect(search.filteredUids.value).toEqual(['outdoor', 'new'])
       expect(search.filteredIndices.value).toEqual([0, 2])
       expect(search.filteredResults.value.map((result) => result.matches?.[0].key)).toEqual(['name', 'name'])
@@ -404,4 +404,74 @@ describe('useSearch record-level negation', () => {
       searchSpy.mockRestore()
     }
   })
+})
+
+it('batches incremental additions, shifts indices on multi-item eviction, and searches only the batch', async () => {
+  const list: Item[] = [items[0], items[1], items[2]]
+  const search = createSearch(list)
+  search.onUpdateTokenizedSearch(tokenizeString('-tag:Kitchen'))
+  await nextTick()
+
+  const newItem1: Item = { id: 'batch1', name: 'Fan', type: 'Switch' }
+  const newItem2: Item = { id: 'batch2', name: 'Kitchen Plug', type: 'Switch', tags: ['Kitchen'] }
+  const searchSpy = vi.spyOn(Fuse.prototype, 'search')
+  try {
+    search.addBatchToFuse([newItem1, newItem2], 3)
+    expect(list).toEqual([items[2], newItem1, newItem2])
+    expect(search.filteredUids.value).toEqual(['empty', 'batch1'])
+    expect(search.filteredIndices.value).toEqual([0, 1])
+    expect(searchSpy).toHaveBeenCalledTimes(1)
+    expect(searchSpy.mock.instances[0].getIndex().docs).toEqual([newItem1, newItem2])
+  } finally {
+    searchSpy.mockRestore()
+  }
+})
+
+it('evicts all existing items when a batch meets or exceeds maxSize', async () => {
+  const list: Item[] = [items[0], items[1]]
+  const search = createSearch(list)
+  search.onUpdateTokenizedSearch(tokenizeString('name:light'))
+  await nextTick()
+
+  const replacement1: Item = { id: 'rep1', name: 'Desk Light', type: 'Dimmer' }
+  const replacement2: Item = { id: 'rep2', name: 'Table Light', type: 'Dimmer' }
+  search.addBatchToFuse([replacement1, replacement2], 2)
+
+  expect(list).toEqual([replacement1, replacement2])
+  expect(search.filteredUids.value).toEqual(['rep1', 'rep2'])
+  expect(search.filteredIndices.value).toEqual([0, 1])
+})
+
+it('keeps only the newest items when a batch exceeds maxSize', async () => {
+  const list: Item[] = [items[0], items[1]]
+  const search = createSearch(list)
+  search.onUpdateTokenizedSearch(tokenizeString('name:light'))
+  await nextTick()
+
+  const replacement1: Item = { id: 'rep1', name: 'Desk Light', type: 'Dimmer' }
+  const replacement2: Item = { id: 'rep2', name: 'Table Light', type: 'Dimmer' }
+  const replacement3: Item = { id: 'rep3', name: 'Floor Light', type: 'Dimmer' }
+  search.addBatchToFuse([replacement1, replacement2, replacement3], 2)
+
+  expect(list).toEqual([replacement2, replacement3])
+  expect(search.filteredUids.value).toEqual(['rep2', 'rep3'])
+  expect(search.filteredIndices.value).toEqual([0, 1])
+})
+
+it('handles empty batch calls as a no-op without searching or mutating results', async () => {
+  const list: Item[] = [items[0], items[1]]
+  const search = createSearch(list)
+  search.onUpdateTokenizedSearch(tokenizeString('name:light'))
+  await nextTick()
+
+  const searchSpy = vi.spyOn(Fuse.prototype, 'search')
+  try {
+    search.addBatchToFuse([], 2)
+    expect(list).toEqual([items[0], items[1]])
+    expect(search.filteredUids.value).toEqual(['kitchen', 'outdoor'])
+    expect(search.filteredIndices.value).toEqual([0, 1])
+    expect(searchSpy).not.toHaveBeenCalled()
+  } finally {
+    searchSpy.mockRestore()
+  }
 })

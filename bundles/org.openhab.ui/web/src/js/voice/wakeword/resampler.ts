@@ -1,4 +1,4 @@
-/** Sample rate of the output, which wake word models take. */
+/** Sample rate of the output, which wake word models and the openHAB server's audio source use. */
 export const OUTPUT_SAMPLE_RATE = 16000
 
 /** Length of the low-pass filter, odd so that it has a center tap. */

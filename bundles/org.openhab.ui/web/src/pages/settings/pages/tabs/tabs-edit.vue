@@ -99,6 +99,10 @@
 
 <style lang="stylus">
 .tabs-editor
+  .block-narrow
+    overflow visible !important
+  .group-box
+    overflow visible
   .code-editor-fit.page-code-editor
     position absolute
     height calc(100% - var(--f7-navbar-height) - var(--f7-toolbar-height))

@@ -106,6 +106,27 @@ export default function defineOHBlocks_Scripts(f7, transformationServices) {
           showAlertDialog('Disconnect the block before changing it to synchronous mode.', 'Change Rejected')
           return false
         }
+      }
+      this.updateShape(newValue === 'SYNC')
+    },
+
+    /*
+     * The block shape depends on the MODE field (statement for async, value for sync).
+     * Serialize the mode as extra state, so the shape is restored before connections are made.
+     */
+    mutationToDom: function () {
+      const container = Blockly.utils.xml.createElement('mutation')
+      container.setAttribute('mode', this.getFieldValue('MODE'))
+      return container
+    },
+
+    domToMutation: function (xmlElement) {
+      this.updateShape(xmlElement.getAttribute('mode') === 'SYNC')
+    },
+
+    updateShape: function (sync) {
+      if (sync) {
+        this.setPreviousStatement(false)
         this.setNextStatement(false)
         this.setOutput(true, 'Dictionary')
       } else {

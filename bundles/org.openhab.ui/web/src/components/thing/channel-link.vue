@@ -181,20 +181,6 @@ export default {
             },
             context: {
               operation: 'edit-channel'
-            },
-            on: {
-              pageAfterOut(event, page) {
-                const context = page.route.route.context
-                const finalChannel = context.finalChannel
-                if (finalChannel) {
-                  // replace the channel in-place
-                  const idx = self.thing.channels.findIndex((c) => c.uid === finalChannel.uid)
-                  self.thing.channels[idx] = finalChannel
-                  self.$emit('channel-updated', true)
-                } else {
-                  self.$emit('channel-updated', false)
-                }
-              }
             }
           }
         },
@@ -203,7 +189,18 @@ export default {
             thing: this.thing,
             channel: this.channel,
             channelType: this.channelType,
-            channelId: this.channelId
+            channelId: this.channelId,
+            onSave: (finalChannel) => {
+              if (finalChannel) {
+                const idx = this.thing.channels.findIndex((c) => c.uid === finalChannel.uid)
+                if (idx !== -1) {
+                  this.thing.channels[idx] = finalChannel
+                }
+                this.$emit('channel-updated', true)
+              } else {
+                this.$emit('channel-updated', false)
+              }
+            }
           }
         }
       )
@@ -222,18 +219,6 @@ export default {
             },
             context: {
               operation: 'duplicate-channel'
-            },
-            on: {
-              pageAfterOut(event, page) {
-                const context = page.route.route.context
-                const finalChannel = context.finalChannel
-                if (finalChannel) {
-                  self.thing.channels.push(finalChannel)
-                  self.$emit('channel-updated', true)
-                } else {
-                  self.$emit('channel-updated', false)
-                }
-              }
             }
           }
         },
@@ -242,7 +227,15 @@ export default {
             thing: this.thing,
             channel: this.channel,
             channelType: this.channelType,
-            channelId: this.channelId
+            channelId: this.channelId,
+            onSave: (finalChannel) => {
+              if (finalChannel) {
+                this.thing.channels.push(finalChannel)
+                this.$emit('channel-updated', true)
+              } else {
+                this.$emit('channel-updated', false)
+              }
+            }
           }
         }
       )

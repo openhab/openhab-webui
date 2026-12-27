@@ -16,7 +16,6 @@ export interface Config {
   hideNavbar?: boolean
   hideSidebarIcon?: boolean
   showFullscreenIcon?: boolean
-  label?: string
   layoutType?: LayoutType
   fixedType?: FixedType
   colNum?: number

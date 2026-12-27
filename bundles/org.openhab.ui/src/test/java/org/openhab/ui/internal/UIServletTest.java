@@ -21,6 +21,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.Base64;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -45,8 +47,12 @@ import jakarta.servlet.http.HttpServletResponse;
 public class UIServletTest {
 
     private static final String CONTENT = "0123456789abcdef";
+    private static final String INDEX = "<html>index</html>";
+    private static final String INDEX_BR = "brotli compressed index";
 
     private @TempDir @NonNullByDefault({}) Path confDir;
+    private @NonNullByDefault({}) UIContext uiContext;
+    private @NonNullByDefault({}) ServletConfig config;
     private @NonNullByDefault({}) UIServlet servlet;
     private @NonNullByDefault({}) HttpServletRequest request;
     private @NonNullByDefault({}) HttpServletResponse response;
@@ -59,9 +65,19 @@ public class UIServletTest {
         Files.writeString(html.resolve("My Image.txt"), "space");
         Files.writeString(confDir.resolve("secret.cfg"), "password=secret");
 
-        UIContext uiContext = mock(UIContext.class);
+        // stands in for the bundle, which holds the Main UI files under app/
+        Path bundle = confDir.resolve("bundle");
+        Path app = Files.createDirectories(bundle.resolve("app"));
+        Files.writeString(app.resolve("index.html"), INDEX);
+        Files.writeString(app.resolve("index.html.br"), INDEX_BR);
+
+        uiContext = mock(UIContext.class);
         when(uiContext.handleSecurity(any(), any())).thenReturn(true);
-        ServletConfig config = mock(ServletConfig.class);
+        when(uiContext.getResource(anyString())).thenAnswer(invocation -> {
+            Path file = bundle.resolve(invocation.<String> getArgument(0));
+            return Files.isRegularFile(file) ? file.toUri().toURL() : null;
+        });
+        config = mock(ServletConfig.class);
         when(config.getServletContext()).thenReturn(mock(ServletContext.class));
         servlet = new UIServlet(uiContext, html);
         servlet.init(config);
@@ -93,6 +109,90 @@ public class UIServletTest {
 
     private String body() {
         return body.toString(StandardCharsets.UTF_8);
+    }
+
+    private static String etag(String content) throws Exception {
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+        return "\"" + Base64.getUrlEncoder().withoutPadding().encodeToString(hash) + "\"";
+    }
+
+    @Test
+    public void servesBundleFileWithContentETagAndWithoutLastModified() throws Exception {
+        get("/");
+
+        assertEquals(INDEX, body());
+        verify(response).setHeader("ETag", etag(INDEX));
+        verify(response, never()).setDateHeader(eq("Last-Modified"), anyLong());
+    }
+
+    @Test
+    public void bundleETagIsTheSameForEveryServletInstance() throws Exception {
+        UIServlet other = new UIServlet(uiContext, confDir.resolve("html"));
+        other.init(config);
+        ServletOutputStream out = response.getOutputStream();
+        HttpServletResponse otherResponse = mock(HttpServletResponse.class);
+        when(otherResponse.getOutputStream()).thenReturn(out);
+        when(request.getPathInfo()).thenReturn("/index.html");
+
+        servlet.doGet(request, response);
+        other.doGet(request, otherResponse);
+
+        verify(response).setHeader("ETag", etag(INDEX));
+        verify(otherResponse).setHeader("ETag", etag(INDEX));
+    }
+
+    @Test
+    public void compressedBundleFileHasItsOwnETag() throws Exception {
+        when(request.getHeader("Accept-Encoding")).thenReturn("gzip, br");
+
+        get("/index.html");
+
+        assertEquals(INDEX_BR, body());
+        verify(response).setHeader("Content-Encoding", "br");
+        verify(response).setHeader("ETag", etag(INDEX_BR));
+    }
+
+    @Test
+    public void returnsNotModifiedForMatchingIfNoneMatch() throws Exception {
+        when(request.getHeader("If-None-Match")).thenReturn("\"other\", W/" + etag(INDEX));
+
+        get("/index.html");
+
+        assertEquals("", body());
+        verify(response).setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+        verify(response).setHeader("ETag", etag(INDEX));
+    }
+
+    @Test
+    public void servesBundleFileForOtherIfNoneMatch() throws Exception {
+        when(request.getHeader("If-None-Match")).thenReturn("\"other\"");
+
+        get("/index.html");
+
+        assertEquals(INDEX, body());
+        verify(response, never()).setStatus(anyInt());
+    }
+
+    @Test
+    public void staticFileKeepsLastModifiedAndHasNoETag() throws Exception {
+        long lastModified = confDir.resolve("html/range.txt").toFile().lastModified();
+
+        get("/static/range.txt");
+
+        verify(response).setDateHeader("Last-Modified", lastModified);
+        verify(response, never()).setHeader(eq("ETag"), anyString());
+    }
+
+    @Test
+    public void matchesIfNoneMatch() {
+        assertTrue(UIServlet.matchesIfNoneMatch("\"abc\"", "\"abc\""));
+        assertTrue(UIServlet.matchesIfNoneMatch("W/\"abc\"", "\"abc\""));
+        assertTrue(UIServlet.matchesIfNoneMatch("\"x\" , \"abc\"", "\"abc\""));
+        assertTrue(UIServlet.matchesIfNoneMatch("*", "\"abc\""));
+
+        assertFalse(UIServlet.matchesIfNoneMatch(null, "\"abc\""));
+        assertFalse(UIServlet.matchesIfNoneMatch("\"abcd\"", "\"abc\""));
+        assertFalse(UIServlet.matchesIfNoneMatch("abc", "\"abc\""));
     }
 
     @Test

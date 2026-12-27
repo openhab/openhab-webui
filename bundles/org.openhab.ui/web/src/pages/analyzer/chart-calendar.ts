@@ -1,4 +1,4 @@
-import { renderVisualMap } from './analyzer-helpers.ts'
+import { isNumericSeriesItem, renderVisualMap } from './analyzer-helpers.ts'
 
 import { SeriesType, type CoordSettings, type CoordSystem, type SeriesOptions, type VisualMap, type CoordSettingsBase } from './types'
 import * as api from '@/api'
@@ -58,11 +58,7 @@ const calendarCoordSystem: CoordSystem = {
       aggregation: AggregationFunction.average
     }
 
-    if (
-      item.type.startsWith('Number') ||
-      item.type === 'Dimmer' ||
-      ('groupType' in item && (item.groupType?.startsWith('Number') || item.groupType === 'Dimmer'))
-    ) {
+    if (isNumericSeriesItem(item)) {
       options.type = SeriesType.heatmap
       options.typeOptions = [SeriesType.heatmap]
     }

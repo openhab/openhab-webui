@@ -125,6 +125,8 @@ export interface WorkerOutMessage {
   id?: string
   channels?: number
   value?: number
+  /** With OFFLINE: a newer connection with the same speaker id replaced this one, so it does not reconnect. */
+  replaced?: boolean
 }
 
 /**
@@ -132,3 +134,9 @@ export interface WorkerOutMessage {
  * click or wake word and the server listening, and thinking is the time between listening and the reply.
  */
 export type VoiceState = 'offline' | 'idle' | 'triggered' | 'listening' | 'thinking' | 'speaking'
+
+/**
+ * Why the dialog doesn't run here: another tab of this browser has it, or another connection with the same speaker
+ * id took it over.
+ */
+export type VoiceNotice = 'inUse' | 'replaced'

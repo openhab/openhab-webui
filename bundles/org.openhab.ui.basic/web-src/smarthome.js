@@ -3822,14 +3822,16 @@
 			_t.paused = true;
 		};
 		// Resume from hidden state: re-establish subscription via POST so that
-		// connectionRestored -> startSubscriber flow is used (reload + SSE reopen)
+		// connectionRestored -> startSubscriber flow is used (reload + SSE reopen).
+		// SSE worked before the page was hidden, so a failure here is treated as a
+		// connection problem and retried, not as a reason to fall back to long polling.
 		_t.resume = function() {
 			_t.paused = false;
 			ajax({
 				url: _t.subscribeRequestURL,
 				type: "POST",
 				callback: _t.connectionRestored,
-				error: _t.subscriberError
+				error: _t.connectionError
 			});
 		};
 	}
