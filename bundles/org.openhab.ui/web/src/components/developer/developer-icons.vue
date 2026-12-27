@@ -64,7 +64,7 @@ const notificationsIconVisible = computed(() => {
     !inApp &&
     userStore.isAdmin() &&
     !uiOptionsStore.hideNotificationsIcon &&
-    !!runtimeStore.apiEndpoint('notifications') &&
+    !!runtimeStore.apiEndpoint('openhabcloud') &&
     !p.startsWith('/developer/notifications')
   )
 })

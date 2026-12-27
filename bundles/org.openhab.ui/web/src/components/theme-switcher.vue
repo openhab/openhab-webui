@@ -95,7 +95,7 @@
           <span>{{ t('about.miscellaneous.theme.hideChatMenu') }}</span>
           <f7-toggle v-model:checked="hideChatMenu" />
         </f7-list-item>
-        <f7-list-item v-show="userStore.isAdmin() && runtimeStore.apiEndpoint('notifications')">
+        <f7-list-item v-show="userStore.isAdmin() && runtimeStore.apiEndpoint('openhabcloud')">
           <span>{{ t('about.miscellaneous.theme.hideNotificationsIcon') }}</span>
           <f7-toggle v-model:checked="hideNotificationsIcon" />
         </f7-list-item>

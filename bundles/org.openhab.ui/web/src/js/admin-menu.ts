@@ -306,7 +306,7 @@ const adminMenuItems: Record<AdminMenuSection, AdminMenuItemDefinition[]> = {
       icon: 'bell',
       pageGroup: 'maintenance',
       sidebarDefault: true,
-      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'notifications')
+      isVisible: (runtimeStore) => hasEndpoint(runtimeStore, 'openhabcloud')
     },
     {
       id: 'ui-logging',

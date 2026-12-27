@@ -96,10 +96,8 @@
         <f7-block-footer class="text-align-center">
           {{
             t('notifications.footer', {
-              count: summary.stored,
-              size: formatSize(summary.mediaBytes),
-              days: summary.days,
-              mediaDays: summary.mediaDays
+              count: notifications.length,
+              size: formatSize(mediaBytes)
             })
           }}
         </f7-block-footer>
@@ -135,7 +133,7 @@
             v-if="selected.actionButtons?.length"
             :title="t('notifications.details.buttons')"
             :after="selected.actionButtons.join(', ')" />
-          <f7-list-item v-if="selected.mediaUrl" :title="t('notifications.details.media')" :after="mediaLine(selected)" />
+          <f7-list-item v-if="selected.mediaType" :title="t('notifications.details.media')" :after="formatSize(selected.mediaSize)" />
         </f7-list>
         <f7-block>
           <f7-button color="red" outline @click="remove(selected)">{{ t('notifications.delete') }}</f7-button>
@@ -222,28 +220,15 @@ interface NotificationEntry {
   tag?: string
   referenceId?: string
   onClickAction?: string
-  mediaUrl?: string
   actionButtons?: string[]
   sent: boolean
   reason?: string
-  mediaStatus: string
   mediaType?: string
-  mediaSize?: number
-  mediaError?: string
+  mediaSize: number
   hiddenAt?: number
 }
 
-interface HistoryResponse {
-  total: number
-  items: NotificationEntry[]
-  stored: number
-  mediaBytes: number
-  days: number
-  mediaDays: number
-}
-
 const PAGE_SIZE = 200
-const MAX_ENTRIES = 10000
 const REFRESH_MS = 30000
 const DAY_MS = 24 * 3600 * 1000
 
@@ -257,7 +242,7 @@ const loading = ref(false)
 const unavailable = ref(false)
 const initSearchbar = ref(false)
 const notifications = ref<NotificationEntry[]>([])
-const summary = reactive({ stored: 0, mediaBytes: 0, days: 0, mediaDays: 0 })
+const mediaBytes = computed(() => notifications.value.reduce((sum, n) => sum + n.mediaSize, 0))
 const renderLimit = ref(PAGE_SIZE)
 const selected = ref<NotificationEntry | null>(null)
 const detailOpened = ref(false)
@@ -315,9 +300,7 @@ const filtersDefinitions: Record<string, FilterDefinition> = {
     options: () => [t('notifications.filter.attachment.with'), t('notifications.filter.attachment.without')],
     singleSelect: true,
     getFn: (n) =>
-      (n as NotificationEntry).mediaStatus === 'stored'
-        ? t('notifications.filter.attachment.with')
-        : t('notifications.filter.attachment.without')
+      (n as NotificationEntry).mediaType ? t('notifications.filter.attachment.with') : t('notifications.filter.attachment.without')
   },
   recipient: { label: '', getFn: (n) => recipientOf(n as NotificationEntry) }
 }
@@ -391,23 +374,7 @@ function iconOf(n: NotificationEntry): string {
 const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
 function isPicture(n: NotificationEntry) {
-  return n.mediaStatus === 'stored' && PICTURE_TYPES.includes(n.mediaType ?? '')
-}
-
-function mediaLine(n: NotificationEntry): string {
-  const source = n.mediaUrl ?? ''
-  switch (n.mediaStatus) {
-    case 'stored':
-      return `${source} (${formatSize(n.mediaSize ?? 0)})`
-    case 'expired':
-      return `${source}: ${t('notifications.media.expired')}`
-    case 'failed':
-      return `${source}: ${t('notifications.media.failed')}${n.mediaError ? ` (${n.mediaError})` : ''}`
-    case 'pending':
-      return `${source}: ${t('notifications.media.pending')}`
-    default:
-      return source
-  }
+  return PICTURE_TYPES.includes(n.mediaType ?? '')
 }
 
 async function load() {
@@ -415,16 +382,11 @@ async function load() {
   loading.value = true
   try {
     await loadMessages()
-    if (!runtimeStore.apiEndpoint('notifications')) {
+    if (!runtimeStore.apiEndpoint('openhabcloud')) {
       unavailable.value = true
       return
     }
-    const response = (await api.get('/rest/notifications', { limit: MAX_ENTRIES })) as HistoryResponse
-    notifications.value = response.items
-    summary.stored = response.stored
-    summary.mediaBytes = response.mediaBytes
-    summary.days = response.days
-    summary.mediaDays = response.mediaDays
+    notifications.value = (await api.get('/rest/openhabcloud/notifications')) as NotificationEntry[]
     unavailable.value = false
     initSearchbar.value = true
   } catch (err: unknown) {
@@ -447,12 +409,11 @@ function open(n: NotificationEntry) {
 function remove(n: NotificationEntry) {
   f7.dialog.confirm(t('notifications.deleteConfirm'), () => {
     api
-      ._delete(`/rest/notifications/${encodeURIComponent(n.id)}`, null)
+      ._delete(`/rest/openhabcloud/notifications/${encodeURIComponent(n.id)}`, null)
       .then(() => {
         detailOpened.value = false
         forgetMedia(n.id)
         notifications.value = notifications.value.filter((i) => i.id !== n.id)
-        summary.stored = Math.max(0, summary.stored - 1)
       })
       .catch((err: unknown) => {
         f7.toast.create({ text: String(err), closeTimeout: 3000 }).open()

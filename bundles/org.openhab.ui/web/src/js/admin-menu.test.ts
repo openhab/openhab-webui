@@ -7,10 +7,10 @@ describe('admin menu', () => {
   it('offers the notification history only when the server has it', () => {
     const ids = (r: ReturnType<typeof runtime>) => getAdminSidebarCandidates('developer', r).map((i) => i.id)
     expect(ids(runtime())).not.toContain('notifications')
-    expect(ids(runtime('notifications'))).toContain('notifications')
+    expect(ids(runtime('openhabcloud'))).toContain('notifications')
   })
 
   it('shows the notification history in the sidebar by default', () => {
-    expect(getDefaultAdminSidebarIds('developer', runtime('notifications'))).toContain('notifications')
+    expect(getDefaultAdminSidebarIds('developer', runtime('openhabcloud'))).toContain('notifications')
   })
 })

@@ -31,9 +31,6 @@
   "notifications.hidden": "Hidden on the devices",
   "notifications.toUser": "To {user}",
   "notifications.log": "Log only",
-  "notifications.media.expired": "Attachment no longer kept",
-  "notifications.media.failed": "Attachment could not be kept",
-  "notifications.media.pending": "Saving attachment…",
   "notifications.details.time": "Sent",
   "notifications.details.tag": "Tag",
   "notifications.details.recipient": "Recipient",
@@ -45,5 +42,5 @@
   "notifications.details.media": "Attachment",
   "notifications.delete": "Delete",
   "notifications.deleteConfirm": "Delete this notification from the history?",
-  "notifications.footer": "{count} notifications kept, attachments use {size}. Notifications are kept for {days} days, attachments for {mediaDays} days."
+  "notifications.footer": "{count} notifications kept, attachments use {size}."
 }

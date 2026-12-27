@@ -71,7 +71,7 @@ async function load() {
     return
   }
   try {
-    const blob = (await api.getPlain(`/rest/notifications/${encodeURIComponent(props.id)}/media`, null, null, 'blob')) as Blob
+    const blob = (await api.getPlain(`/rest/openhabcloud/notifications/${encodeURIComponent(props.id)}/media`, null, null, 'blob')) as Blob
     const dataUrl = await toDataUrl(blob)
     rememberMedia(props.id, dataUrl)
     src.value = dataUrl
