@@ -82,6 +82,7 @@
             <template v-if="selection.selectionMode && search.filteredResults.length > 0" #before-title>
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
+                :disabled="search.filteredResults.length === 0"
                 :checked="selection.allSelected"
                 @change="selection.selectDeselectAll">
                 <span class="sr-only">Select all</span>
@@ -224,21 +225,22 @@
         font-weight 400 !important
 
   .needs-attention-group
-    li.needs-attention-title > .item-link
-      color var(--f7-color-red, #ff453a) !important
-      background rgba(255, 69, 58, 0.18) !important
-      font-weight 500 !important
     li.needs-attention-title
-      color inherit !important
-      background transparent !important
-    li.needs-attention-title .item-after
-      color var(--f7-color-red, #ff453a) !important
-      font-weight 500 !important
-    li.needs-attention-title > .accordion-item-content
-      color var(--f7-text-color, inherit)
+      color inherit
       background transparent
-    ul:first-of-type li:first-child :after
-      display none !important
+
+      > .item-link
+        color var(--f7-color-red, #ff453a)
+        background rgba(255, 69, 58, 0.18)
+        font-weight 500
+
+      .item-after
+        color var(--f7-color-red, #ff453a)
+        font-weight 500
+
+      > .accordion-item-content
+        color var(--f7-text-color, inherit)
+        background transparent
 
   .no-location-group
     li.no-location-title > .item-link
@@ -247,9 +249,6 @@
       font-weight var(--f7-list-group-title-font-weight) !important
       display block !important
       align-items center !important
-
-.clipboard-icon
-  margin-left 3px
 </style>
 
 <script>

@@ -62,6 +62,7 @@
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
                 :checked="selection.allSelected"
+                :disabled="selectableTransformationUids.length === 0"
                 @change="selection.selectDeselectAll">
                 <span class="sr-only">Select all</span>
               </f7-checkbox>
@@ -185,13 +186,13 @@ export default {
       )
     })
 
-    const selectableTransformationUids = computed(() =>
+    const selectableTransformationUids = computed(() => 
       filteredTransformations.value.filter((t) => t.editable !== false).map((transformation) => transformation.uid)
     )
 
     const selection = reactive(useSelection(selectableTransformationUids))
 
-    return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore, searchQuery, filteredTransformations }
+    return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore, searchQuery, filteredTransformations, selectableTransformationUids }
   },
   data() {
     return {
