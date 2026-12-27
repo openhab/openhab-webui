@@ -73,7 +73,7 @@
                       <div v-if="n.title" class="notification-message">{{ n.message }}</div>
                       <div class="notification-badges">
                         <f7-badge v-if="n.tag" color="gray">{{ n.tag }}</f7-badge>
-                        <f7-badge v-if="!n.sent" color="orange">{{ n.reason || t('notifications.notSent') }}</f7-badge>
+                        <f7-badge v-if="!n.sent" color="orange">{{ t('notifications.notSent') }}</f7-badge>
                         <f7-badge v-if="n.kind === 'user' && n.userId" color="blue">{{
                           t('notifications.toUser', { user: n.userId })
                         }}</f7-badge>
@@ -122,10 +122,7 @@
             v-if="selected.kind === 'user' && selected.userId"
             :title="t('notifications.details.recipient')"
             :after="selected.userId" />
-          <f7-list-item
-            v-if="!selected.sent"
-            :title="t('notifications.details.reason')"
-            :after="selected.reason || t('notifications.notSent')" />
+          <f7-list-item v-if="!selected.sent" :title="t('notifications.filter.status')" :after="t('notifications.notSent')" />
           <f7-list-item v-if="selected.hiddenAt" :title="t('notifications.details.hidden')" :after="formatDateTime(selected.hiddenAt)" />
           <f7-list-item v-if="selected.referenceId" :title="t('notifications.details.reference')" :after="selected.referenceId" />
           <f7-list-item v-if="selected.onClickAction" :title="t('notifications.details.onClick')" :after="selected.onClickAction" />
@@ -222,7 +219,6 @@ interface NotificationEntry {
   onClickAction?: string
   actionButtons?: string[]
   sent: boolean
-  reason?: string
   mediaType?: string
   mediaSize: number
   hiddenAt?: number

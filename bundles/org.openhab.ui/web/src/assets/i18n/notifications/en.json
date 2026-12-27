@@ -34,7 +34,6 @@
   "notifications.details.time": "Sent",
   "notifications.details.tag": "Tag",
   "notifications.details.recipient": "Recipient",
-  "notifications.details.reason": "Not sent because",
   "notifications.details.hidden": "Hidden on the devices",
   "notifications.details.reference": "Reference ID",
   "notifications.details.onClick": "On click",
