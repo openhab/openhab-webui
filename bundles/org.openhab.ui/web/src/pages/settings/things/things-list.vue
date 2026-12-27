@@ -197,6 +197,12 @@
 .aurora .things-list
   --f7-list-group-title-height 22px
 
+.md .contacts-list
+  li:not(.list-group-title)
+    padding-left 26px
+  li.needs-attention-title
+    padding-left 16px
+
 .things-list
   margin-bottom calc(var(--f7-fab-size) + 2 * calc(var(--f7-fab-margin) + var(--f7-safe-area-bottom)))
   .badge-with-marker
@@ -372,12 +378,17 @@ export default {
       initSearchbar: false,
       loading: false,
       inbox: [],
-      eventSource: null
+      eventSource: null,
+      searchForApplied: false
     }
   },
   computed: {
     needsAttention() {
-      return this.search.filteredResults.filter((result) => result.item.statusInfo?.status === 'OFFLINE')
+      return this.search.filteredResults.filter(
+        (result) =>
+          ['OFFLINE', 'UNINITIALIZED', 'UNKNOWN'].includes(result.item.statusInfo?.status) &&
+          result.item.statusInfo?.statusDetail !== 'DISABLED'
+      )
     },
     noLocation() {
       return this.search.filteredResults.filter((result) => !result.item.location)

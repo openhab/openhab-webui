@@ -186,13 +186,24 @@ export default {
       )
     })
 
-    const selectableTransformationUids = computed(() => 
+    const selectableTransformationUids = computed(() =>
       filteredTransformations.value.filter((t) => t.editable !== false).map((transformation) => transformation.uid)
     )
 
     const selection = reactive(useSelection(selectableTransformationUids))
 
-    return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore, searchQuery, filteredTransformations, selectableTransformationUids }
+    return {
+      f7,
+      theme,
+      lastSearchQuery,
+      BREAKPOINTS,
+      selection,
+      transformations,
+      runtimeStore,
+      searchQuery,
+      filteredTransformations,
+      selectableTransformationUids
+    }
   },
   data() {
     return {

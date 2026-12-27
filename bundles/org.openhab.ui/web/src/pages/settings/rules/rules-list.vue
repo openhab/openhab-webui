@@ -151,7 +151,7 @@
             <template #title>
               {{ getListTitle(search.isFiltered, search.filteredResults.length, rules.length, showType, selection.selected.size) }}
             </template>
-            <template #button>
+            <template v-if="showType !== 'Scene'" #button>
               <f7-segmented strong class="grouping-switch">
                 <f7-button :active="groupBy === 'alphabetical'" @click="groupBy = 'alphabetical'">A-Z</f7-button>
                 <f7-button :active="groupBy === 'language'" @click="groupBy = 'language'">Language</f7-button>
@@ -438,7 +438,7 @@ export default {
     const runtimeStore = useRuntimeStore()
     const uiOptionsStore = useUIOptionsStore()
 
-    const groupBy = useStorage(storagePrefix + 'pagesGroupBy', 'alphabetical', sessionStorage)
+    const groupBy = useStorage(storagePrefix + '.' + props.showType + '.pagesGroupBy', 'alphabetical', sessionStorage)
 
     function displayedTags(rule) {
       return rule.tags.filter((t) => t !== 'Script' && t !== 'Scene')
