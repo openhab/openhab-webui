@@ -345,6 +345,13 @@
 					_t.root.documentElement.classList.add("ui-button-" + newValue);
 				}
 			}
+
+			if (param === null || param === "openhab.ui.basic:switchStyle") {
+				_t.root.documentElement.classList.remove("ui-switch-pill");
+				if (window.localStorage.getItem("openhab.ui.basic:switchStyle") === "pill") {
+					_t.root.documentElement.classList.add("ui-switch-pill");
+				}
+			}
 		};
 
 		_t.updateControlLocalSetting = function(param) {

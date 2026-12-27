@@ -1,3 +1,5 @@
+@use 'variables';
+
 body[data-theme="light"] {
 	--primary-color: #3f51b5;
 	--header-bg: var(--primary-color);
@@ -80,6 +82,57 @@ body {
 .mdl-switch__ripple-container .mdl-ripple {
 	background: #3f51b5;
 	background: var(--primary-color, #3f51b5);
+}
+
+html.ui-switch-pill .mdl-form__control.mdl-switch.is-upgraded {
+	width: 44px;
+	height: 20px;
+	padding-left: 8px;
+	margin-right: variables.$form-row-desktop-padding;
+	@media screen and (max-width: variables.$layout-tablet-size-threshold) {
+		margin-right: variables.$form-row-mobile-padding;
+	}
+}
+
+html.ui-switch-pill.ui-layout-condensed .mdl-form__control.mdl-switch.is-upgraded {
+	margin-right: variables.$form-row-desktop-padding-condensed;
+	@media screen and (max-width: variables.$layout-tablet-size-threshold) {
+		margin-right: variables.$form-row-mobile-padding-condensed;
+	}
+}
+
+html.ui-switch-pill .mdl-switch__track {
+	width: 44px;
+	height: 20px;
+	top: 0;
+	border-radius: 10px;
+}
+
+html.ui-switch-pill .mdl-switch__thumb {
+	width: 26px;
+	height: 16px;
+	top: 2px;
+	left: 2px;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 2px 2px rgba(0, 0, 0, .35);
+}
+
+html.ui-switch-pill .mdl-switch.is-checked .mdl-switch__thumb {
+	left: 16px;
+	background: #fff;
+}
+
+html.ui-switch-pill .mdl-switch.is-checked .mdl-switch__track {
+	background: #007aff;
+}
+
+html.ui-switch-pill .mdl-switch__ripple-container {
+	display: none;
+}
+
+html.ui-switch-pill body[data-theme="dark"] .mdl-switch.is-checked .mdl-switch__track {
+	background: #0a84ff;
 }
 
 .mdl-slider__background-upper {

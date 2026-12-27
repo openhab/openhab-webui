@@ -44,6 +44,13 @@
 					_t.root.documentElement.classList.add("ui-bigger-font");
 				}
 			}
+
+			if (param === null || param === "openhab.ui.basic:switchStyle") {
+				_t.root.documentElement.classList.remove("ui-switch-pill");
+				if (window.localStorage.getItem("openhab.ui.basic:switchStyle") === "pill") {
+					_t.root.documentElement.classList.add("ui-switch-pill");
+				}
+			}
 		};
 	}
 

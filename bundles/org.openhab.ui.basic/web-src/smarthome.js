@@ -3258,6 +3258,13 @@
 				}
 			}
 
+			if (param === null || param === "openhab.ui.basic:switchStyle") {
+				_t.root.documentElement.classList.remove("ui-switch-pill");
+				if (window.localStorage.getItem("openhab.ui.basic:switchStyle") === "pill") {
+					_t.root.documentElement.classList.add("ui-switch-pill");
+				}
+			}
+
 			if (param === null || param === "openhab.ui.basic:nbColumnsTablet") {
 				oldValue = _t.cellSizeTablet;
 				newValue = window.localStorage.getItem("openhab.ui.basic:nbColumnsTablet") === null ? 4
