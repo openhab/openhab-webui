@@ -58,6 +58,7 @@
             <template v-if="selection.selectionMode" #before-title>
               <f7-checkbox
                 :indeterminate="selection.someSelected && !selection.allSelected"
+                :disabled="filteredBlocks.length === 0"
                 :checked="selection.allSelected"
                 @change="selection.selectDeselectAll">
                 <span class="sr-only">Select all</span>

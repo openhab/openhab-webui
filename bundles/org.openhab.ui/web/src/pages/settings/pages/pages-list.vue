@@ -201,7 +201,7 @@ import OhSearchbar from '@/pages/oh-searchbar.vue'
 import ListSelectionActions from '@/components/list/list-selection-actions.vue'
 import ListHeader from '@/components/list/list-header.vue'
 
-const storagePrefix = 'openhab.ui:pages.'
+const storagePrefix = 'openhab.ui:pages:'
 
 export default {
   components: {

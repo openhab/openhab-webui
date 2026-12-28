@@ -285,7 +285,7 @@ import { useSearch } from '@/components/useSearch'
 import { useSelection } from '@/components/useSelection'
 import { getListTitle } from '@/pages/list-helpers'
 
-const storagePrefix = 'openhab.ui:things.'
+const storagePrefix = 'openhab.ui:things:'
 
 export default {
   mixins: [FileDefinition],

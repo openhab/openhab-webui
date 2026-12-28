@@ -417,7 +417,7 @@ import ListHeader from '@/components/list/list-header.vue'
 import OhSearchbar from '@/pages/oh-searchbar.vue'
 import * as api from '@/api'
 
-const storagePrefix = 'openhab.ui:rules.'
+const storagePrefix = 'openhab.ui:rules:'
 
 export default {
   props: {
