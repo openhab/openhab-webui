@@ -38,6 +38,7 @@ updates:
       - dependency-name: "*jacoco*" # code coverage tool, both tool and plugin
       - dependency-name: "*plugin*"
       - dependency-name: "org.apache.maven:apache-maven" # maven wrapper distribution
+      - dependency-name: "org.apache.maven.wrapper:maven-wrapper" # maven wrapper scripts
       - dependency-name: "org.eclipse.jdt:ecj" # eclipse compiler
     ignore:
       - dependency-name: "com.github.jaxb-xew-plugin:jaxb-xew-plugin" # updated with core
