@@ -100,8 +100,8 @@
           <f7-toggle v-model:checked="disableExpandableCardAnimation" />
         </f7-list-item>
         <f7-list-item>
-          <span>{{ t('about.miscellaneous.theme.showTopBar') }}</span>
-          <f7-toggle :checked="!hideTopBar" @toggle:change="(shown) => (hideTopBar = !shown)" />
+          <span>{{ t('about.miscellaneous.home.showTopBar') }}</span>
+          <f7-toggle :checked="topBar === 'enabled'" @toggle:change="(on) => (topBar = on ? 'enabled' : 'disabled')" />
         </f7-list-item>
         <f7-list-item v-if="!$device.desktop">
           <span>{{ t('about.miscellaneous.theme.disableLeftPanelSwipe') }}</span>
@@ -361,7 +361,7 @@ export default {
       'bars',
       'homeNavBar',
       'homeBackground',
-      'hideTopBar',
+      'topBar',
       'hideChatInput',
       'hideChatMenu',
       'disableExpandableCardAnimation',

@@ -24,7 +24,7 @@
       </f7-nav-title>
       <f7-nav-right>
         <voice-button />
-        <top-status-bar home />
+        <top-status-bar v-if="uiOptionsStore.topBar === 'enabled'" :tabs="openableTabs" @open="openCard" />
         <developer-icons />
         <f7-link
           v-if="userStore.isAdmin()"
@@ -116,10 +116,22 @@
         <model-tab v-if="currentTab === 'locations'" :context="context" type="locations" :page="homePageComponent" />
       </f7-tab>
       <f7-tab id="tab-equipment" :tab-active="currentTab === 'equipment' ? true : null" @tab:show="currentTab = 'equipment'">
-        <model-tab v-if="currentTab === 'equipment'" :context="context" type="equipment" :page="homePageComponent" />
+        <model-tab
+          v-if="currentTab === 'equipment'"
+          :context="context"
+          type="equipment"
+          :page="homePageComponent"
+          :open-card="cardToOpen('equipment')"
+          @card-opened="requestedCard = null" />
       </f7-tab>
       <f7-tab id="tab-properties" :tab-active="currentTab === 'properties' ? true : null" @tab:show="currentTab = 'properties'">
-        <model-tab v-if="currentTab === 'properties'" :context="context" type="properties" :page="homePageComponent" />
+        <model-tab
+          v-if="currentTab === 'properties'"
+          :context="context"
+          type="properties"
+          :page="homePageComponent"
+          :open-card="cardToOpen('properties')"
+          @card-opened="requestedCard = null" />
       </f7-tab>
     </f7-tabs>
   </f7-page>
@@ -184,6 +196,7 @@ export default {
       showCards: false,
       showPinToHome: false,
       showExitToApp: false,
+      requestedCard: null,
       currentTab: this.initialTab || 'overview'
     }
   },
@@ -234,6 +247,9 @@ export default {
       if (user.roles && user.roles.some((r) => visibleTo.indexOf('role:' + r) >= 0)) return true
       if (visibleTo.indexOf('user:' + user.name) >= 0) return true
       return false
+    },
+    openableTabs() {
+      return ['equipment', 'properties'].filter((tab) => this.tabVisible(tab))
     },
     allowChat() {
       if (!this.homePageComponent) return true
@@ -293,6 +309,13 @@ export default {
       this.currentTab = tab
       this.f7router.updateCurrentUrl('/' + this.currentTab + '/')
       this.f7router.url = '/' + this.currentTab + '/'
+    },
+    openCard(card) {
+      this.requestedCard = card
+      if (this.currentTab !== card.tab) this.switchTab(card.tab)
+    },
+    cardToOpen(tab) {
+      return this.requestedCard?.tab === tab ? this.requestedCard.key : undefined
     },
     tabVisible(tab) {
       if (!this.tabsVisible) return false

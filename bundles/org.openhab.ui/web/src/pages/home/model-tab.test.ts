@@ -29,19 +29,12 @@ vi.mock('../../components/cards/equipment-card.vue', async () => {
 vi.mock('../../components/cards/location-card.vue', () => ({ default: {} }))
 vi.mock('../../components/cards/property-card.vue', () => ({ default: {} }))
 
-import { cardRequest } from '@/js/topbar/card-request'
 import ModelTab from './model-tab.vue'
 
 // jsdom has no CSS.escape
 vi.stubGlobal('CSS', { escape: (text: string) => text })
 
-function request(key: string, tab = 'equipment') {
-  cardRequest.tab = tab
-  cardRequest.key = key
-  cardRequest.n++
-}
-
-const tab = () => mount(ModelTab, { props: { type: 'equipment', page: {} } })
+const tab = (openCard?: string) => mount(ModelTab, { props: { type: 'equipment', page: {}, openCard } })
 
 describe('model-tab.vue', () => {
   beforeEach(() => {
@@ -49,25 +42,22 @@ describe('model-tab.vue', () => {
     mocks.open.mockClear()
     mocks.model = reactive({ ready: true })
     mocks.drawn = reactive({ keys: ['Kitchen'] })
-    cardRequest.key = ''
   })
 
   afterEach(() => vi.useRealTimers())
 
   it('opens the requested card on mount and forgets the request', () => {
-    request('Kitchen')
-    const wrapper = tab()
+    const wrapper = tab('Kitchen')
     expect(mocks.open).toHaveBeenCalledWith(wrapper.find('[data-card-key="Kitchen"] .card-expandable').element)
-    expect(cardRequest.key).toBe('')
+    expect(wrapper.emitted('card-opened')).toHaveLength(1)
     wrapper.unmount()
   })
 
   it('opens the requested card once the model is ready and the cards are drawn', async () => {
     mocks.model!.ready = false
-    request('Kitchen')
-    const wrapper = tab()
+    const wrapper = tab('Kitchen')
     expect(mocks.open).not.toHaveBeenCalled()
-    expect(cardRequest.key).toBe('Kitchen')
+    expect(wrapper.emitted('card-opened')).toBeUndefined()
     mocks.model!.ready = true
     await nextTick()
     expect(mocks.open).toHaveBeenCalledWith(wrapper.find('[data-card-key="Kitchen"] .card-expandable').element)
@@ -75,42 +65,38 @@ describe('model-tab.vue', () => {
   })
 
   it('opens a card that is drawn a moment after the tab', async () => {
-    request('Attic')
-    const wrapper = tab()
+    const wrapper = tab('Attic')
     expect(mocks.open).not.toHaveBeenCalled()
     mocks.drawn!.keys.push('Attic')
     await nextTick()
     vi.advanceTimersByTime(200)
     expect(mocks.open).toHaveBeenCalledWith(wrapper.find('[data-card-key="Attic"] .card-expandable').element)
-    expect(cardRequest.key).toBe('')
+    expect(wrapper.emitted('card-opened')).toHaveLength(1)
     wrapper.unmount()
   })
 
   it('forgets a request for a card that is still not drawn after 3 s', () => {
-    request('Attic')
-    const wrapper = tab()
+    const wrapper = tab('Attic')
     vi.advanceTimersByTime(2_800)
-    expect(cardRequest.key).toBe('Attic')
+    expect(wrapper.emitted('card-opened')).toBeUndefined()
     vi.advanceTimersByTime(200)
-    expect(cardRequest.key).toBe('')
+    expect(wrapper.emitted('card-opened')).toHaveLength(1)
     expect(mocks.open).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it('stops waiting for the card when the tab goes', () => {
-    request('Attic')
-    const wrapper = tab()
+    const wrapper = tab('Attic')
     expect(vi.getTimerCount()).toBe(1)
     wrapper.unmount()
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('keeps a request for another tab', () => {
-    request('Kitchen', 'locations')
+  it('opens a card asked for while the tab shows, and none without a request', async () => {
     const wrapper = tab()
-    vi.advanceTimersByTime(3_000)
     expect(mocks.open).not.toHaveBeenCalled()
-    expect(cardRequest.key).toBe('Kitchen')
+    await wrapper.setProps({ openCard: 'Kitchen' })
+    expect(mocks.open).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 })

@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  bestCard,
-  buildEntries,
-  isActive,
-  percentOf,
-  summarize,
-  temperatureOf,
-  type HouseKind,
-  type HouseModel,
-  type HouseNode
-} from './house-status'
+import { bestCard, buildEntries, isActive, summarize, type HouseKind, type HouseModel, type HouseNode } from './house-status'
 
 function node(name: string, value: string, extra: Partial<HouseNode> & { relatesTo?: string; type?: string } = {}): HouseNode {
   const { relatesTo, ...rest } = extra
@@ -60,18 +50,10 @@ function house() {
     ['B1_heat', 'Point_Control', 'Switch', 'Property_Heating'],
     ['B1_temp', 'Point_Measurement', 'Number:Temperature', 'Property_Temperature']
   ])
-  add(living, 'Sensor', 'Equipment_Sensor_TemperatureSensor', [
-    ['T1', 'Point_Measurement', 'Number:Temperature', 'Property_Temperature'],
-    ['Hum1', 'Point_Measurement', 'Number:Dimensionless', 'Property_Humidity']
-  ])
   const direct = (loc: HouseNode, name: string, value: string, type: string, rel: string) => {
     const p = attach(loc, [node(name, value, { type, relatesTo: rel })], 'points')
     properties.push(...p)
   }
-  direct(living, 'T2', 'Point_Measurement', 'Number:Temperature', 'Property_Temperature')
-  direct(living, 'Hum2', 'Point_Measurement', 'Number:Dimensionless', 'Property_Humidity')
-  direct(garden, 'T_out', 'Point_Measurement', 'Number:Temperature', 'Property_Temperature')
-  direct(garden, 'Hum_out', 'Point_Measurement', 'Number:Dimensionless', 'Property_Humidity')
   direct(living, 'Bat', 'Point_Status', 'Switch', 'Property_LowBattery')
   direct(living, 'Smoke', 'Point_Alarm', 'Switch', '')
   const model: HouseModel = { equipment, locations: [living, garden], properties }
@@ -90,37 +72,16 @@ describe('isActive', () => {
     expect(isActive('windows', 'OPEN')).toBe(true)
     expect(isActive('windows', 'CLOSED')).toBe(false)
     expect(isActive('locks', 'UNLOCKED')).toBe(true)
+    expect(isActive('battery', 'ON')).toBe(true)
+    expect(isActive('battery', '1')).toBe(true)
+    expect(isActive('battery', '0')).toBe(false)
+    expect(isActive('battery', 'OFF')).toBe(false)
   })
 
   it('ignores states that are not known yet', () => {
     expect(isActive('lights', undefined)).toBe(false)
     expect(isActive('lights', 'NULL')).toBe(false)
     expect(isActive('windows', 'UNDEF')).toBe(false)
-  })
-})
-
-describe('units', () => {
-  it('turns temperatures into Celsius', () => {
-    expect(temperatureOf('21.3 °C')).toBe(21.3)
-    expect(temperatureOf('70 °F')).toBeCloseTo(21.11, 1)
-    expect(temperatureOf('294.15 K')).toBeCloseTo(21, 5)
-    expect(temperatureOf('21,5')).toBe(21.5)
-    expect(temperatureOf('5 W')).toBeNull()
-    expect(temperatureOf('NULL')).toBeNull()
-  })
-
-  it('turns temperatures into Fahrenheit for a site that uses it', () => {
-    expect(temperatureOf('70 °F', '°F')).toBe(70)
-    expect(temperatureOf('21 °C', '°F')).toBeCloseTo(69.8, 5)
-    expect(temperatureOf('294.15 K', '°F')).toBeCloseTo(69.8, 5)
-    expect(temperatureOf('70', '°F')).toBe(70)
-    expect(temperatureOf('5 W', '°F')).toBeNull()
-  })
-
-  it('reads humidity as a percentage', () => {
-    expect(percentOf('48 %')).toBe(48)
-    expect(percentOf('48')).toBe(48)
-    expect(percentOf('48 W')).toBeNull()
   })
 })
 
@@ -159,35 +120,6 @@ describe('buildEntries and summarize', () => {
     expect(s.active.battery).toHaveLength(1)
     expect(s.active.alarms).toHaveLength(1)
   })
-
-  it('names the room of an entry and flags the outdoor ones', () => {
-    const gate = byKind('gates')[0]
-    expect(gate.room).toBe('Garden')
-    expect(gate.outdoor).toBe(true)
-    expect(byKind('windows')[0].room).toBe('Living room')
-  })
-
-  it('averages indoor temperature and humidity only, with units', () => {
-    const s = summarize(
-      entries,
-      states({ T1: '21.0 °C', T2: '70 °F', T_out: '-3 °C', B1_temp: '60 °C', Hum1: '40 %', Hum2: '51 %', Hum_out: '95 %' })
-    )
-    expect(s.temperature).toBe(21.1)
-    expect(s.humidity).toBe(46)
-  })
-
-  it('averages the temperature in the unit of the site', () => {
-    const fahrenheit = summarize(entries, states({ T1: '21.0 °C', T2: '70 °F' }), '°F')
-    expect(fahrenheit.temperature).toBe(69.9)
-    expect(summarize(entries, states({ T1: '68', T2: '70 °F' }), '°F').temperature).toBe(69)
-    expect(summarize(entries, states({ T1: '20', T2: '71.6 °F' })).temperature).toBe(21)
-  })
-
-  it('has no average without a reading', () => {
-    const s = summarize(entries, states({ T1: 'NULL', T2: 'UNDEF', T_out: '9 °C' }))
-    expect(s.temperature).toBeNull()
-    expect(s.humidity).toBeNull()
-  })
 })
 
 describe('what decides an entry', () => {
@@ -210,6 +142,50 @@ describe('what decides an entry', () => {
     buildEntries(model)
       .filter((e) => e.kind === kind)
       .map((e) => e.names)
+
+  it('counts the lock of a door as a lock, never as the door: a lock that is part of the door, or a point of its lock state', () => {
+    const model = room((_living, equip) => {
+      const door = equip('Door', 'Equipment_Door')
+      point(door, 'D_contact', 'Point_Status', 'Contact', 'Property_Opening_OpenState')
+      // the lock is part of the door, and its switch relates to the open state
+      point(equip('Lock', 'Equipment_Lock', 'Group', door), 'K_lock', 'Point_Control', 'Switch', 'Property_Opening_OpenState')
+      const side = equip('Side', 'Equipment_Door_SideDoor')
+      point(side, 'S_contact', 'Point_Status', 'Contact', 'Property_Opening')
+      point(side, 'S_bolt', 'Point_Status', 'Switch', 'Property_Opening_LockState')
+      // a door with nothing but its lock decides nothing as a door
+      point(equip('Shed', 'Equipment_Door'), 'Shed_bolt', 'Point_Status', 'Switch', 'Property_Opening_LockState')
+    })
+    expect(namesOf(model, 'doors')).toEqual([['D_contact'], ['S_contact']])
+    expect(namesOf(model, 'locks')).toEqual([['K_lock']])
+    const s = summarize(
+      buildEntries(model),
+      states({ D_contact: 'CLOSED', K_lock: 'ON', S_contact: 'CLOSED', S_bolt: 'ON', Shed_bolt: 'ON' })
+    )
+    expect(s.active.doors).toHaveLength(0)
+    expect(s.active.locks).toHaveLength(1)
+  })
+
+  it('counts the door sensor of a lock as a door: only its own switch or a point of its lock state is the lock', () => {
+    const model = room((_living, equip) => {
+      const door = equip('Door', 'Equipment_Door')
+      const lock = equip('Lock', 'Equipment_Lock', 'Group', door)
+      point(lock, 'K_lock', 'Point_Control', 'Switch', 'Property_Opening_OpenState')
+      point(lock, 'K_sensor', 'Point_Status', 'Contact', 'Property_Opening_OpenState')
+      // a smart lock that is no part of a door, with a contact of its bolt
+      const smart = equip('Smart', 'Equipment_Lock')
+      point(smart, 'S_bolt', 'Point_Status', 'Contact', 'Property_Opening_LockState')
+      point(smart, 'S_sensor', 'Point_Status_OpenState', 'Contact')
+    })
+    expect(namesOf(model, 'doors')).toEqual([['K_sensor'], ['S_sensor']])
+    expect(namesOf(model, 'locks')).toEqual([['K_lock'], ['S_bolt']])
+    const entries = buildEntries(model)
+    const open = summarize(entries, states({ K_lock: 'OFF', K_sensor: 'OPEN', S_bolt: 'CLOSED', S_sensor: 'OPEN' }))
+    expect(open.active.doors.map((e) => e.names)).toEqual([['K_sensor'], ['S_sensor']])
+    expect(open.active.locks).toHaveLength(0)
+    const unlocked = summarize(entries, states({ K_lock: 'ON', K_sensor: 'CLOSED', S_bolt: 'OPEN', S_sensor: 'CLOSED' }))
+    expect(unlocked.active.doors).toHaveLength(0)
+    expect(unlocked.active.locks.map((e) => e.names)).toEqual([['K_lock'], ['S_bolt']])
+  })
 
   it('does not let a point of another property decide', () => {
     const model = room((_living, equip) => {
@@ -305,7 +281,6 @@ describe('what decides an entry', () => {
     })
     expect(namesOf(model, 'lights')).toEqual([['Spots'], ['Strip']])
     expect(buildEntries(model).find((e) => e.id === 'lights:Spots')).toMatchObject({
-      room: 'Living',
       cardTab: 'properties',
       cardKey: 'Light'
     })
@@ -354,7 +329,6 @@ describe('cards of the Home page', () => {
     expect(kind('lights')[0]).toMatchObject({ cardTab: 'equipment', cardKey: 'Lightbulb' })
     expect(kind('windows')[0]).toMatchObject({ cardTab: 'equipment', cardKey: 'Window' })
     expect(kind('gates')[0]).toMatchObject({ cardTab: 'equipment', cardKey: 'Gate' })
-    expect(kind('temperature')[0]).toMatchObject({ cardTab: 'properties', cardKey: 'Temperature' })
     expect(kind('battery')[0]).toMatchObject({ cardTab: 'properties', cardKey: 'LowBattery' })
   })
 

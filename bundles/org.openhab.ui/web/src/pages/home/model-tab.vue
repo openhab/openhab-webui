@@ -94,33 +94,24 @@ import PropertyCard from '../../components/cards/property-card.vue'
 
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useModelStore } from '@/js/stores/useModelStore'
-import { cardRequest } from '@/js/topbar/card-request'
 import { f7 } from 'framework7-vue'
 
 export default {
   props: {
     type: String,
-    page: Object
+    page: Object,
+    /** The key of the card to open once it is drawn. */
+    openCard: String
   },
+  emits: ['card-opened'],
   components: {
     LocationCard,
     EquipmentCard,
     PropertyCard
   },
-  setup() {
-    return { cardRequest }
-  },
   watch: {
-    'cardRequest.n'() {
-      this.openRequestedCard()
-    },
-    // after the cards are drawn
-    ready: {
-      handler() {
-        this.openRequestedCard()
-      },
-      flush: 'post'
-    }
+    openCard: { handler: 'openRequestedCard', flush: 'post' },
+    ready: { handler: 'openRequestedCard', flush: 'post' }
   },
   mounted() {
     this.openRequestedCard()
@@ -137,21 +128,19 @@ export default {
     }
   },
   methods: {
-    // the house bar asks for the card of a chip
-    openRequestedCard(attempt = 0) {
+    openRequestedCard() {
       clearTimeout(this.cardWait)
-      const request = this.cardRequest
-      if (!request.key || request.tab !== this.type || !this.ready) return
-      const el = this.$el?.querySelector?.(`[data-card-key="${CSS.escape(request.key)}"] .card-expandable`)
-      if (el) {
-        request.key = ''
-        f7.card.open(el)
-      } else if (attempt < 15) {
-        // a card whose visibility depends on an Item state is drawn once that state arrives
-        this.cardWait = setTimeout(() => this.openRequestedCard(attempt + 1), 200)
-      } else {
-        request.key = ''
+      if (this.openCard && this.ready) this.openWhenDrawn(this.openCard, 15)
+    },
+    // a card whose visibility depends on an Item state is drawn once that state arrives
+    openWhenDrawn(key, triesLeft) {
+      const el = this.$el?.querySelector?.(`[data-card-key="${CSS.escape(key)}"] .card-expandable`)
+      if (el) f7.card.open(el)
+      else if (triesLeft > 0) {
+        this.cardWait = setTimeout(() => this.openWhenDrawn(key, triesLeft - 1), 200)
+        return
       }
+      this.$emit('card-opened')
     },
     isCardExcluded(card) {
       if (!card.key) return

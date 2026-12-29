@@ -1,284 +1,206 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { nextTick, reactive, ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { reactive, ref, type Ref } from 'vue'
 
-const { evaluateExpression, loadDefinition, performAction, viewer } = vi.hoisted(() => ({
-  evaluateExpression: vi.fn((_key: string, text: string) => text.slice(1)),
-  loadDefinition: vi.fn(async () => {}),
-  performAction: vi.fn(),
-  viewer: { noAuth: true, user: null as null | { name: string }, admin: true }
+type Ready = (connectionId: string) => void
+type Update = (states: Record<string, { state: string; type: string }>) => void
+
+// only the server, the model and the size of the window are stand-ins; the bar runs on the real states store
+const mocks = vi.hoisted(() => ({
+  model: null as unknown as { ready: boolean; equipment: unknown[]; locations: unknown[]; properties: unknown[] },
+  viewport: null as unknown as Ref<number>,
+  streams: [] as Array<{ ready: Ready; update: Update }>,
+  lists: [] as Array<{ connectionId: string; names: string[] }>
 }))
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('@/js/stores/useStatesStore', async () => {
-  const { reactive } = await import('vue')
-  const store = { itemStates: reactive(new Map()) }
-  return { useStatesStore: () => store }
-})
-vi.mock('@/js/stores/useUIOptionsStore', async () => {
-  const { reactive } = await import('vue')
-  const options = reactive({ hideTopBar: false })
-  return { useUIOptionsStore: () => options }
-})
-vi.mock('@/js/stores/useUserStore', () => ({
-  useUserStore: () => ({ noAuth: viewer.noAuth, user: viewer.user, isAdmin: () => viewer.admin })
+vi.mock('@/js/stores/useModelStore', () => ({ useModelStore: () => mocks.model }))
+vi.mock('@/js/composables/useBreakpoints', () => ({ useBreakpoints: () => ({ width: mocks.viewport }) }))
+vi.mock('@/js/openhab/sse', () => ({
+  default: {
+    connectStateTracker: (_path: string, ready: Ready, update: Update) => mocks.streams.push({ ready, update }),
+    close: () => {}
+  }
 }))
-vi.mock('@/js/stores/useRuntimeStore', () => ({ useRuntimeStore: () => ({ measurementSystem: 'SI', apiEndpoint: () => true }) }))
-vi.mock('@/components/widgets/useWidgetAction', () => ({ useWidgetAction: () => ({ performAction }) }))
-vi.mock('@/components/widgets/useWidgetExpression', () => ({ useWidgetExpression: () => ({ evaluateExpression }) }))
-vi.mock('@/js/composables/useBreakpoints', () => ({ useBreakpoints: () => ({ width: ref(1280) }) }))
-vi.mock('@/js/topbar/topbar-live', () => ({
-  barSheet: reactive({ mode: 'none', title: '', overview: [], names: [] }),
-  definition: ref(null),
-  groupMembers: () => undefined,
-  loadDefinition,
-  openHouseKind: vi.fn(),
-  showItems: vi.fn(),
-  register: () => 1,
-  release: vi.fn(),
-  semanticEntries: ref([]),
-  update: vi.fn()
+vi.mock('@/api', () => ({
+  updateItemListForStateUpdates: vi.fn().mockImplementation(async ({ connectionId, body }: { connectionId: string; body: string[] }) => {
+    mocks.lists.push({ connectionId, names: [...body].sort() })
+    await Promise.resolve()
+  })
 }))
 
-import type { WidgetContext } from '@/components/widgets/types'
-import type { TopBarDefinition } from '@/js/topbar/topbar-config'
-import { barSheet, definition, update } from '@/js/topbar/topbar-live'
 import { useStatesStore } from '@/js/stores/useStatesStore'
-import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import TopStatusBar from './top-status-bar.vue'
 
-const preview = {
-  showTo: 'all',
-  showOn: 'all',
-  phoneOverflow: 'scroll',
-  chips: ['a', 'b', 'c'].map((id, i) => ({ id, kind: 'expression', expression: `=${i + 1}` }))
-} as unknown as TopBarDefinition
+const contact = (name: string) => ({
+  name,
+  type: 'Contact',
+  metadata: { semantics: { value: 'Point_Status', config: { relatesTo: 'Property_Opening' } } }
+})
+const window_ = (name: string) => ({
+  name,
+  type: 'Group',
+  metadata: { semantics: { value: 'Equipment_Window' } },
+  points: [contact(`${name}_contact`)]
+})
+const alarm = { name: 'Leak', type: 'Switch', metadata: { semantics: { value: 'Point_Alarm' } } }
+const room = { name: 'Room', points: [alarm] }
 
-function bar(definition: TopBarDefinition = preview) {
-  return mount(TopStatusBar, {
-    props: { preview: definition, inline: true, phone: true },
-    attachTo: document.body,
-    global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
+const rect = (el: Element, left: number, right: number) => (el.getBoundingClientRect = () => ({ left, right }) as DOMRect)
+
+let wrapper: VueWrapper
+
+/** Mounts the bar in the right part of a navbar: the menu button ends at 50, the title at 160, the buttons start at 800. */
+function bar(navbarClass: string, tabs = ['equipment', 'properties']) {
+  const navbar = document.createElement('div')
+  navbar.className = `navbar ${navbarClass}`
+  navbar.innerHTML = '<div class="navbar-inner"><div class="left"></div><div class="title">Home</div></div>'
+  document.body.appendChild(navbar)
+  rect(navbar.querySelector('.left') as Element, 0, 50)
+  Range.prototype.getBoundingClientRect = () => ({ left: 60, right: 160 }) as DOMRect
+  wrapper = mount(TopStatusBar, {
+    props: { tabs },
+    // the test utils put a new element here, which stands for the right part of the navbar
+    attachTo: navbar.querySelector('.navbar-inner') as Element,
+    global: { stubs: { 'f7-icon': true }, mocks: { $t: (key: string) => key } }
   })
+  rect(wrapper.element.parentElement as Element, 800, 900)
+  return { navbar, style: () => (wrapper.element as HTMLElement).style }
 }
 
-// a row 100 px wide with 300 px of chips, scrolled to `left`
-function scrollTo(el: HTMLElement, left: number) {
-  Object.defineProperty(el, 'clientWidth', { configurable: true, value: 100 })
-  Object.defineProperty(el, 'scrollWidth', { configurable: true, value: 300 })
-  el.scrollLeft = left
-  el.dispatchEvent(new Event('scroll'))
+const labels = () => wrapper.findAll('.top-bar-chip').map((c) => c.attributes('aria-label'))
+
+/** Gives the store the time to collect the Items that were read and to send the list. */
+async function settle() {
+  await flushPromises()
+  await vi.advanceTimersByTimeAsync(300)
+  await flushPromises()
+}
+
+/** The page starts to track states, as Home does when it shows; returns how the server sends states. */
+async function startPage(connectionId: string) {
+  useStatesStore().startTrackingStates()
+  const stream = mocks.streams.at(-1)!
+  stream.ready(connectionId)
+  await settle()
+  return async (states: Record<string, string>) => {
+    stream.update(Object.fromEntries(Object.entries(states).map(([name, state]) => [name, { state, type: 'OnOff' }])))
+    await settle()
+  }
 }
 
 describe('top-status-bar.vue', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'debug').mockImplementation(() => {})
+    setActivePinia(createPinia())
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
+    mocks.streams = []
+    mocks.lists = []
+    mocks.viewport = ref(1280)
+    mocks.model = reactive({
+      ready: true,
+      equipment: [{ equipment: [window_('W1'), window_('W2')] }],
+      locations: [{ item: room }],
+      properties: []
+    })
+  })
+
   afterEach(() => {
+    wrapper.unmount()
+    useStatesStore().stopTrackingStates()
     document.body.innerHTML = ''
-    definition.value = null
-    useStatesStore().itemStates.clear()
-    useUIOptionsStore().hideTopBar = false
-    Object.assign(viewer, { noAuth: true, user: null, admin: true })
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
-  it('keeps the arrows and passes the focus on when one reaches the end of the row', async () => {
-    const wrapper = bar()
-    await nextTick()
-    const row = wrapper.find('.top-bar-chips').element as HTMLElement
-    scrollTo(row, 0)
-    await nextTick()
-    const leftArrow = wrapper.find('.top-bar-arrow-left')
-    const rightArrow = wrapper.find('.top-bar-arrow-right')
-    expect(leftArrow.attributes('disabled')).toBeDefined()
-    expect(rightArrow.attributes('disabled')).toBeUndefined()
-    ;(rightArrow.element as HTMLElement).focus()
-    scrollTo(row, 200)
-    await nextTick()
-    await nextTick()
-    expect(wrapper.find('.top-bar-arrow-right').exists()).toBe(true)
-    expect(rightArrow.attributes('disabled')).toBeDefined()
-    expect(document.activeElement).toBe(leftArrow.element)
-    wrapper.unmount()
+  it('asks the server for its Items, counts them as the states arrive and shows nothing at zero', async () => {
+    bar('navbar-large')
+    await settle()
+    const send = await startPage('a')
+    expect(mocks.lists.at(-1)).toEqual({ connectionId: 'a', names: ['Leak', 'W1_contact', 'W2_contact'] })
+    expect(labels()).toEqual([])
+    await send({ W1_contact: 'OPEN', W2_contact: 'CLOSED', Leak: 'OFF' })
+    expect(labels()).toEqual(['topbar.kind.windows.title: 1 topbar.kind.windows.word'])
+    await send({ W2_contact: 'OPEN' })
+    expect(wrapper.find('.top-bar-chip-value').text()).toBe('2')
+    await send({ W1_contact: 'CLOSED', W2_contact: 'CLOSED' })
+    expect(labels()).toEqual([])
   })
 
-  it('pages without smooth scrolling when motion is reduced', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
-    const wrapper = bar()
-    await nextTick()
-    const row = wrapper.find('.top-bar-chips').element as HTMLElement
-    const scrollBy = vi.fn()
-    row.scrollBy = scrollBy as unknown as HTMLElement['scrollBy']
-    scrollTo(row, 0)
-    await nextTick()
-    await wrapper.find('.top-bar-arrow-right').trigger('click')
-    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'auto' }))
-    wrapper.unmount()
+  it('asks for its Items again on the new stream when the page tracks states again', async () => {
+    bar('navbar-large')
+    await settle()
+    await startPage('a')
+    useStatesStore().stopTrackingStates()
+    await settle()
+    const send = await startPage('b')
+    expect(mocks.lists.at(-1)).toEqual({ connectionId: 'b', names: ['Leak', 'W1_contact', 'W2_contact'] })
+    await send({ W1_contact: 'OPEN' })
+    expect(labels()).toHaveLength(1)
   })
 
-  it('evaluates the shortcuts of an expression against the states the bar shows', async () => {
-    evaluateExpression.mockClear()
-    const { itemStates } = useStatesStore()
-    itemStates.set('Wan', { state: 'ONLINE' })
-    const wrapper = bar({ ...preview, chips: [{ id: 'x', kind: 'expression', expression: `=@@'Wan'` }] } as unknown as TopBarDefinition)
-    await nextTick()
-    // a second state within the throttle interval reaches the store, not yet the chips
-    itemStates.set('Wan', { state: 'OFFLINE' })
-    await nextTick()
-    expect(evaluateExpression).toHaveBeenCalledWith(expect.any(String), `=(items['Wan'].state)`, expect.anything())
-    const context = evaluateExpression.mock.lastCall?.[2] as unknown as WidgetContext
-    expect(context.store.Wan.state).toBe('ONLINE')
-    wrapper.unmount()
+  it('counts the devices once the model has arrived', async () => {
+    mocks.model.ready = false
+    bar('navbar-large')
+    const send = await startPage('a')
+    expect(mocks.lists.at(-1)?.names).toEqual([])
+    mocks.model.ready = true
+    await settle()
+    await send({ W1_contact: 'OPEN' })
+    expect(labels()).toHaveLength(1)
   })
 
-  it('anchors the action of a chip opened from the overview to that chip in the bar, which stays when the sheet closes', async () => {
-    performAction.mockClear()
-    definition.value = {
-      ...preview,
-      chips: [{ id: 'p', kind: 'expression', expression: '=1', attention: ['> 0'], action: 'popover', actionModal: 'widget:x' }]
-    } as unknown as TopBarDefinition
-    const wrapper = mount(TopStatusBar, {
-      props: { inline: true, phone: true },
-      attachTo: document.body,
-      global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
-    })
-    await nextTick()
-    await wrapper.find('.top-bar-badge').trigger('click')
-    expect(barSheet.overview).toHaveLength(1)
-    barSheet.overview[0]!.open()
-    expect(barSheet.mode).toBe('none')
-    expect(performAction).toHaveBeenCalledOnce()
-    const [event] = performAction.mock.lastCall as [Event]
-    expect(event.target).toBe(wrapper.find('[data-chip="p"]').element)
-    expect(document.body.contains(event.target as Node)).toBe(true)
-    wrapper.unmount()
+  it('asks for the card of a chip, and cannot be tapped without a card or a tab that shows it', async () => {
+    bar('navbar-large')
+    const send = await startPage('a')
+    await send({ W1_contact: 'OPEN', Leak: 'ON' })
+    const [windows, alarms] = wrapper.findAll('.top-bar-chip')
+    await windows.trigger('click')
+    expect(wrapper.emitted('open')).toEqual([[{ tab: 'equipment', key: 'Window' }]])
+    expect(alarms.attributes('disabled')).toBeDefined()
+    await wrapper.setProps({ tabs: ['properties'] })
+    expect(wrapper.find('.top-bar-chip').attributes('disabled')).toBeDefined()
   })
 
-  it('anchors the action of a chip the bar has no room for to the "+N" chip that opened the sheet', async () => {
-    performAction.mockClear()
-    definition.value = {
-      ...preview,
-      phoneOverflow: 'more',
-      chips: ['a', 'b', 'c', 'd'].map((id) => ({
-        id,
-        kind: 'expression',
-        expression: '=12345',
-        action: 'popover',
-        actionModal: 'widget:x'
-      }))
-    } as unknown as TopBarDefinition
-    const wrapper = mount(TopStatusBar, {
-      props: { inline: true, phone: true },
-      attachTo: document.body,
-      global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
-    })
-    ;(wrapper.vm as unknown as { $: { setupState: { width: number } } }).$.setupState.width = 120
-    await nextTick()
-    const more = wrapper.find('.top-bar-chip-more')
-    expect(more.exists()).toBe(true)
-    await more.trigger('click')
-    const drawn = new Set(wrapper.findAll('[data-chip]').map((c) => (c.element as HTMLElement).dataset.chip))
-    const hidden = barSheet.overview.find((row) => !drawn.has(row.id))
-    expect(hidden).toBeDefined()
-    hidden!.open()
-    const [event] = performAction.mock.lastCall as [Event]
-    expect(event.target).toBe(more.element)
-    expect(document.body.contains(event.target as Node)).toBe(true)
-    wrapper.unmount()
+  it('starts after the menu button in a large navbar and after the title in a regular one', async () => {
+    const { navbar, style } = bar('navbar-large')
+    navbar.classList.add('navbar-large-collapsed')
+    await settle()
+    expect([style().left, style().maxWidth]).toEqual(['-632px', '624px'])
+    navbar.classList.remove('navbar-large-collapsed')
+    await settle()
+    expect([style().left, style().maxWidth]).toEqual(['-742px', '734px'])
   })
 
-  it('reads the stored bar only while the bar is not hidden on this device', async () => {
-    const options = useUIOptionsStore()
-    options.hideTopBar = true
-    loadDefinition.mockClear()
-    const wrapper = bar()
-    await nextTick()
-    expect(loadDefinition).not.toHaveBeenCalled()
-    options.hideTopBar = false
-    await nextTick()
-    expect(loadDefinition).toHaveBeenCalledOnce()
-    wrapper.unmount()
+  it('makes room for a longer title when another tab shows', async () => {
+    const { navbar, style } = bar('')
+    await settle()
+    Range.prototype.getBoundingClientRect = () => ({ left: 60, right: 260 }) as DOMRect
+    navbar.querySelector('.title')!.textContent = 'Equipment'
+    await settle()
+    expect([style().left, style().maxWidth]).toEqual(['-532px', '524px'])
   })
 
-  it('shows nothing and needs no Items, Groups or model while the site has the bar off, and needs them once it is on', async () => {
-    const chips = [
-      { id: 'a', kind: 'item', item: 'A' },
-      { id: 'g', kind: 'group', group: 'G' },
-      { id: 's', kind: 'semantic', preset: 'lights' }
-    ]
-    definition.value = { ...preview, showTo: 'none', chips } as unknown as TopBarDefinition
-    vi.mocked(update).mockClear()
-    const wrapper = mount(TopStatusBar, {
-      props: { home: true },
-      attachTo: document.body,
-      global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
-    })
-    ;(wrapper.vm as unknown as { $: { setupState: { largeNavbar: boolean } } }).$.setupState.largeNavbar = false
-    await nextTick()
-    expect(wrapper.findAll('[data-chip]')).toHaveLength(0)
-    expect((wrapper.element as HTMLElement).style.display).toBe('none')
-    expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: [], semantic: false, groups: [] }])
-
-    definition.value = { ...definition.value!, showTo: 'users' }
-    await nextTick()
-    expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: ['A'], semantic: true, groups: ['G'] }])
-    expect((wrapper.element as HTMLElement).style.display).toBe('')
-
-    definition.value = { ...definition.value!, showTo: 'none' }
-    await nextTick()
-    expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: [], semantic: false, groups: [] }])
-    wrapper.unmount()
-  })
-
-  it.each([
-    ['a visitor', { noAuth: false, user: null, admin: false }],
-    ['a user', { noAuth: false, user: { name: 'u' }, admin: false }],
-    ['an administrator', { noAuth: false, user: { name: 'a' }, admin: true }]
-  ])(
-    'shows %s no bar while the site has it off, whatever the device switch says, and the bar once it is on for everyone',
-    async (_who, who) => {
-      Object.assign(viewer, who)
-      definition.value = { ...preview, showTo: 'none', chips: [{ id: 'a', kind: 'item', item: 'A' }] } as unknown as TopBarDefinition
-      vi.mocked(update).mockClear()
-      const wrapper = mount(TopStatusBar, {
-        props: { home: true },
-        attachTo: document.body,
-        global: { stubs: { 'oh-icon': true, 'f7-icon': true }, mocks: { $t: (key: string) => key } }
-      })
-      ;(wrapper.vm as unknown as { $: { setupState: { largeNavbar: boolean } } }).$.setupState.largeNavbar = false
-      await nextTick()
-      const shown = () => (wrapper.element as HTMLElement).style.display !== 'none'
-      const empty = [1, { names: [], semantic: false, groups: [] }]
-      expect(shown()).toBe(false)
-      expect(vi.mocked(update).mock.lastCall).toEqual(empty)
-
-      useUIOptionsStore().hideTopBar = true
-      await nextTick()
-      expect(shown()).toBe(false)
-      expect(vi.mocked(update).mock.lastCall).toEqual(empty)
-
-      useUIOptionsStore().hideTopBar = false
-      definition.value = { ...definition.value!, showTo: 'all' }
-      await nextTick()
-      expect(shown()).toBe(true)
-      expect(vi.mocked(update).mock.lastCall).toEqual([1, { names: ['A'], semantic: false, groups: [] }])
-      wrapper.unmount()
-    }
-  )
-
-  it('still draws the preview of a bar that is off for the site', async () => {
-    const wrapper = bar({ ...preview, showTo: 'none' } as unknown as TopBarDefinition)
-    await nextTick()
-    expect(wrapper.findAll('[data-chip]').length).toBeGreaterThan(0)
-    wrapper.unmount()
-  })
-
-  it('logs a failed read of the stored bar instead of leaving it unhandled', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const failure = new Error('Service Unavailable')
-    loadDefinition.mockRejectedValueOnce(failure)
-    const wrapper = bar()
-    await flushPromises()
-    expect(warn).toHaveBeenCalledWith('Top bar: could not read the stored bar', failure)
-    warn.mockRestore()
-    wrapper.unmount()
+  it('shows in a regular navbar only on a wide screen, and asks for no Items while it does not show', async () => {
+    mocks.viewport.value = 400
+    const { style } = bar('')
+    const send = await startPage('a')
+    expect(style().display).toBe('none')
+    expect(mocks.lists.at(-1)?.names).toEqual([])
+    mocks.viewport.value = 1280
+    await settle()
+    expect(style().display).toBe('')
+    expect(mocks.lists.at(-1)?.names).toEqual(['Leak', 'W1_contact', 'W2_contact'])
+    await send({ W1_contact: 'OPEN' })
+    expect(labels()).toHaveLength(1)
   })
 })

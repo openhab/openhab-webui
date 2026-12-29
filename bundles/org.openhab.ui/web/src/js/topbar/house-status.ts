@@ -1,10 +1,7 @@
 import { isLightOn, isOnOrOpen } from '@/components/cards/glance/badge-states'
 import { isChildOf } from '@/components/cards/glance/glance-helpers'
 
-import type { AttentionLevel } from './topbar-attention'
-import { isUnknown, parseQuantity } from './topbar-eval'
-
-export type HouseCountKind =
+export type HouseKind =
   | 'lights'
   | 'plugs'
   | 'windows'
@@ -16,60 +13,27 @@ export type HouseCountKind =
   | 'heating'
   | 'battery'
   | 'alarms'
-export type HouseAverageKind = 'temperature' | 'humidity'
-export type HouseKind = HouseCountKind | HouseAverageKind
 
 export interface HouseKindInfo {
   id: HouseKind
   icon: string
   tone: string
-  average: boolean
 }
 
 /** Display order of the chips. */
 export const HOUSE_KINDS: HouseKindInfo[] = [
-  { id: 'lights', icon: 'lightbulb_fill', tone: 'yellow', average: false },
-  { id: 'plugs', icon: 'power', tone: 'orange', average: false },
-  { id: 'windows', icon: 'square_split_2x2', tone: 'blue', average: false },
-  { id: 'doors', icon: 'square_arrow_right', tone: 'green', average: false },
-  { id: 'garagedoors', icon: 'car_fill', tone: 'green', average: false },
-  { id: 'gates', icon: 'rectangle_split_3x1', tone: 'green', average: false },
-  { id: 'locks', icon: 'lock_open_fill', tone: 'red', average: false },
-  { id: 'airco', icon: 'snow', tone: 'teal', average: false },
-  { id: 'heating', icon: 'flame_fill', tone: 'deeporange', average: false },
-  { id: 'battery', icon: 'battery_25', tone: 'red', average: false },
-  { id: 'alarms', icon: 'exclamationmark_triangle_fill', tone: 'red', average: false },
-  { id: 'temperature', icon: 'thermometer', tone: 'red', average: true },
-  { id: 'humidity', icon: 'drop_fill', tone: 'blue', average: true }
+  { id: 'lights', icon: 'lightbulb_fill', tone: 'yellow' },
+  { id: 'plugs', icon: 'power', tone: 'orange' },
+  { id: 'windows', icon: 'square_split_2x2', tone: 'blue' },
+  { id: 'doors', icon: 'square_arrow_right', tone: 'green' },
+  { id: 'garagedoors', icon: 'car_fill', tone: 'green' },
+  { id: 'gates', icon: 'rectangle_split_3x1', tone: 'green' },
+  { id: 'locks', icon: 'lock_open_fill', tone: 'red' },
+  { id: 'airco', icon: 'snow', tone: 'teal' },
+  { id: 'heating', icon: 'flame_fill', tone: 'deeporange' },
+  { id: 'battery', icon: 'battery_25', tone: 'red' },
+  { id: 'alarms', icon: 'exclamationmark_triangle_fill', tone: 'red' }
 ]
-
-/** How soon a preset chip is kept when the bar is narrow: the lower, the sooner. What needs attention first, the readings last. */
-export const HOUSE_PRIORITY: Record<HouseKind, number> = {
-  alarms: 1,
-  doors: 2,
-  gates: 3,
-  garagedoors: 4,
-  locks: 5,
-  windows: 6,
-  lights: 10,
-  heating: 11,
-  airco: 12,
-  plugs: 13,
-  battery: 14,
-  temperature: 15,
-  humidity: 16
-}
-
-/** What a count of this kind means for the house when it is above zero; the kinds not listed are plain information. */
-export const HOUSE_ATTENTION: Partial<Record<HouseKind, AttentionLevel>> = {
-  alarms: 'alert',
-  windows: 'attention',
-  doors: 'attention',
-  garagedoors: 'attention',
-  gates: 'attention',
-  locks: 'attention',
-  battery: 'attention'
-}
 
 export interface HouseNode {
   name: string
@@ -90,11 +54,7 @@ export interface HouseModel {
 export interface HouseEntry {
   id: string
   kind: HouseKind
-  /** The Item shown and opened when the entry is tapped. */
-  node: HouseNode
   label: string
-  room: string
-  outdoor: boolean
   /** Every Item whose state decides the entry. */
   names: string[]
   /** The Home tab whose card shows the entry, and the key of that card; empty when no card does. */
@@ -109,17 +69,7 @@ const isControlOrStatus = (n: HouseNode): boolean => isChildOf(sem(n), 'Point_Co
 const relates = (n: HouseNode, property: string): boolean => isChildOf(rel(n), property)
 const baseType = (n: HouseNode): string => (n.type ?? '').split(':')[0]
 
-function locationOf(n: HouseNode): HouseNode | undefined {
-  return [...(n.modelPath ?? [])].reverse().find((p) => sem(p).startsWith('Location'))
-}
-
-const roomOf = (n: HouseNode): string => {
-  const loc = locationOf(n)
-  return loc ? loc.label || loc.name : ''
-}
-
-const isOutdoor = (n: HouseNode): boolean => (n.modelPath ?? []).some((p) => sem(p).startsWith('Location_Outdoor'))
-
+/** The points of the equipment and of its sub-equipment, at any depth. */
 function allPoints(equipment: HouseNode): HouseNode[] {
   return [...(equipment.points ?? []), ...(equipment.equipment ?? []).flatMap(allPoints)]
 }
@@ -135,6 +85,10 @@ interface EquipmentRule {
   /** Points relating to the first of these properties that has any decide the equipment. */
   properties: string[]
   types: string[]
+  /** Something that opens: its lock is counted as a lock, never as the door or window being open. */
+  opening?: boolean
+  /** A lock: its door sensor is counted as a door, never as the lock. */
+  lock?: boolean
 }
 
 const EQUIPMENT_RULES: EquipmentRule[] = [
@@ -143,7 +97,8 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
     equipment: ['Equipment_Window'],
     partial: false,
     properties: ['Property_Opening', 'Property_Tilt'],
-    types: OPEN_TYPES
+    types: OPEN_TYPES,
+    opening: true
   },
   {
     kind: 'doors',
@@ -157,17 +112,26 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
     ],
     partial: false,
     properties: ['Property_Opening'],
-    types: OPEN_TYPES
+    types: OPEN_TYPES,
+    opening: true
   },
   {
     kind: 'garagedoors',
     equipment: ['Equipment_Door_GarageDoor'],
     partial: false,
     properties: ['Property_Opening'],
-    types: OPEN_TYPES
+    types: OPEN_TYPES,
+    opening: true
   },
-  { kind: 'gates', equipment: ['Equipment_Door_Gate'], partial: false, properties: ['Property_Opening'], types: OPEN_TYPES },
-  { kind: 'locks', equipment: ['Equipment_Lock'], partial: false, properties: ['Property_Opening'], types: OPEN_TYPES },
+  {
+    kind: 'gates',
+    equipment: ['Equipment_Door_Gate'],
+    partial: false,
+    properties: ['Property_Opening'],
+    types: OPEN_TYPES,
+    opening: true
+  },
+  { kind: 'locks', equipment: ['Equipment_Lock'], partial: false, properties: ['Property_Opening'], types: OPEN_TYPES, lock: true },
   {
     kind: 'plugs',
     equipment: ['Equipment_PowerOutlet'],
@@ -201,16 +165,38 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
 
 const LIGHT_PROPERTIES = ['Property_Light', 'Property_Color', 'Property_Brightness']
 
-/** Equipment that holds a temperature or humidity reading of the air, as opposed to of a boiler or a freezer. */
-const AIR_SENSING_EQUIPMENT = /^Equipment_(Sensor|HVAC_Thermostat|HVAC_AirConditioner|HVAC_RadiatorControl)/
-
 function matchesEquipment(node: HouseNode, rule: EquipmentRule): boolean {
   const value = sem(node)
   return rule.equipment.some((v) => (rule.partial ? isChildOf(value, v) : value === v))
 }
 
-function pick(equipment: HouseNode, properties: string[], types: string[]): HouseNode[] {
-  const points = allPoints(equipment).filter((p) => isPoint(p) && types.includes(baseType(p)))
+const isLock = (n: HouseNode): boolean => isChildOf(sem(n), 'Equipment_Lock')
+
+/**
+ * A contact with the open-state tag. On a lock it is the door sensor of a smart lock: it tells whether the door is open, where the lock
+ * itself is its switch or a point of its lock state.
+ */
+function isOpenStateContact(point: HouseNode): boolean {
+  if (baseType(point) !== 'Contact' || relates(point, 'Property_Opening_LockState')) return false
+  return relates(point, 'Property_Opening_OpenState') || !!isChildOf(sem(point), 'Point_Status_OpenState')
+}
+
+const doorContactsOf = (lock: HouseNode): HouseNode[] => allPoints(lock).filter(isOpenStateContact)
+
+/**
+ * The points of the equipment and its sub-equipment without those of a lock: of its lock state, or of a lock that is part of it, whose
+ * door sensor stays.
+ */
+function pointsButLock(equipment: HouseNode): HouseNode[] {
+  const own = (equipment.points ?? []).filter((p) => !relates(p, 'Property_Opening_LockState'))
+  return [...own, ...(equipment.equipment ?? []).flatMap((e) => (isLock(e) ? doorContactsOf(e) : pointsButLock(e)))]
+}
+
+function pick(equipment: HouseNode, rule: EquipmentRule): HouseNode[] {
+  const { properties, types } = rule
+  const typed = (list: HouseNode[]) => list.filter((p) => isPoint(p) && types.includes(baseType(p)))
+  const all = typed(allPoints(equipment))
+  const points = rule.opening ? typed(pointsButLock(equipment)) : rule.lock ? all.filter((p) => !isOpenStateContact(p)) : all
   for (const property of properties) {
     const hit = points.filter((p) => relates(p, property))
     if (hit.length) return hit
@@ -218,6 +204,8 @@ function pick(equipment: HouseNode, properties: string[], types: string[]): Hous
   // a point that relates to another property, such as a low battery, says nothing about this one
   const free = points.find((p) => !rel(p))
   if (free) return [free]
+  // a door with nothing but its lock says nothing as a door, nor a lock with nothing but its door sensor as a lock
+  if (points.length < all.length) return []
   const itself = equipment.type === 'Group' || types.includes(baseType(equipment))
   return itself ? [equipment] : []
 }
@@ -235,10 +223,7 @@ function makeEntry(kind: HouseKind, anchor: HouseNode, states: HouseNode[]): Hou
     ...cardOf(anchor),
     id: `${kind}:${anchor.name}`,
     kind,
-    node: states[0],
     label: anchor.label || anchor.name,
-    room: roomOf(anchor),
-    outdoor: isOutdoor(anchor),
     names: states.map((s) => s.name)
   }
 }
@@ -263,8 +248,12 @@ export function buildEntries(model: HouseModel): HouseEntry[] {
       // sub-equipment of the same kind belongs to its parent
       if ((e.modelPath ?? []).some((p) => matchesEquipment(p, rule))) continue
       claim(e)
-      const states = pick(e, rule.properties, rule.types)
+      const states = pick(e, rule)
       if (states.length) entries.push(makeEntry(rule.kind, e, states))
+      // the door sensor of a lock that is part of no door or window is a door of its own
+      const inOpening = (e.modelPath ?? []).some((p) => EQUIPMENT_RULES.some((r) => r.opening && matchesEquipment(p, r)))
+      const sensors = rule.lock && !inOpening ? doorContactsOf(e).filter(isPoint) : []
+      if (sensors.length) entries.push(makeEntry('doors', e, sensors))
     }
   }
 
@@ -302,13 +291,6 @@ export function buildEntries(model: HouseModel): HouseEntry[] {
   for (const p of universe) {
     if (relates(p, 'Property_LowBattery')) entries.push(makeEntry('battery', p, [p]))
     if (isChildOf(sem(p), 'Point_Alarm')) entries.push(makeEntry('alarms', p, [p]))
-    if (isChildOf(sem(p), 'Point_Measurement')) {
-      const kind = relates(p, 'Property_Temperature') ? 'temperature' : relates(p, 'Property_Humidity') ? 'humidity' : null
-      if (!kind || !locationOf(p) || isOutdoor(p)) continue
-      const owners = (p.modelPath ?? []).filter((m) => sem(m).startsWith('Equipment'))
-      if (owners.length && !owners.some((m) => AIR_SENSING_EQUIPMENT.test(sem(m)))) continue
-      entries.push(makeEntry(kind, p, [p]))
-    }
   }
 
   return entries
@@ -316,7 +298,7 @@ export function buildEntries(model: HouseModel): HouseEntry[] {
 
 /** Whether a state counts for the kind: lit, powered, open, unlocked, low or raised. */
 export function isActive(kind: HouseKind, state: string | undefined): boolean {
-  if (state === undefined || isUnknown(state)) return false
+  if (state === undefined) return false
   switch (kind) {
     case 'lights':
     case 'plugs':
@@ -325,80 +307,24 @@ export function isActive(kind: HouseKind, state: string | undefined): boolean {
       return isLightOn(state)
     case 'locks':
       return isOnOrOpen(state) || state === 'UNLOCKED'
+    case 'battery':
+      // a low battery Item of type Number reads 1 when low
+      return isOnOrOpen(state) || Number.parseFloat(state) > 0
     default:
       return isOnOrOpen(state)
   }
 }
 
-export type TemperatureUnit = '°C' | '°F'
-
-/** A temperature state in the given unit, whatever its own; a number without a unit is taken as it is. Unreadable or foreign units give null. */
-export function temperatureOf(state: string | undefined, unit: TemperatureUnit = '°C'): number | null {
-  const q = parseQuantity(state)
-  if (!q) return null
-  if (q.unit === '' || q.unit === unit) return q.value
-  let celsius: number
-  if (q.unit === '°C') celsius = q.value
-  else if (q.unit === '°F') celsius = ((q.value - 32) * 5) / 9
-  else if (q.unit === 'K') celsius = q.value - 273.15
-  else return null
-  return unit === '°F' ? (celsius * 9) / 5 + 32 : celsius
-}
-
-/** A humidity state as a percentage; unreadable or foreign units give null. */
-export function percentOf(state: string | undefined): number | null {
-  const q = parseQuantity(state)
-  if (!q || (q.unit !== '' && q.unit !== '%')) return null
-  return q.value
-}
-
-function mean(values: number[], decimals: number): number | null {
-  if (!values.length) return null
-  const f = 10 ** decimals
-  return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * f) / f
-}
-
 export interface HouseSummary {
-  /** Entries that exist per kind, with or without a state. */
-  entries: Record<HouseKind, HouseEntry[]>
-  /** Entries per kind that count now; the readings for temperature and humidity. */
+  /** Entries per kind that count now. */
   active: Record<HouseKind, HouseEntry[]>
-  temperature: number | null
-  humidity: number | null
 }
 
-const emptyKinds = (): Record<HouseKind, HouseEntry[]> =>
-  Object.fromEntries(HOUSE_KINDS.map((k) => [k.id, [] as HouseEntry[]])) as Record<HouseKind, HouseEntry[]>
-
-/** What counts now and the averages of the house, the temperature in the unit of the site. */
-export function summarize(
-  entries: HouseEntry[],
-  stateOf: (name: string) => string | undefined,
-  temperatureUnit: TemperatureUnit = '°C'
-): HouseSummary {
-  const all = emptyKinds()
-  const active = emptyKinds()
-  const temperatures: number[] = []
-  const humidities: number[] = []
-  for (const entry of entries) {
-    all[entry.kind].push(entry)
-    if (entry.kind === 'temperature') {
-      const value = temperatureOf(stateOf(entry.names[0]), temperatureUnit)
-      if (value !== null) {
-        temperatures.push(value)
-        active.temperature.push(entry)
-      }
-    } else if (entry.kind === 'humidity') {
-      const value = percentOf(stateOf(entry.names[0]))
-      if (value !== null) {
-        humidities.push(value)
-        active.humidity.push(entry)
-      }
-    } else if (entry.names.some((n) => isActive(entry.kind, stateOf(n)))) {
-      active[entry.kind].push(entry)
-    }
-  }
-  return { entries: all, active, temperature: mean(temperatures, 1), humidity: mean(humidities, 0) }
+/** What counts now in the house. */
+export function summarize(entries: readonly HouseEntry[], stateOf: (name: string) => string | undefined): HouseSummary {
+  const active = Object.fromEntries(HOUSE_KINDS.map((k) => [k.id, [] as HouseEntry[]])) as Record<HouseKind, HouseEntry[]>
+  for (const entry of entries) if (entry.names.some((n) => isActive(entry.kind, stateOf(n)))) active[entry.kind].push(entry)
+  return { active }
 }
 
 /** The Home card that shows most of the entries, or null when none has one. */
