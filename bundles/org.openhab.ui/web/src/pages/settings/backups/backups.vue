@@ -7,7 +7,8 @@
     <f7-block class="block-narrow">
       <f7-col>
         <f7-block-footer class="padding-horizontal">
-          A backup contains the configuration and user data of openHAB. It can be restored with the restore script of openHAB.
+          A backup contains the <code>conf</code> and <code>userdata</code> folders of openHAB. Data in an external database, such as
+          InfluxDB, is not included. A backup can be restored with the restore script of openHAB.
           <f7-link external target="_blank" :href="`${websiteUrl}/docs/installation/linux.html#backup-and-restore`" text="Learn more" />
           <br />
           <br />

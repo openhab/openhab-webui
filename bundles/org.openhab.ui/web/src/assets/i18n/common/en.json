@@ -83,7 +83,7 @@
   "settings.persistence.title": "Persistence",
   "settings.persistence.footer": "How to keep data for future use",
   "settings.backups.title": "Backups",
-  "settings.backups.footer": "Save your configuration and data",
+  "settings.backups.footer": "Save your configuration",
   "settings.pages.title": "Pages",
   "settings.pages.footer": "Design displays for user interaction",
   "settings.sitemaps.title": "Sitemaps",
