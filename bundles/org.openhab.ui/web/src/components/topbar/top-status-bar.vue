@@ -73,7 +73,14 @@ import { useBreakpoints } from '@/js/composables/useBreakpoints'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 import { useModelStore } from '@/js/stores/useModelStore'
 import { useStatesStore } from '@/js/stores/useStatesStore'
-import { bestCard, buildEntries, HOUSE_KINDS, summarize, type HomeCard } from '@/js/topbar/house-status'
+import { bestCard, buildEntries, HOUSE_KINDS, summarize, type HomeCard, type HouseKindInfo } from '@/js/topbar/house-status'
+
+// --- Types ---
+interface Chip extends HouseKindInfo {
+  count: number
+  text: string
+  card: HomeCard | null
+}
 
 // --- Defines ---
 const props = defineProps<{
@@ -94,6 +101,9 @@ const left = ref(0)
 const width = ref(0)
 /** Whether the navbar is a large one that has not collapsed; null until it has been measured. */
 const large = ref<boolean | null>(null)
+/** Whether the page of the bar is the one that shows. The router keeps it mounted behind the next page. */
+const current = ref(true)
+let page: Element | null = null
 let resizes: ResizeObserver | null = null
 let changes: MutationObserver | null = null
 
@@ -112,8 +122,10 @@ const entries = computed(() =>
     : []
 )
 
-const chips = computed(() => {
+const chips = computed<Chip[]>((previous) => {
   if (!placed.value) return []
+  // reading a state puts the Item on the list of the page that shows
+  if (!current.value) return previous ?? []
   const { active } = summarize(entries.value, (name) => states.trackedItems[name].state)
   return HOUSE_KINDS.filter(({ id }) => active[id].length).map((kind) => {
     const count = active[kind.id].length
@@ -128,6 +140,9 @@ const chips = computed(() => {
 
 // --- Lifecycle hooks ---
 onMounted(() => {
+  page = root.value?.closest('.page') ?? null
+  page?.addEventListener('page:beforeout', onPage)
+  page?.addEventListener('page:afterin', onPage)
   const right = root.value?.parentElement
   const inner = root.value?.closest('.navbar-inner')
   const navbar = root.value?.closest('.navbar')
@@ -143,11 +158,17 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  page?.removeEventListener('page:beforeout', onPage)
+  page?.removeEventListener('page:afterin', onPage)
   resizes?.disconnect()
   changes?.disconnect()
 })
 
 // --- Methods ---
+function onPage(event: Event) {
+  current.value = event.type === 'page:afterin'
+}
+
 function measure() {
   const right = root.value?.parentElement
   const inner = root.value?.closest('.navbar-inner')
