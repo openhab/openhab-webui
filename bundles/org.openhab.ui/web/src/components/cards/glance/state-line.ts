@@ -28,12 +28,12 @@ export function binary(state: string): boolean | null {
 export function countLine(kind: string | undefined, readings: (boolean | null)[]): StateLine | null {
   const total = readings.length
   const n = readings.filter((r) => r === true).length
-  const complete = !readings.includes(null)
-  if (!kind || !total || (n === 0 && !complete)) return null
+  const unknown = readings.filter((r) => r === null).length
+  if (!kind || !total || (n === 0 && unknown)) return null
 
   let form = 'some'
   if (total === 1) form = n ? 'yes' : 'no'
   else if (n === 0) form = 'none'
-  else if (!complete) form = 'atLeast'
-  return { key: `${kind}.${form}`, params: { n, total } }
+  else if (unknown) form = 'partly'
+  return { key: `${kind}.${form}`, params: { n, total, unknown } }
 }

@@ -109,7 +109,7 @@ A card with a `glance` or `header` slot does not have this line.
 
 Equipment without such a point is read from its own state.
 A Switch that moves a door or a window covering is not read, because it does not tell the position.
-If a state is missing, the card says "2 on" without a total, or nothing at all when no device is known to be on.
+If a state is missing, the card says so, for example "2 of 5 on, 1 unknown", or nothing at all when no device is known to be on.
 For a lamp, one type of Item can make up for another, for example a brightness of 0 for a color without a state.
 
 <!-- If applicable describe how properties are forwarded to a underlying component from Framework7, ECharts, etc.:

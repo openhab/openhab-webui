@@ -34,7 +34,13 @@ describe('the line of an equipment card', () => {
   it('says nothing before the states are there, and never "All off" with a state missing', () => {
     expect(line(lamps, {})).toBeNull()
     expect(line(lamps, { A_Light: 'OFF', B_Light: 'OFF', C_Light: 'UNDEF' })).toBeNull()
-    expect(line(lamps, { A_Light: 'ON', B_Light: 'OFF', C_Light: 'NULL' })).toBe('1 on')
+    expect(line(lamps, { A_Light: 'ON', B_Light: 'OFF', C_Light: 'NULL' })).toBe('1 of 3 on, 1 unknown')
+  })
+
+  it('tells how many devices it cannot read', () => {
+    const untagged = (name: string) => device(name, 'Equipment_HVAC', [point(`${name}_Switch`, 'Switch', 'Point_Control')])
+    const fan = device('Fan', 'Equipment_HVAC', [], [], 'Dimmer')
+    expect(line([fan, untagged('A'), untagged('B')], { Fan: '40', A_Switch: 'ON', B_Switch: 'ON' })).toBe('1 of 3 on, 2 unknown')
   })
 
   it('says nothing for a class without such a state, or without equipment', () => {
@@ -44,7 +50,7 @@ describe('the line of an equipment card', () => {
 
   it('has a text for every form', () => {
     for (const kind of ['on', 'open', 'unlocked'])
-      for (const form of ['some', 'atLeast', 'none', 'yes', 'no']) expect(en).toHaveProperty([`home.cards.state.${kind}.${form}`])
+      for (const form of ['some', 'partly', 'none', 'yes', 'no']) expect(en).toHaveProperty([`home.cards.state.${kind}.${form}`])
   })
 
   describe('lights', () => {
@@ -135,7 +141,7 @@ describe('the line of an equipment card', () => {
       const wicket = openable('Wicket', 'Equipment_Door', contact('Wicket_C'))
       const outer = device('G', 'Equipment_Door', [position('G_Relay', 'Switch')], [wicket])
       expect(line([outer, wicket], { G_Relay: 'OFF', Wicket_C: 'CLOSED' })).toBeNull()
-      expect(line([outer, wicket], { G_Relay: 'OFF', Wicket_C: 'OPEN' })).toBe('1 open')
+      expect(line([outer, wicket], { G_Relay: 'OFF', Wicket_C: 'OPEN' })).toBe('1 of 2 open, 1 unknown')
     })
 
     it('reads a group of contacts that has a state of its own', () => {

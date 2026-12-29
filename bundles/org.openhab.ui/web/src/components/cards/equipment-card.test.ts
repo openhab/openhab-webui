@@ -29,10 +29,10 @@ describe('equipment-card', () => {
 
   it('says the state and follows it', async () => {
     const { card, states } = mountCard()
-    expect(card.get('.state-line').text()).toBe('home.cards.state.on.some {"n":1,"total":2}')
+    expect(card.get('.state-line').text()).toBe('home.cards.state.on.some {"n":1,"total":2,"unknown":0}')
     states.A_Light = { state: 'OFF' }
     await nextTick()
-    expect(card.get('.state-line').text()).toBe('home.cards.state.on.none {"n":0,"total":2}')
+    expect(card.get('.state-line').text()).toBe('home.cards.state.on.none {"n":0,"total":2,"unknown":0}')
     states.B_Light = { state: 'NULL' }
     await nextTick()
     expect(card.find('.state-line').exists()).toBe(false)
