@@ -63,7 +63,7 @@ function house() {
 const states = (map: Record<string, string>) => (name: string) => map[name]
 
 describe('isActive', () => {
-  it('reads each kind like the room badges do', () => {
+  it('reads the states of each kind', () => {
     expect(isActive('lights', 'ON')).toBe(true)
     expect(isActive('lights', '40')).toBe(true)
     expect(isActive('lights', '0')).toBe(false)
@@ -72,10 +72,17 @@ describe('isActive', () => {
     expect(isActive('windows', 'OPEN')).toBe(true)
     expect(isActive('windows', 'CLOSED')).toBe(false)
     expect(isActive('locks', 'UNLOCKED')).toBe(true)
+    expect(isActive('locks', 'OPEN')).toBe(true)
+    expect(isActive('locks', 'LOCKED')).toBe(false)
     expect(isActive('battery', 'ON')).toBe(true)
     expect(isActive('battery', '1')).toBe(true)
     expect(isActive('battery', '0')).toBe(false)
     expect(isActive('battery', 'OFF')).toBe(false)
+  })
+
+  it('does not take ON for unlocked, as it is locked for many locks', () => {
+    expect(isActive('locks', 'ON')).toBe(false)
+    expect(isActive('locks', 'OFF')).toBe(false)
   })
 
   it('ignores states that are not known yet', () => {
@@ -143,7 +150,7 @@ describe('what decides an entry', () => {
       .filter((e) => e.kind === kind)
       .map((e) => e.names)
 
-  it('counts the lock of a door as a lock, never as the door: a lock that is part of the door, or a point of its lock state', () => {
+  it('never counts the lock of a door as the door, and a lock with only a switch not at all', () => {
     const model = room((_living, equip) => {
       const door = equip('Door', 'Equipment_Door')
       point(door, 'D_contact', 'Point_Status', 'Contact', 'Property_Opening_OpenState')
@@ -156,16 +163,18 @@ describe('what decides an entry', () => {
       point(equip('Shed', 'Equipment_Door'), 'Shed_bolt', 'Point_Status', 'Switch', 'Property_Opening_LockState')
     })
     expect(namesOf(model, 'doors')).toEqual([['D_contact'], ['S_contact']])
-    expect(namesOf(model, 'locks')).toEqual([['K_lock']])
-    const s = summarize(
-      buildEntries(model),
-      states({ D_contact: 'CLOSED', K_lock: 'ON', S_contact: 'CLOSED', S_bolt: 'ON', Shed_bolt: 'ON' })
-    )
-    expect(s.active.doors).toHaveLength(0)
-    expect(s.active.locks).toHaveLength(1)
+    expect(namesOf(model, 'locks')).toEqual([])
+    for (const lock of ['ON', 'OFF']) {
+      const s = summarize(
+        buildEntries(model),
+        states({ D_contact: 'CLOSED', K_lock: lock, S_contact: 'CLOSED', S_bolt: lock, Shed_bolt: lock })
+      )
+      expect(s.active.doors).toHaveLength(0)
+      expect(s.active.locks).toHaveLength(0)
+    }
   })
 
-  it('counts the door sensor of a lock as a door: only its own switch or a point of its lock state is the lock', () => {
+  it('counts the door sensor of a lock as a door, never as the lock', () => {
     const model = room((_living, equip) => {
       const door = equip('Door', 'Equipment_Door')
       const lock = equip('Lock', 'Equipment_Lock', 'Group', door)
@@ -177,14 +186,74 @@ describe('what decides an entry', () => {
       point(smart, 'S_sensor', 'Point_Status_OpenState', 'Contact')
     })
     expect(namesOf(model, 'doors')).toEqual([['K_sensor'], ['S_sensor']])
-    expect(namesOf(model, 'locks')).toEqual([['K_lock'], ['S_bolt']])
+    expect(namesOf(model, 'locks')).toEqual([['S_bolt']])
     const entries = buildEntries(model)
     const open = summarize(entries, states({ K_lock: 'OFF', K_sensor: 'OPEN', S_bolt: 'CLOSED', S_sensor: 'OPEN' }))
     expect(open.active.doors.map((e) => e.names)).toEqual([['K_sensor'], ['S_sensor']])
     expect(open.active.locks).toHaveLength(0)
     const unlocked = summarize(entries, states({ K_lock: 'ON', K_sensor: 'CLOSED', S_bolt: 'OPEN', S_sensor: 'CLOSED' }))
     expect(unlocked.active.doors).toHaveLength(0)
-    expect(unlocked.active.locks.map((e) => e.names)).toEqual([['K_lock'], ['S_bolt']])
+    expect(unlocked.active.locks.map((e) => e.names)).toEqual([['S_bolt']])
+  })
+
+  it.each(['Property_Opening_LockState', 'Property_Opening', undefined])('reads the text state of a lock relating to %s', (relatesTo) => {
+    const model = room((_living, equip) => {
+      const lock = equip('Lock', 'Equipment_Lock')
+      point(lock, 'K_user', 'Point_Status', 'String', relatesTo ? 'Property_Info' : undefined)
+      point(lock, 'K_state', 'Point_Status', 'String', relatesTo)
+    })
+    const locks = (state: string) => summarize(buildEntries(model), states({ K_user: 'ON', K_state: state })).active.locks.length
+    expect(['UNLOCKED', 'OPEN', 'LOCKED', 'ON', 'NULL'].map(locks)).toEqual([1, 1, 0, 0, 0])
+  })
+
+  it.each([
+    ['Contact', 'Property_Opening_LockState', 'OPEN', 'CLOSED'],
+    ['Contact', 'Property_Opening', 'OPEN', 'CLOSED'],
+    ['String', 'Property_Opening_LockState', 'UNLOCKED', 'LOCKED'],
+    ['String', 'Property_Opening', 'UNLOCKED', 'LOCKED']
+  ])('lets a %s relating to %s decide for a lock that has a switch as well', (type, relatesTo, unlocked, locked) => {
+    const model = room((_living, equip) => {
+      const lock = equip('Lock', 'Equipment_Lock')
+      point(lock, 'K_switch', 'Point_Control_Switch', 'Switch', 'Property_Opening_LockState')
+      point(lock, 'K_state', 'Point_Status', type, relatesTo)
+    })
+    expect(namesOf(model, 'locks')).toEqual([['K_state']])
+    const locks = (map: Record<string, string>) => summarize(buildEntries(model), states(map)).active.locks.length
+    expect(locks({ K_switch: 'ON', K_state: locked })).toBe(0)
+    expect(locks({ K_switch: 'OFF', K_state: unlocked })).toBe(1)
+  })
+
+  it('takes the contact without a tag for the lock, not the switch or the text before it', () => {
+    const model = room((_living, equip) => {
+      const lock = equip('Lock', 'Equipment_Lock')
+      point(lock, 'K_switch', 'Point_Control_Switch', 'Switch')
+      point(lock, 'K_user', 'Point_Status', 'String')
+      point(lock, 'K_bolt', 'Point_Status', 'Contact')
+    })
+    expect(namesOf(model, 'locks')).toEqual([['K_bolt']])
+  })
+
+  it('takes neither a contact without a tag nor a text of the open state for a lock that has a switch', () => {
+    const model = room((_living, equip) => {
+      const lock = equip('Lock', 'Equipment_Lock')
+      point(lock, 'K_switch', 'Point_Control_Switch', 'Switch', 'Property_Opening_LockState')
+      point(lock, 'K_contact', 'Point_Status', 'Contact')
+      point(lock, 'K_text', 'Point_Status', 'String', 'Property_Opening_OpenState')
+    })
+    expect(namesOf(model, 'locks')).toEqual([])
+  })
+
+  it('counts no lock that is a switch itself, or a group of switches', () => {
+    const model = room((_living, equip) => {
+      equip('Bolt', 'Equipment_Lock', 'Switch')
+      equip('Bolts', 'Equipment_Lock')
+      point(equip('Latch', 'Equipment_Lock'), 'Latch_switch', 'Point_Control_Switch', 'Switch')
+    })
+    // the Group may be one of contacts, only its state tells
+    expect(namesOf(model, 'locks')).toEqual([['Bolts']])
+    const locks = (state: string) => summarize(buildEntries(model), () => state).active.locks.map((e) => e.label)
+    expect(locks('ON')).toEqual([])
+    expect(locks('OPEN')).toEqual(['Bolts'])
   })
 
   it('does not let a point of another property decide', () => {
@@ -206,7 +275,7 @@ describe('what decides an entry', () => {
     ['doors', 'Equipment_Door_FrontDoor', 'Contact', 'Property_Opening', 'OPEN'],
     ['garagedoors', 'Equipment_Door_GarageDoor', 'Switch', 'Property_Opening', 'ON'],
     ['gates', 'Equipment_Door_Gate', 'Contact', 'Property_Opening_OpenState', 'OPEN'],
-    ['locks', 'Equipment_Lock', 'Switch', 'Property_Opening_LockState', 'ON'],
+    ['locks', 'Equipment_Lock', 'Contact', 'Property_Opening_LockState', 'OPEN'],
     ['plugs', 'Equipment_PowerOutlet', 'Switch', 'Property_Power', 'ON'],
     ['plugs', 'Equipment_PowerOutlet', 'Switch', 'Property_Enabled', 'ON'],
     ['plugs', 'Equipment_PowerOutlet', 'Switch', 'Property_Light', 'ON'],

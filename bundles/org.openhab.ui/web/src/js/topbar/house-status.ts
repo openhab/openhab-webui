@@ -87,7 +87,7 @@ interface EquipmentRule {
   types: string[]
   /** Something that opens: its lock is counted as a lock, never as the door or window being open. */
   opening?: boolean
-  /** A lock: its door sensor is counted as a door, never as the lock. */
+  /** A lock: its door sensor is counted as a door, never as the lock, and its switch decides nothing. */
   lock?: boolean
 }
 
@@ -131,7 +131,14 @@ const EQUIPMENT_RULES: EquipmentRule[] = [
     types: OPEN_TYPES,
     opening: true
   },
-  { kind: 'locks', equipment: ['Equipment_Lock'], partial: false, properties: ['Property_Opening'], types: OPEN_TYPES, lock: true },
+  {
+    kind: 'locks',
+    equipment: ['Equipment_Lock'],
+    partial: false,
+    properties: ['Property_Opening_LockState', 'Property_Opening'],
+    types: ['Contact', 'String', 'Switch'],
+    lock: true
+  },
   {
     kind: 'plugs',
     equipment: ['Equipment_PowerOutlet'],
@@ -172,16 +179,15 @@ function matchesEquipment(node: HouseNode, rule: EquipmentRule): boolean {
 
 const isLock = (n: HouseNode): boolean => isChildOf(sem(n), 'Equipment_Lock')
 
-/**
- * A contact with the open-state tag. On a lock it is the door sensor of a smart lock: it tells whether the door is open, where the lock
- * itself is its switch or a point of its lock state.
- */
-function isOpenStateContact(point: HouseNode): boolean {
-  if (baseType(point) !== 'Contact' || relates(point, 'Property_Opening_LockState')) return false
+const isSwitch = (n: HouseNode): boolean => baseType(n) === 'Switch'
+
+/** The open-state tag. On a lock it is the door sensor of a smart lock: it tells whether the door is open, not whether it is locked. */
+function isOpenState(point: HouseNode): boolean {
+  if (relates(point, 'Property_Opening_LockState')) return false
   return relates(point, 'Property_Opening_OpenState') || !!isChildOf(sem(point), 'Point_Status_OpenState')
 }
 
-const doorContactsOf = (lock: HouseNode): HouseNode[] => allPoints(lock).filter(isOpenStateContact)
+const doorContactsOf = (lock: HouseNode): HouseNode[] => allPoints(lock).filter((p) => baseType(p) === 'Contact' && isOpenState(p))
 
 /**
  * The points of the equipment and its sub-equipment without those of a lock: of its lock state, or of a lock that is part of it, whose
@@ -196,18 +202,27 @@ function pick(equipment: HouseNode, rule: EquipmentRule): HouseNode[] {
   const { properties, types } = rule
   const typed = (list: HouseNode[]) => list.filter((p) => isPoint(p) && types.includes(baseType(p)))
   const all = typed(allPoints(equipment))
-  const points = rule.opening ? typed(pointsButLock(equipment)) : rule.lock ? all.filter((p) => !isOpenStateContact(p)) : all
+  const points = rule.opening ? typed(pointsButLock(equipment)) : rule.lock ? all.filter((p) => isSwitch(p) || !isOpenState(p)) : all
+  // ON is locked for one lock and unlocked for another
+  const telling = (list: HouseNode[]) => (rule.lock ? list.filter((p) => !isSwitch(p)) : list)
   for (const property of properties) {
-    const hit = points.filter((p) => relates(p, property))
+    const hit = telling(points.filter((p) => relates(p, property)))
     if (hit.length) return hit
   }
+  // next to a switch that is tagged as the lock, a contact without a tag may well be the door sensor
+  if (rule.lock && points.some((p) => properties.some((property) => relates(p, property)))) return []
   // a point that relates to another property, such as a low battery, says nothing about this one
-  const free = points.find((p) => !rel(p))
-  if (free) return [free]
+  const free = points.filter((p) => !rel(p))
+  if (free.length) {
+    if (!rule.lock) return [free[0]]
+    const contact = free.find((p) => baseType(p) === 'Contact')
+    // any of the texts can be the lock state, another one is the name of the last user
+    return contact ? [contact] : telling(free)
+  }
   // a door with nothing but its lock says nothing as a door, nor a lock with nothing but its door sensor as a lock
   if (points.length < all.length) return []
   const itself = equipment.type === 'Group' || types.includes(baseType(equipment))
-  return itself ? [equipment] : []
+  return itself ? telling([equipment]) : []
 }
 
 /** The card of the Home page that lists the anchor: equipment by its class, other Items by the property they relate to. */
@@ -306,7 +321,8 @@ export function isActive(kind: HouseKind, state: string | undefined): boolean {
     case 'heating':
       return isLightOn(state)
     case 'locks':
-      return isOnOrOpen(state) || state === 'UNLOCKED'
+      // not ON: a lock can be a Group of switches
+      return state === 'OPEN' || state === 'UNLOCKED'
     case 'battery':
       // a low battery Item of type Number reads 1 when low
       return isOnOrOpen(state) || Number.parseFloat(state) > 0
