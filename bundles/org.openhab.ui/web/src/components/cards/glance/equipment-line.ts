@@ -7,11 +7,13 @@ type Reading = (state: string, item: GlanceItem) => boolean | null
 interface Kind {
   /** The texts below `home.cards.state.`. */
   text: string
-  /** The Items that tell the state of one device. */
+  /** The Items of one device that have to do with its state, or the device itself when it has none. */
   points: (device: GlanceItem) => GlanceItem[]
+  /** Those of them that really tell it, all by default. */
+  telling?: (points: GlanceItem[], device: GlanceItem) => GlanceItem[]
   read: Reading
-  /** Whether every Item has to be known before a device is said to be off or closed. */
-  strict: boolean
+  /** Whether another kind of Item of the same device can make up for a missing state, such as the brightness of a lamp for its color. */
+  alternatives?: boolean
 }
 
 /** A device of a card with the Items that tell its state. */
@@ -22,9 +24,9 @@ export interface Device {
 
 const isLockState = (point: GlanceItem) => isChildOf(relatesToOf(point), 'Property_Opening_LockState')
 const isContact = (item: GlanceItem) => stateType(item) === 'Contact'
-/** On a lock, a contact for the open state tells about the door and not about the lock. */
-const isDoorSensor = (point: GlanceItem) =>
-  isContact(point) && (relatesToOf(point) === 'Property_Opening_OpenState' || semanticsOf(point) === 'Point_Status_OpenState')
+/** A switch that moves a door or a blind does not tell where it is. */
+const isMover = (item: GlanceItem) =>
+  stateType(item) === 'Switch' && ['Point_Control', 'Equipment'].some((s) => isChildOf(semanticsOf(item), s))
 
 const readLight: Reading = (state) => {
   const hsb = state.split(',')
@@ -44,35 +46,34 @@ const readCovering: Reading = (state, item) => {
   return position === null ? binary(state) : position < 100
 }
 
-const readOpening: Reading = (state, item) => {
-  if (stateType(item) === 'Rollershutter') return readCovering(state, item)
-  // the switch that moves a garage door does not tell where the door is
-  return stateType(item) === 'Switch' && isChildOf(semanticsOf(item), 'Point_Control') ? null : binary(state)
+const readOpening: Reading = (state, item) => (stateType(item) === 'Rollershutter' ? readCovering(state, item) : binary(state))
+
+const readLock: Reading = (state, item) => {
+  if (state === 'UNLOCKED') return true
+  if (state === 'LOCKED') return false
+  // the ON of a Switch means locked for one lock and unlocked for another, and a plain CLOSED can be the door
+  return isLockState(item) && !['ON', 'OFF'].includes(state) ? binary(state) : null
 }
 
-const readLock: Reading = (state) => {
-  // the ON of a Switch means locked for one lock and unlocked for another
-  if (state === 'OPEN' || state === 'UNLOCKED') return true
-  return state === 'CLOSED' || state === 'LOCKED' ? false : null
+function tellingDoor(points: GlanceItem[], device: GlanceItem): GlanceItem[] {
+  // a Rollershutter on a window or another door is usually the shutter in front of it
+  const travels = ['Equipment_Door_GarageDoor', 'Equipment_Door_Gate'].some((s) => isChildOf(semanticsOf(device), s))
+  const positions = points.filter((p) => !isLockState(p) && !isMover(p) && (travels || stateType(p) !== 'Rollershutter'))
+  const contacts = positions.filter(isContact)
+  return contacts.length ? contacts : positions
 }
 
-function doorPoints(device: GlanceItem): GlanceItem[] {
-  const points = openingPoints([device]).filter((p) => !isLockState(p))
-  const contacts = points.filter(isContact)
-  return contacts.length ? contacts : points
-}
-
-function lockPoints(device: GlanceItem): GlanceItem[] {
-  const points = openingPoints([device])
+function tellingLock(points: GlanceItem[]): GlanceItem[] {
   const lockStates = points.filter(isLockState)
-  return lockStates.length ? lockStates : points.filter((p) => !isDoorSensor(p))
+  return lockStates.length ? lockStates : points.filter((p) => !isContact(p))
 }
 
-const LIGHT: Kind = { text: 'on', points: (d) => lightPoints({ equipment: [d], properties: [] }), read: readLight, strict: false }
-const POWER: Kind = { text: 'on', points: (d) => powerPoints([d]), read: readPower, strict: false }
-const DOOR: Kind = { text: 'open', points: doorPoints, read: readOpening, strict: true }
-const COVERING: Kind = { text: 'open', points: (d) => openingPoints([d]), read: readCovering, strict: true }
-const LOCK: Kind = { text: 'unlocked', points: lockPoints, read: readLock, strict: true }
+const LIGHT: Kind = { text: 'on', points: (d) => lightPoints({ equipment: [d], properties: [] }), read: readLight, alternatives: true }
+const POWER: Kind = { text: 'on', points: (d) => powerPoints([d]), read: readPower }
+const openings = (device: GlanceItem) => openingPoints([device])
+const DOOR: Kind = { text: 'open', points: openings, telling: tellingDoor, read: readOpening }
+const COVERING: Kind = { text: 'open', points: openings, telling: (points) => points.filter((p) => !isMover(p)), read: readCovering }
+const LOCK: Kind = { text: 'unlocked', points: openings, telling: tellingLock, read: readLock }
 
 const KINDS: [string, Kind][] = [
   ['Equipment_LightSource', LIGHT],
@@ -110,15 +111,21 @@ export function cardDevices(equipment: GlanceItem[]): Device[] {
     const points = kind.points(withoutOwnDevices(e, listed, equipmentClass))
     // a group of devices that has no point of its own is no device beside them
     if (holdsListed(e, listed) && points.every((p) => p.name === e.name)) return []
-    return [{ kind, points }]
+    return [{ kind, points: kind.telling?.(points, e) ?? points }]
   })
 }
 
+const equipmentOf = (item: GlanceItem) => (isChildOf(semanticsOf(item), 'Equipment') ? item : item.parent)?.name
+
 function readDevice({ kind, points }: Device, stateOf: (name: string) => string): boolean | null {
-  const readings = points.map((p) => kind.read(stateOf(p.name), p))
-  if (readings.includes(true)) return true
-  const known = kind.strict ? readings.length > 0 && !readings.includes(null) : readings.includes(false)
-  return known ? false : null
+  const readings = points.map((point) => ({ point, active: kind.read(stateOf(point.name), point) }))
+  if (readings.some((r) => r.active)) return true
+  const known = readings.filter((r) => r.active === false).map((r) => r.point)
+  // two Items of the same type can be two channels, so one does not tell about the other
+  const hasAlternative = (point: GlanceItem) =>
+    known.some((k) => equipmentOf(k) === equipmentOf(point) && stateType(k) !== stateType(point))
+  const complete = readings.every((r) => r.active === false || (kind.alternatives && hasAlternative(r.point)))
+  return known.length && complete ? false : null
 }
 
 /** How many devices of a card are on, open or unlocked; null when that cannot be said. */

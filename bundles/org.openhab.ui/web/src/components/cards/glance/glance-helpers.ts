@@ -3,6 +3,7 @@ import type * as api from '@/api'
 export interface GlanceItem extends api.EnrichedItem {
   points?: GlanceItem[]
   equipment?: GlanceItem[]
+  parent?: GlanceItem | null
 }
 
 export const semanticsOf = (item: GlanceItem) => item.metadata?.semantics?.value as string | undefined

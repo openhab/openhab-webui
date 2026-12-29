@@ -9,8 +9,17 @@ function item(name: string, itemType: string, semantics: string, config: object,
 export const point = (name: string, type: string, semantics: string, relatesTo?: string): GlanceItem =>
   item(name, type, semantics, relatesTo ? { relatesTo } : {}, {})
 
-export const device = (name: string, semantics: string, points: GlanceItem[] = [], equipment: GlanceItem[] = [], type = 'Group') =>
-  item(name, type, semantics, {}, { points, equipment })
+export function device(
+  name: string,
+  semantics: string,
+  points: GlanceItem[] = [],
+  equipment: GlanceItem[] = [],
+  type = 'Group'
+): GlanceItem {
+  const own = item(name, type, semantics, {}, { equipment })
+  own.points = points.map((p) => ({ ...p, parent: own }))
+  return own
+}
 
 export const lamp = (name: string, equipment: GlanceItem[] = []): GlanceItem =>
   device(name, 'Equipment_LightSource_Lightbulb', [point(`${name}_Light`, 'Switch', 'Point_Control_Switch', 'Property_Light')], equipment)
