@@ -41,7 +41,8 @@ describe('equipment-card', () => {
   it.each([
     ['the card hides it', mountCard.bind(null, { disableState: true })],
     ['the tab hides it', mountCard.bind(null, {}, {}, { disableState: true })],
-    ['the card has a glance slot', mountCard.bind(null, {}, { glance: [{ component: 'Label', config: {} }] })]
+    ['the card has a glance slot', mountCard.bind(null, {}, { glance: [{ component: 'Label', config: {} }] })],
+    ['the card has a header slot', mountCard.bind(null, {}, { header: [{ component: 'Label', config: {} }] })]
   ])('reads no state when %s', (_, mounted) => {
     const { card, read } = mounted()
     expect(card.find('.state-line').exists()).toBe(false)

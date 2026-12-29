@@ -56,7 +56,8 @@ export default {
   },
   computed: {
     devices() {
-      return this.config.disableState || this.tabContext?.disableState ? [] : cardDevices(this.element?.equipment ?? [])
+      if (this.config.disableState || this.tabContext?.disableState || 'header' in this.slots) return []
+      return cardDevices(this.element?.equipment ?? [])
     },
     stateLine() {
       return equipmentLine(this.devices, (name) => this.context.store[name].state)
