@@ -80,8 +80,35 @@ A card showing model items belonging to a certain equipment class
 </PropGroup>
 </div>
 
+### Card at-a-glance state
+<div class="props">
+<PropGroup name="glance" label="Card at-a-glance state">
+<PropBlock type="BOOLEAN" name="disableState" label="Hide state">
+  <PropDescription>
+    Do not show how many devices are on, open or unlocked, and do not track their Items for it.
+  </PropDescription>
+</PropBlock>
+</PropGroup>
+</div>
+
 
 <!-- GENERATED /props -->
+
+### State
+
+Below its title the card says how many of its devices are on, open or unlocked, for example "2 of 12 on" or "All closed".
+A `glance` slot replaces this line.
+
+| Equipment | Items that tell the state |
+|-----------|---------------------------|
+| LightSource | Points related to Light, Brightness or Color, or else the first control, a switch before others |
+| Window, Door | Points related to Opening, except LockState; if there is a Contact, only Contacts |
+| WindowCovering | Points related to Opening; closed only at 100 % |
+| Lock | Points related to LockState, or else to Opening, with a state OPEN, CLOSED, LOCKED or UNLOCKED |
+| HVAC, Display, Screen, Receiver, Speaker, MediaPlayer, VoiceAssistant | Status and Control points related to Power |
+
+Equipment without such a point is read from its own state.
+If a state is missing, the card says "2 on" without a total, or nothing at all when no device is known to be on.
 
 <!-- If applicable describe how properties are forwarded to a underlying component from Framework7, ECharts, etc.:
 ### Inherited Properties

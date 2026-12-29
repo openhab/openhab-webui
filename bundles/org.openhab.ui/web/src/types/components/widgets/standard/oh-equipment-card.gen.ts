@@ -14,6 +14,7 @@ export interface Config {
   backgroundColor?: BackgroundColor
   backgroundImage?: string
   invertText?: boolean
+  disableState?: boolean
 }
 export interface Component {
   component: 'oh-equipment-card'
