@@ -171,7 +171,7 @@ const periodVisible = computed(() => {
 
 const fixedPeriodLabel = computed(() => {
   if (!startTime.value) return ''
-  const chartType = props.context.component.config.chartType as ChartType
+  const chartType = config.value.chartType
   try {
     switch (chartType) {
       case ChartType.day:

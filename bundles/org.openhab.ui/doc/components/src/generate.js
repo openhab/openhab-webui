@@ -10,7 +10,12 @@ import * as MapWidgets from '../../../web/src/assets/definitions/widgets/map/ind
 import * as TabsWidgets from '../../../web/src/assets/definitions/widgets/tabs/index.ts'
 import { OhChartPageDefinition } from '../../../web/src/assets/definitions/widgets/chart/page.ts'
 import ChartWidgetsDefinitions from '../../../web/src/assets/definitions/widgets/chart/index.ts'
-import { OhLocationCardParameters, OhEquipmentCardParameters, OhPropertyCardParameters } from '../../../web/src/assets/definitions/widgets/home/index.ts'
+import {
+  OhHomePageDefinition,
+  OhLocationCardParameters,
+  OhEquipmentCardParameters,
+  OhPropertyCardParameters
+} from '../../../web/src/assets/definitions/widgets/home/index.ts'
 
 const widgetLibraries = {
   SystemWidgets,
@@ -26,6 +31,7 @@ const widgetLibraries = {
     ...ChartWidgetsDefinitions
   },
   HomePageWidgets: {
+    OhHomePageDefinition,
     OhLocationCardParameters,
     OhEquipmentCardParameters,
     OhPropertyCardParameters

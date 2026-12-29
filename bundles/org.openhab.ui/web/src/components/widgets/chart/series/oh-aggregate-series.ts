@@ -13,6 +13,17 @@ import { chartTypeLongerThanAYear, mapChartTypeToYears } from '@/components/widg
 dayjs.extend(IsoWeek)
 dayjs.extend(Weekday)
 
+const EncodeSettings = {
+  1: {
+    false: { x: 0, y: 1 },
+    true: { x: 1, y: 0 }
+  },
+  2: {
+    false: { x: 0, y: 1, value: 2 },
+    true: { x: 1, y: 0, value: 2 }
+  }
+}
+
 export function dimensionFromDate(
   chartType: ChartType,
   startTime: Dayjs,
@@ -184,25 +195,22 @@ const aggregateSeries: SeriesComponent = {
     console.debug('oh-aggregate-series: groups', groups)
 
     const formatter = new Intl.NumberFormat('en', { useGrouping: false, maximumFractionDigits: 3 })
+
+    series.encode = EncodeSettings[series.dimension2 ? '2' : '1'][series.transpose ? 'true' : 'false']
+
     const data = groups
       .map((arr, idx, groups) => {
         const aggregationFunction = series.aggregationFunction || AggregationFunction.average
         let value: number = aggregate(aggregationFunction, arr, idx, groups)
         if (value.toFixed) value = parseFloat(value.toFixed(3))
         if (dimension2) {
-          const axisX = series.transpose ? dimension2 : dimension1
-          const axisY = series.transpose ? dimension1 : dimension2
           return [
-            dimensionFromDate(chartType, startTime, endTime, arr[0], axisX),
-            dimensionFromDate(chartType, startTime, endTime, arr[0], axisY, true),
+            dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1, series.transpose),
+            dimensionFromDate(chartType, startTime, endTime, arr[0], dimension2, !series.transpose),
             formatter.format(value)
           ]
         } else {
-          if (series.transpose) {
-            return [formatter.format(value), dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1, true)]
-          } else {
-            return [dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1), formatter.format(value)]
-          }
+          return [dimensionFromDate(chartType, startTime, endTime, arr[0], dimension1, series.transpose), formatter.format(value)]
         }
       })
       .filter((_d, idx) => !groups[idx][0].isBefore(startTime))
@@ -217,8 +225,7 @@ const aggregateSeries: SeriesComponent = {
     }
 
     if (series.item) {
-      // the 5th segment flags whether transposed 1-dimension series, so oh-chart-tooltip knows whether category and value are swapped
-      series.id = `oh-aggregate-series#${series.item}#${itemSeries?.unit ?? ''}#${f7.utils.id()}${series.transpose && !dimension2 ? '#transpose' : ''}`
+      series.id = `oh-aggregate-series#${series.item}#${itemSeries?.unit ?? ''}#${f7.utils.id()}`
     }
 
     series.data = data

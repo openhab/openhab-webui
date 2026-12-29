@@ -1,14 +1,19 @@
 <template>
   <f7-page @page:afterin="onPageAfterIn" @page:beforeout="onPageBeforeOut">
     <f7-navbar>
-      <oh-nav-content title="Items" back-link="Settings" back-link-url="/settings/" :f7router>
-        <template #right>
-          <f7-link
-            icon-md="material:done_all"
-            @click="selection.toggleSelectionMode"
-            :text="!theme.md ? (selection.selectionMode ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        title="Items"
+        back-link="Settings"
+        back-link-url="/settings/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: selection.selectionMode ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => selection.toggleSelectionMode()
+          }
+        ]" />
       <f7-subnavbar v-show="initSearchbar" :inner="false">
         <!-- Only render searchbar, if page is ready. Otherwise searchbar is broken after changes to the Items list. -->
         <oh-searchbar
@@ -30,6 +35,14 @@
         :copy-count="selection.selected.size"
         @copy="copySelected" />
     </f7-toolbar>
+
+    <f7-list-index
+      v-if="ready && items.length > 0"
+      v-show="!$device.desktop && indexLetters.length > 1"
+      :indexes="indexLetters"
+      :scroll-list="false"
+      :label="true"
+      @listindex:select="onIndexSelect" />
 
     <f7-block class="block-narrow margin-top-half">
       <f7-col>
@@ -298,6 +311,9 @@ export default {
   computed: {
     selectedDeletable() {
       return new Set(this.items.filter((item) => this.selection.selected.has(item.name) && item.editable).map((item) => item.name))
+    },
+    indexLetters() {
+      return [...new Set(this.search.filteredResults.map((result) => this.indexKey(result.item)))]
     }
   },
   methods: {
@@ -368,6 +384,23 @@ export default {
     stopEventSource() {
       this.$oh.sse.close(this.eventSource)
       this.eventSource = null
+    },
+    indexKey(item) {
+      // same key as the sort order in load(): label, else name
+      return (item.label || item.name).charAt(0).toLocaleUpperCase()
+    },
+    onIndexSelect(letter) {
+      const f7VirtualList = this.$refs.itemsList?.$el.f7VirtualList
+      if (!f7VirtualList) return
+      const index = f7VirtualList.items.findIndex(({ item }) => this.indexKey(item) === letter)
+      if (index < 0) return
+      // Not f7VirtualList.scrollToItem(): it takes the list position from offsetTop, which is relative to the
+      // surrounding block here, not to the scrolling page content, and so stops about one row short.
+      const scrollEl = f7VirtualList.scrollableParentEl
+      const listTop = f7VirtualList.el.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop
+      let itemTop = 0
+      for (let i = 0; i < index; i++) itemTop += f7VirtualList.heights[i]
+      f7VirtualList.render(true, listTop + itemTop - parseInt(getComputedStyle(scrollEl).paddingTop, 10))
     },
     renderExternal(vl, vlData) {
       this.vlData = vlData

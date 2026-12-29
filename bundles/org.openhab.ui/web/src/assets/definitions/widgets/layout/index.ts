@@ -9,7 +9,6 @@ export const OhLayoutPageDefinition = () =>
   new WidgetDefinition('oh-layout-page', 'Layout Page', 'Root component for responsive and fixed layout pages')
     .paramGroup(pg('appearance', 'Appearance'), [hideNavbarParam(), hideSidebarIconParam(), showFullscreenIconParam()])
     .params([
-      pt('label', 'Label', 'The user-facing page title'),
       po('layoutType', 'Layout Type', 'Choose between a responsive layout and a fixed layout', [
         { value: 'responsive', label: 'Responsive' },
         { value: 'fixed', label: 'Fixed' }

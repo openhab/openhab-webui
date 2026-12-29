@@ -1,14 +1,19 @@
 <template>
   <f7-page @page:afterin="onPageAfterIn" @page:afterout="stopEventSource">
     <f7-navbar>
-      <oh-nav-content title="Inbox" back-link="Things" back-link-url="/settings/things/" :f7router>
-        <template #right>
-          <f7-link
-            icon-md="material:done_all"
-            @click="selection.toggleSelectionMode()"
-            :text="!theme.md ? (selection.selectionMode ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        title="Inbox"
+        back-link="Things"
+        back-link-url="/settings/things/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: selection.selectionMode ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => selection.toggleSelectionMode()
+          }
+        ]" />
       <f7-subnavbar v-show="initSearchbar" :inner="false">
         <f7-searchbar
           v-if="initSearchbar"
@@ -285,7 +290,7 @@ export default {
     }
   },
   methods: {
-    load() {
+    load(onLoaded) {
       this.loading = true
       this.$oh.api.get('/rest/inbox?includeIgnored=true').then((data) => {
         this.inbox = data.sort((a, b) => a.label.localeCompare(b.label))
@@ -293,17 +298,17 @@ export default {
         this.loading = false
         nextTick(() => {
           if (this.$refs.listIndex) this.$refs.listIndex.update()
-          nextTick(() => {
-            if (this.$device.desktop && this.$refs.searchbar) {
-              this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
-            }
-          })
+          if (onLoaded) nextTick(onLoaded)
         })
         this.$oh.api.get('/rest/things?summary=true&staticDataOnly=true').then((things) => {
           this.things = things
           this.ready = true
         })
       })
+    },
+    focusSearchbar() {
+      if (!this.$device.desktop || !this.$refs.searchbar) return
+      this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
     },
     switchGroupOrder(groupBy) {
       this.groupBy = groupBy
@@ -318,7 +323,7 @@ export default {
       })
     },
     onPageAfterIn() {
-      this.load()
+      this.load(() => this.focusSearchbar())
       this.startEventSource()
     },
     startEventSource() {

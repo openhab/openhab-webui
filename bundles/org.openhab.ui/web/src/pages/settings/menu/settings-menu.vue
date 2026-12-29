@@ -1,17 +1,27 @@
 <template>
   <f7-page @page:init="onPageInit" @page:afterin="onPageAfterIn" class="page-settings">
     <f7-navbar large>
-      <oh-nav-content title="Settings" :large="true" back-link-url="/" :f7router>
-        <template #right>
-          <f7-link
-            class="searchbar-enable"
-            data-searchbar=".searchbar-demo"
-            icon-ios="f7:search_strong"
-            icon-aurora="f7:search_strong"
-            icon-md="material:search" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        title="Settings"
+        :large="true"
+        back-link-url="/"
+        :f7router
+        :actions="
+          hostNavbar
+            ? []
+            : [{ id: 'search', label: 'Search', icon: { name: 'f7:search_strong', md: 'material:search' }, run: enableSearch }]
+        " />
+      <!-- An expandable searchbar lives in Main UI's own bar, which is hidden when the app draws the bar -->
+      <f7-subnavbar v-if="hostNavbar" :inner="false">
+        <f7-searchbar
+          class="searchbar-demo"
+          search-container=".search-list"
+          search-in=".item-title"
+          @searchbar:search="expandAll"
+          :disable-button="!theme.aurora" />
+      </f7-subnavbar>
       <f7-searchbar
+        v-else
         class="searchbar-demo"
         expandable
         search-container=".search-list"
@@ -131,7 +141,7 @@
 </style>
 
 <script>
-import { theme } from 'framework7-vue'
+import { f7, theme } from 'framework7-vue'
 import { mapStores, mapWritableState } from 'pinia'
 
 import AddonSection from './addon-section.vue'
@@ -140,6 +150,7 @@ import { getAdminMenuPageSections } from '@/js/admin-menu'
 import { useComponentsStore } from '@/js/stores/useComponentsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
+import { hostTakesOver } from '@/js/host-bridge/bridge'
 
 import * as api from '@/api'
 
@@ -151,7 +162,7 @@ export default {
     f7router: Object
   },
   setup() {
-    return { theme, BREAKPOINTS }
+    return { theme, BREAKPOINTS, hostNavbar: hostTakesOver('navbar') }
   },
   data() {
     return {
@@ -222,6 +233,9 @@ export default {
     }
   },
   methods: {
+    enableSearch() {
+      f7.searchbar.enable('.searchbar-demo')
+    },
     loadMenu() {
       if (!this.apiEndpoints) return
 

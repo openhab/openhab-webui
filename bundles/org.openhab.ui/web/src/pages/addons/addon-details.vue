@@ -200,7 +200,7 @@ import AddonStoreMixin from './addon-store-mixin'
 import AddonStatsLine from '@/components/addons/addon-stats-line.vue'
 import AddonInfoTable from '@/components/addons/addon-info-table.vue'
 import AddonLogo from '@/components/addons/addon-logo.vue'
-import { AddonTitles } from '@/assets/addon-store.ts'
+import { AddonDocPaths, AddonTitles } from '@/assets/addon-store.ts'
 
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
@@ -326,9 +326,8 @@ export default {
     async processDescription() {
       if (this.addon.author === 'openHAB') {
         // assuming the add-on is official (distribution), try to fetch the documentation from GitHub
-        let addonType = this.addon.type
-        if (addonType === 'misc') addonType = 'integration'
-        const docSrcUrl = `${useRuntimeStore().docSrcUrl}/addons/${addonType}/${this.addon.id}`
+        const addonDocPath = AddonDocPaths[this.addon.type] ?? this.addon.type
+        const docSrcUrl = `${useRuntimeStore().docSrcUrl}/addons/${addonDocPath}/${this.addon.id}`
         fetch(docSrcUrl + '/index.md')
           .then(async (readme) => {
             let text = await readme.text()

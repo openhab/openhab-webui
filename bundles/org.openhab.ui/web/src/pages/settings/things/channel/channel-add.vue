@@ -59,6 +59,7 @@ export default {
   props: {
     thing: Object,
     thingType: Object,
+    onAdd: Function,
     f7router: Object,
     f7route: Object
   },
@@ -106,6 +107,10 @@ export default {
         f7.dialog.alert('Please give a label')
         return
       }
+      if (!this.currentChannelType) {
+        f7.dialog.alert('Please select a channel type')
+        return
+      }
       let finalChannel = Object.assign({}, this.channel, {
         uid: this.thing.UID + ':' + this.channel.id,
         channelTypeUID: this.currentChannelType.UID,
@@ -116,8 +121,7 @@ export default {
         defaultTags: [],
         configuration: this.config
       })
-      this.f7route.route.context.finalChannel = finalChannel
-      // this.f7router.emit('complete', finalChannel)
+      this.onAdd?.(finalChannel)
       backFromCurrentRoute(this.f7router)
     }
   }

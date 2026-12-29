@@ -11,7 +11,7 @@
 
   <groupId>org.openhab.ui</groupId>
   <artifactId>org.openhab.ui.reactor</artifactId>
-  <version>5.3.0-SNAPSHOT</version>
+  <version>5.4.0-SNAPSHOT</version>
 
   <packaging>pom</packaging>
 
@@ -71,9 +71,9 @@
     <bnd.version>7.5.0</bnd.version>
     <bouncycastle.version>1.87</bouncycastle.version>
     <eea.version>2.4.0</eea.version>
-    <karaf.version>4.5.0</karaf.version>
-    <karaf.maven.plugin.version>4.5.0</karaf.maven.plugin.version>
-    <ohc.version>5.3.0-SNAPSHOT</ohc.version>
+    <karaf.version>4.5.1</karaf.version>
+    <karaf.maven.plugin.version>4.5.1</karaf.maven.plugin.version>
+    <ohc.version>5.4.0-SNAPSHOT</ohc.version>
     <sat.version>0.18.0</sat.version>
     <spotless.version>3.11.0</spotless.version>
     <spotless.eclipse.version>4.41</spotless.eclipse.version>
@@ -223,15 +223,21 @@ Import-Package: \
             <showDeprecation>true</showDeprecation>
           </configuration>
           <dependencies>
+            <!-- plexus compiler API is required as long as maven-compiler-plugin ships version 2.7.0 -->
+            <dependency>
+              <groupId>org.codehaus.plexus</groupId>
+              <artifactId>plexus-compiler-api</artifactId>
+              <version>2.20.0</version>
+            </dependency>
             <dependency>
               <groupId>org.codehaus.plexus</groupId>
               <artifactId>plexus-compiler-eclipse</artifactId>
-              <version>2.17.0</version>
+              <version>2.20.0</version>
             </dependency>
             <dependency>
               <groupId>org.eclipse.jdt</groupId>
               <artifactId>ecj</artifactId>
-              <version>3.46.100</version>
+              <version>3.47.0</version>
             </dependency>
           </dependencies>
         </plugin>
@@ -239,7 +245,7 @@ Import-Package: \
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-enforcer-plugin</artifactId>
-          <version>3.7.0</version>
+          <version>3.8.0</version>
         </plugin>
 
         <plugin>
@@ -279,13 +285,13 @@ Import-Package: \
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-source-plugin</artifactId>
-          <version>3.4.0</version>
+          <version>3.5.0</version>
         </plugin>
 
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>3.6.1</version>
+          <version>3.7.0</version>
           <configuration>
             <argLine>--add-opens java.base/java.net=ALL-UNNAMED
               --add-opens java.base/java.util=ALL-UNNAMED</argLine>

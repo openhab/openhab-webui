@@ -5,14 +5,9 @@ import { f7, f7ready } from 'framework7-vue'
 import type { CodeEditorType } from '@/assets/definitions/media-types.ts'
 import { isAdminMenuSection, type AdminMenuSection } from '@/js/admin-menu.ts'
 import { NONE_WAKE_WORD } from '@/js/voice/wakeword/wake-words'
+import { hostDarkMode } from '@/js/host-bridge/bridge'
 
 type StoredDarkModeType = 'auto' | 'dark' | 'light'
-
-export interface LogHighlightFilter {
-  text: string
-  color: string
-  active: boolean
-}
 
 type SidebarSubmenuSelections = Partial<Record<AdminMenuSection, string[]>>
 
@@ -94,21 +89,6 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
   const sitemapShowItemName = ref<boolean>(localStorage.getItem('openhab.ui:sitemap.showItemName') === 'true')
 
   const logDockHeight = ref<number | null>(parseInt(localStorage.getItem('openhab.ui:logDock.height') || '') || null)
-  const logViewerTextMode = ref<boolean>(localStorage.getItem('openhab.ui:logviewer.textMode') === 'true')
-  const _storedLogViewerHighlightFilters = localStorage.getItem('openhab.ui:logviewer.logHighlightFilters')
-  const parseLogViewerHighlightFilters = (): LogHighlightFilter[] => {
-    if (!_storedLogViewerHighlightFilters) return []
-    try {
-      return JSON.parse(_storedLogViewerHighlightFilters) as LogHighlightFilter[]
-    } catch {
-      // ignore malformed data
-      return []
-    }
-  }
-  const logViewerHighlightFilters = ref<LogHighlightFilter[]>(parseLogViewerHighlightFilters())
-  const logViewerFilterText = ref<string>(localStorage.getItem('openhab.ui:logviewer.logFilterText') || '')
-  const logViewerShowErrors = ref<boolean>(localStorage.getItem('openhab.ui:logviewer.logShowErrors') === 'true')
-  const logViewerEmbeddedCollapsed = ref<boolean>(localStorage.getItem('openhab.ui:logviewer.embedded.collapsedToolbar') !== 'false')
 
   const dialogEnabled = ref<boolean>(localStorage.getItem('openhab.ui:dialog.enabled') === 'true')
   const dialogIdentifier = ref<string>(localStorage.getItem('openhab.ui:dialog.id') || '')
@@ -142,6 +122,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
       // oxlint-disable-next-line typescript/no-unused-expressions
       darkModeChange.value // darkModeChange to force re-computation
       if (storedDarkMode.value === 'auto') {
+        if (hostDarkMode.value) return hostDarkMode.value
         if (typeof window.OHApp?.preferDarkMode === 'function') {
           return window.OHApp.preferDarkMode() == 'dark' ? 'dark' : 'light'
         }
@@ -168,6 +149,10 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     darkModeChange.value++ // trigger computed darkMode now f7 is ready
     updateClasses()
     f7.on('darkModeChange', () => {
+      darkModeChange.value++
+      updateClasses()
+    })
+    watch(hostDarkMode, () => {
       darkModeChange.value++
       updateClasses()
     })
@@ -277,34 +262,6 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     } else {
       localStorage.setItem('openhab.ui:logDock.height', newValue.toString())
     }
-  })
-
-  watch(logViewerTextMode, (newValue) => {
-    localStorage.setItem('openhab.ui:logviewer.textMode', newValue.toString())
-  })
-
-  watch(
-    logViewerHighlightFilters,
-    (newValue) => {
-      localStorage.setItem('openhab.ui:logviewer.logHighlightFilters', JSON.stringify(newValue))
-    },
-    { deep: true }
-  )
-
-  watch(logViewerFilterText, (newValue) => {
-    if (!newValue) {
-      localStorage.removeItem('openhab.ui:logviewer.logFilterText')
-    } else {
-      localStorage.setItem('openhab.ui:logviewer.logFilterText', newValue)
-    }
-  })
-
-  watch(logViewerShowErrors, (newValue) => {
-    localStorage.setItem('openhab.ui:logviewer.logShowErrors', newValue.toString())
-  })
-
-  watch(logViewerEmbeddedCollapsed, (newValue) => {
-    localStorage.setItem('openhab.ui:logviewer.embedded.collapsedToolbar', newValue.toString())
   })
 
   watch(dialogEnabled, (newValue) => {
@@ -433,11 +390,6 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     modelPickerShowNonSemantic,
     sitemapShowItemName,
     logDockHeight,
-    logViewerTextMode,
-    logViewerHighlightFilters,
-    logViewerFilterText,
-    logViewerShowErrors,
-    logViewerEmbeddedCollapsed,
     dialogEnabled,
     dialogIdentifier,
     dialogListeningItem,

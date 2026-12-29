@@ -91,7 +91,7 @@ function onOpened() {
 }
 
 function onDone() {
-  if (!f7.input.validateInputs(nameRef.value.$el) || !f7.input.validateInputs(cronExpressionRef.value.$el)) {
+  if (!f7.input.validateInputs(nameRef.value?.$el) || !f7.input.validateInputs(cronExpressionRef.value.$el)) {
     f7.dialog.alert('Please review the configuration and correct validation errors')
     return
   }

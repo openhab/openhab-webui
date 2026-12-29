@@ -55,6 +55,7 @@ export default {
       }
       if (!this.context.store[this.config.item]) return null
       const value = this.context.store[this.config.item].state
+      if (!value) return null
       if (value === 'ON') return true
       if (value === 'OFF') return false
       if (value.split(',').length === 3) return value.split(',')[2] !== '0'

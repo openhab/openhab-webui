@@ -407,6 +407,11 @@
   .block.block-strong
     margin-bottom 0
 
+// The app's bar is not transparent like Main UI's own: start the content below it.
+// When the app's bar sits above the web view (navbarHeight 0), this leaves only the safe area.
+.host-navbar .setup-wizard .login-screen-content
+  padding-top calc(var(--f7-navbar-height) + var(--f7-safe-area-top))
+
 .tab-active
   scroll-snap-align start
   overflow-y auto
@@ -435,6 +440,8 @@ import { mapStores, mapWritableState } from 'pinia'
 
 import { useI18n } from 'vue-i18n'
 import { loadLocaleMessages } from '@/js/i18n'
+import { hostTakesOver } from '@/js/host-bridge/bridge'
+import { useHostNavbar } from '@/js/host-bridge/navbar'
 
 import openhabLogo from '@/images/openhab-logo.svg'
 import openhabLogoDark from '@/images/openhab-logo-dark.svg'
@@ -467,6 +474,7 @@ export default {
   setup() {
     const { t, mergeLocaleMessage } = useI18n({ useScope: 'local' })
     loadLocaleMessages('setup-wizard', mergeLocaleMessage)
+    useHostNavbar((vm) => vm.hostBarDescription)
     return { t, theme, mergeLocaleMessage, conceptsImage, rulesImage, uiImage, persistenceImage, semanticsImage }
   },
   data() {
@@ -628,6 +636,27 @@ export default {
     }
   },
   computed: {
+    hostBarDescription() {
+      if (!hostTakesOver('navbar')) return null
+      return {
+        title: this.currentStep && this.currentStep !== 'welcome' ? this.t('setupwizard.' + this.currentStep + '.title') : '',
+        back: this.prev ? { run: () => this.handler(this.prev) } : null,
+        trailing: [
+          // The progress circles in the hidden title open the list of steps, so offer it here.
+          ...(this.currentStep !== 'welcome'
+            ? [
+                {
+                  id: 'steps',
+                  label: this.t('setupwizard.steps'),
+                  icon: { name: 'f7:list_bullet' },
+                  run: () => f7.popover.open('#wizard-steps-popover', '.wizard-progress-title .link')
+                }
+              ]
+            : []),
+          { id: 'skip', label: this.t('setupwizard.skipSetup'), icon: { name: 'f7:xmark', md: 'material:close' }, run: this.skipSetup }
+        ]
+      }
+    },
     logo() {
       return this.uiOptionsStore.darkMode === 'dark' ? openhabLogoDark : openhabLogo
     },

@@ -1,15 +1,24 @@
 import { ref } from 'vue'
+import type { Composer } from 'vue-i18n'
+import { showToast } from '@/js/dialog-promises'
+import { i18n } from '@/js/i18n'
+import { hostInfo } from '@/js/host-bridge/bridge'
 import { getAccessToken } from '@/js/openhab/auth'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import type { AudioMain } from '@/js/voice/audio-main'
 import { wakeWordConfig } from '@/js/voice/wakeword/wake-words'
 
+// How long a tap while offline waits for the connection before it no longer starts the dialog.
+const TAP_SPOT_MS = 15000
+
 /**
  * Composable for managing the voice dialog.
  */
 export function useDialog() {
   const audioMain = ref<AudioMain | null>(null)
+  // A tap while offline connects first, then starts the dialog if it connects before this time.
+  let spotUntil = 0
 
   const uiOptionsStore = useUIOptionsStore()
   const runtimeStore = useRuntimeStore()
@@ -69,7 +78,7 @@ export function useDialog() {
       const ohURL = `${location.protocol}//${location.hostname}${port}`
 
       runtimeStore.voiceState = 'offline'
-      let forceTrigger = dialogTriggerOnConnect
+      spotUntil = dialogTriggerOnConnect ? Infinity : 0
       audioMain.value = new AudioMain(ohURL, getAccessToken, {
         onMessage: (message, level) => {
           if (level === 'error') {
@@ -78,16 +87,24 @@ export function useDialog() {
             console.log(`Voice: ${message}`)
           }
         },
+        onNotice: (notice) => {
+          const message = (i18n.global as Composer).t(`voice.notice.${notice}`)
+          console.log(`Voice: ${message}`)
+          void showToast(message, 5)
+        },
         onRunningChange(io) {
-          if (forceTrigger && io.isRunning()) {
-            forceTrigger = false
-            io.sendSpot()
-          }
+          if (!io.isRunning()) return
+          const spot = Date.now() < spotUntil
+          spotUntil = 0
+          if (spot) io.sendSpot()
         },
         onStateChange: updateState
       })
 
-      if (dialogConnectOnWindowEvent) {
+      // An app that allows audio without a touch in the page lets voice start at once.
+      if (dialogConnectOnWindowEvent && hostInfo()?.autoplay) {
+        initialize()
+      } else if (dialogConnectOnWindowEvent) {
         const events = ['touchend', 'mousedown', 'keydown'] as const
         const startAudio = () => {
           clean()
@@ -109,6 +126,10 @@ export function useDialog() {
       if (audioMain.value.isInitialized()) {
         audioMain.value.sendSpot()
       } else {
+        // with a wake word, the tap only connects and the dialog waits for the wake word
+        if (!wakeWordConfig(uiOptionsStore.dialogWakeWord, uiOptionsStore.dialogWakeWordUrl)) {
+          spotUntil = Math.max(spotUntil, Date.now() + TAP_SPOT_MS)
+        }
         initialize()
       }
     }

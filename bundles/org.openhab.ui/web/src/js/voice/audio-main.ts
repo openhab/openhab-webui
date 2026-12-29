@@ -8,6 +8,7 @@ import {
   type WakeWordWorkerInMessage,
   WakeWordWorkerOutCmd,
   type WakeWordWorkerOutMessage,
+  type VoiceNotice,
   type VoiceState,
   WorkerInCmd,
   WorkerOutCmd,
@@ -37,6 +38,8 @@ const THINKING_MS = 8000
 
 export interface AudioMainEvents {
   onMessage?: (message: string, level?: 'info' | 'error', duration?: number) => (() => void) | void
+  /** Called with what the user needs to know, such as why the dialog doesn't start. */
+  onNotice?: (notice: VoiceNotice) => void
   onRunningChange: (instance: AudioMain) => void
   onSpeakingChange?: (instance: AudioMain) => void
   onListeningChange?: (instance: AudioMain) => void
@@ -61,6 +64,10 @@ export class AudioMain {
   private initialized: boolean = false
   private initializing: Promise<void> | null = null
   private online: boolean = false
+  // a newer connection with the same speaker id took over, see sendSpot
+  private replaced: boolean = false
+  // the tap that took the dialog back also starts it once connected
+  private spotWhenOnline: boolean = false
   // voice audio context
   private audioContext: AudioContext | null = null
   // audio source
@@ -89,6 +96,8 @@ export class AudioMain {
   private readonly handleSuspendOnHidden: () => void
   private resolveSourcePort?: () => void
   private releaseSpeaker?: () => void
+  // another window of this browser has the speaker id, see lockSpeaker
+  private waitingForSpeaker: boolean = false
   private sourceCheckIntervalRef?: ReturnType<typeof setInterval>
 
   constructor(ohUrl: string, accessTokenGetter: () => string | null, events: AudioMainEvents) {
@@ -102,7 +111,10 @@ export class AudioMain {
           .resume()
           .catch((err) => this.events.onMessage?.(`Error resuming audio context: ${err}`, 'error'))
         this.startSourceCheckInterval()
-        this.postToWorker(WorkerInCmd.RESUME)
+        // only a tap takes the dialog back from the connection that replaced this one
+        if (!this.replaced) {
+          this.postToWorker(WorkerInCmd.RESUME)
+        }
       } else {
         this.stopSourceCheckInterval()
         this.getVoiceAudioContext()
@@ -261,6 +273,14 @@ export class AudioMain {
   }
 
   sendSpot() {
+    // a tap takes the dialog back from the connection that replaced this one
+    if (this.replaced) {
+      this.replaced = false
+      // with a wake word, the dialog waits for it as it does after connecting
+      this.spotWhenOnline = !this.wakeWordWorker
+      this.postToWorker(WorkerInCmd.RESUME)
+      return
+    }
     if (this.online && this.audioSource && !this.audioSource.isSuspended()) {
       this.postToWorker(WorkerInCmd.ON_SPOT)
       this.spotTime = Date.now()
@@ -331,26 +351,40 @@ export class AudioMain {
         break
       case WorkerOutCmd.INITIALIZED:
         this.online = true
+        this.replaced = false
+        this.updateWakeWordPaused()
         this.events.onRunningChange?.(this)
         this.events.onMessage?.('Connected', 'info', 2000)
+        if (this.spotWhenOnline) {
+          this.spotWhenOnline = false
+          this.sendSpot()
+        }
         break
       case WorkerOutCmd.OFFLINE:
         const accessToken = this.accessTokenGetter()
         if (accessToken) {
           this.setAuthToken(accessToken)
         }
-        this.events.onMessage?.('Disconnected, trying to reconnect', 'error', 2000)
+        this.replaced = !!data.replaced
+        // a failed connection doesn't start the dialog once it reconnects later
+        this.spotWhenOnline = false
+        if (this.replaced) {
+          this.events.onNotice?.('replaced')
+        } else {
+          this.events.onMessage?.('Disconnected, trying to reconnect', 'error', 2000)
+        }
         this.resolveSourcePort?.()
         this.resolveSourcePort = undefined
         // stop streaming to the server, the wake word detection stays connected
         this.stopWakeWordStream()
+        this.micStreaming = false
         this.streamingNode = null
         this.connectSourceNodes().catch((err) => this.events.onMessage?.(`Failed to stop microphone streaming: ${err}`, 'error'))
         if (this.listening) {
           this.listening = false
           this.events.onListeningChange?.(this)
-          this.updateWakeWordPaused()
         }
+        this.updateWakeWordPaused()
         if (this.online) {
           this.online = false
           this.events.onRunningChange?.(this)
@@ -518,6 +552,9 @@ export class AudioMain {
    * @param wakeWord the wake word that triggers the dialog, in addition to clicks
    */
   async initialize(speakerId: string, listeningItem?: string, locationItem?: string, wakeWord?: WakeWordConfig) {
+    if (this.waitingForSpeaker) {
+      this.events.onNotice?.('inUse')
+    }
     if (!this.initializing) {
       this.initializing = this.start(speakerId, listeningItem, locationItem, wakeWord).catch((error: unknown) => {
         this.releaseSpeaker?.()
@@ -540,10 +577,12 @@ export class AudioMain {
     const name = `openhab.ui:dialog.${speakerId}`
     const { held } = await navigator.locks.query()
     if (held?.some((lock) => lock.name === name)) {
-      this.events.onMessage?.('The dialog runs in another window, waiting for it to close', 'info')
+      this.waitingForSpeaker = true
+      this.events.onNotice?.('inUse')
     }
     await new Promise<void>((resolve) => {
       void navigator.locks.request(name, async () => {
+        this.waitingForSpeaker = false
         resolve()
         await new Promise<void>((release) => (this.releaseSpeaker = release))
       })
@@ -675,7 +714,8 @@ export class AudioMain {
    * @param force send the state to the worker even when it didn't change
    */
   private updateWakeWordPaused(force: boolean = false) {
-    const paused = this.listening || this.isSpeaking()
+    // while replaced, the other connection has the dialog
+    const paused = this.listening || this.isSpeaking() || this.replaced
     if (this.wakeWordWorker && (force || paused !== this.wakeWordPaused)) {
       this.wakeWordWorker.postMessage({ cmd: paused ? WakeWordWorkerInCmd.PAUSE : WakeWordWorkerInCmd.RESUME })
     }

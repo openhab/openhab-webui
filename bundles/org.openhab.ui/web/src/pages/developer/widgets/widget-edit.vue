@@ -27,7 +27,6 @@
       <f7-link @click="redrawWidget"> Redraw<span v-if="$device.desktop">&nbsp;(Ctrl-R)</span> </f7-link>
     </f7-toolbar>
     <f7-block v-if="split === 'horizontal'" :key="blockKey + '-h'" class="widget-editor horizontal">
-      <not-editable-notice v-if="ready && !isEditable" subject="widget" />
       <f7-row resizable>
         <f7-col style="min-width: 20px" class="widget-code">
           <editor
@@ -46,7 +45,6 @@
       </f7-row>
     </f7-block>
     <f7-block v-else :key="blockKey + 'b'" class="widget-editor vertical">
-      <not-editable-notice v-if="ready && !isEditable" subject="widget" />
       <f7-row resizable>
         <f7-col resizable style="min-width: 20px" class="widget-code">
           <editor
@@ -126,7 +124,6 @@ import { f7 } from 'framework7-vue'
 import { useThrottleFn } from '@vueuse/core'
 
 import ConfigSheet from '@/components/config/config-sheet.vue'
-import NotEditableNotice from '@/components/util/not-editable-notice.vue'
 
 import * as StandardListWidgets from '@/components/widgets/standard/list'
 import * as api from '@/api'
@@ -142,8 +139,7 @@ import { toFileYAMLSyntax, toOldWidgetYAMLSyntax, fromFileYAMLSyntax } from '@/p
 export default {
   components: {
     editor: defineAsyncComponent(() => import('@/components/config/controls/script-editor.vue')),
-    ConfigSheet,
-    NotEditableNotice
+    ConfigSheet
   },
   props: {
     uid: String,
