@@ -52,21 +52,22 @@ const rect = (el: Element, left: number, right: number) => (el.getBoundingClient
 let wrapper: VueWrapper
 
 /** Mounts the bar in the right part of a navbar: the menu button ends at 50, the title at 160, the buttons start at 800. */
-function bar(navbarClass: string, tabs = ['equipment', 'properties']) {
-  const navbar = document.createElement('div')
-  navbar.className = `navbar ${navbarClass}`
-  navbar.innerHTML = '<div class="navbar-inner"><div class="left"></div><div class="title">Home</div></div>'
-  document.body.appendChild(navbar)
+function bar(navbarClass: string) {
+  const page = document.createElement('div')
+  page.className = 'page'
+  page.innerHTML = `<div class="navbar ${navbarClass}"><div class="navbar-inner"><div class="left"></div><div class="title">Home</div></div></div>`
+  document.body.appendChild(page)
+  const navbar = page.querySelector('.navbar') as HTMLElement
   rect(navbar.querySelector('.left') as Element, 0, 50)
   Range.prototype.getBoundingClientRect = () => ({ left: 60, right: 160 }) as DOMRect
   wrapper = mount(TopStatusBar, {
-    props: { tabs },
+    props: { cardShows: () => true },
     // the test utils put a new element here, which stands for the right part of the navbar
     attachTo: navbar.querySelector('.navbar-inner') as Element,
     global: { stubs: { 'f7-icon': true }, mocks: { $t: (key: string) => key } }
   })
   rect(wrapper.element.parentElement as Element, 800, 900)
-  return { navbar, style: () => (wrapper.element as HTMLElement).style }
+  return { page, navbar, style: () => (wrapper.element as HTMLElement).style }
 }
 
 const labels = () => wrapper.findAll('.top-bar-chip').map((c) => c.attributes('aria-label'))
@@ -159,7 +160,7 @@ describe('top-status-bar.vue', () => {
     expect(labels()).toHaveLength(1)
   })
 
-  it('asks for the card of a chip, and cannot be tapped without a card or a tab that shows it', async () => {
+  it('asks for the card of a chip, and cannot be tapped without a card that Home shows', async () => {
     bar('navbar-large')
     const send = await startPage('a')
     await send({ W1_contact: 'OPEN', Leak: 'ON' })
@@ -167,8 +168,26 @@ describe('top-status-bar.vue', () => {
     await windows.trigger('click')
     expect(wrapper.emitted('open')).toEqual([[{ tab: 'equipment', key: 'Window' }]])
     expect(alarms.attributes('disabled')).toBeDefined()
-    await wrapper.setProps({ tabs: ['properties'] })
+    await wrapper.setProps({ cardShows: (card: { key: string }) => card.key !== 'Window' })
     expect(wrapper.find('.top-bar-chip').attributes('disabled')).toBeDefined()
+  })
+
+  it('asks for nothing while its page is behind another one, keeps its chips there, and asks again when the page is back', async () => {
+    const { page } = bar('navbar-large')
+    await settle()
+    await (
+      await startPage('a')
+    )({ W1_contact: 'OPEN' })
+    page.dispatchEvent(new CustomEvent('page:beforeout', { bubbles: true }))
+    useStatesStore().stopTrackingStates()
+    await settle()
+    expect(labels()).toHaveLength(1)
+    await startPage('other page')
+    expect(mocks.lists.at(-1)).toEqual({ connectionId: 'other page', names: [] })
+    useStatesStore().stopTrackingStates()
+    page.dispatchEvent(new CustomEvent('page:afterin', { bubbles: true }))
+    await startPage('b')
+    expect(mocks.lists.at(-1)).toEqual({ connectionId: 'b', names: ['Leak', 'W1_contact', 'W2_contact'] })
   })
 
   it('starts after the menu button in a large navbar and after the title in a regular one', async () => {

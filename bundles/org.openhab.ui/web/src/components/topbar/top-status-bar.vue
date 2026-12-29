@@ -73,14 +73,14 @@ import { useBreakpoints } from '@/js/composables/useBreakpoints'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 import { useModelStore } from '@/js/stores/useModelStore'
 import { useStatesStore } from '@/js/stores/useStatesStore'
-import { bestCard, buildEntries, HOUSE_KINDS, summarize } from '@/js/topbar/house-status'
+import { bestCard, buildEntries, HOUSE_KINDS, summarize, type HomeCard } from '@/js/topbar/house-status'
 
 // --- Defines ---
 const props = defineProps<{
-  /** The tabs of the Home page a chip may open. */
-  tabs: string[]
+  /** Whether the Home page shows a card to the user, so that a chip may open it. */
+  cardShows: (card: HomeCard) => boolean
 }>()
-const emit = defineEmits<{ open: [card: { tab: string; key: string }] }>()
+const emit = defineEmits<{ open: [card: HomeCard] }>()
 
 // --- Composables ---
 const { t } = useI18n()
@@ -117,12 +117,11 @@ const chips = computed(() => {
   const { active } = summarize(entries.value, (name) => states.trackedItems[name].state)
   return HOUSE_KINDS.filter(({ id }) => active[id].length).map((kind) => {
     const count = active[kind.id].length
-    const card = bestCard(active[kind.id])
     return {
       ...kind,
       count,
       text: `${t(`topbar.kind.${kind.id}.title`)}: ${count} ${t(`topbar.kind.${kind.id}.word`)}`,
-      card: card && props.tabs.includes(card.tab) ? card : null
+      card: bestCard(active[kind.id], props.cardShows)
     }
   })
 })

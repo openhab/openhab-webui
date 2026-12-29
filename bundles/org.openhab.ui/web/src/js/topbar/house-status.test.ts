@@ -346,4 +346,14 @@ describe('cards of the Home page', () => {
     expect(bestCard(doors)).toEqual({ tab: 'equipment', key: 'InnerDoor' })
     expect(bestCard([])).toBeNull()
   })
+
+  it('leaves out a card that Home does not show', () => {
+    const doors = [
+      { ...kind('doors')[0], cardKey: 'FrontDoor' },
+      { ...kind('doors')[0], cardKey: 'InnerDoor' },
+      { ...kind('doors')[0], cardKey: 'InnerDoor' }
+    ]
+    expect(bestCard(doors, (card) => card.key !== 'InnerDoor')).toEqual({ tab: 'equipment', key: 'FrontDoor' })
+    expect(bestCard(doors, () => false)).toBeNull()
+  })
 })

@@ -327,13 +327,20 @@ export function summarize(entries: readonly HouseEntry[], stateOf: (name: string
   return { active }
 }
 
-/** The Home card that shows most of the entries, or null when none has one. */
-export function bestCard(entries: readonly HouseEntry[]): { tab: 'equipment' | 'properties'; key: string } | null {
+export interface HomeCard {
+  tab: 'equipment' | 'properties'
+  key: string
+}
+
+/** The Home card that shows most of the entries, or null when none has a card that `shows`. */
+export function bestCard(entries: readonly HouseEntry[], shows: (card: HomeCard) => boolean = () => true): HomeCard | null {
   const counts = new Map<string, number>()
-  for (const e of entries) if (e.cardTab) counts.set(`${e.cardTab}:${e.cardKey}`, (counts.get(`${e.cardTab}:${e.cardKey}`) ?? 0) + 1)
+  for (const e of entries)
+    if (e.cardTab && shows({ tab: e.cardTab, key: e.cardKey }))
+      counts.set(`${e.cardTab}:${e.cardKey}`, (counts.get(`${e.cardTab}:${e.cardKey}`) ?? 0) + 1)
   let best: string | null = null
   for (const [k, n] of counts) if (best === null || n > (counts.get(best) ?? 0)) best = k
   if (best === null) return null
   const at = best.indexOf(':')
-  return { tab: best.substring(0, at) as 'equipment' | 'properties', key: best.substring(at + 1) }
+  return { tab: best.substring(0, at) as HomeCard['tab'], key: best.substring(at + 1) }
 }

@@ -24,7 +24,7 @@
       </f7-nav-title>
       <f7-nav-right>
         <voice-button />
-        <top-status-bar v-if="uiOptionsStore.topBar === 'enabled'" :tabs="openableTabs" @open="openCard" />
+        <top-status-bar v-if="uiOptionsStore.topBar === 'enabled'" :card-shows="cardShows" @open="openCard" />
         <developer-icons />
         <f7-link
           v-if="userStore.isAdmin()"
@@ -174,6 +174,7 @@ import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useUserStore } from '@/js/stores/useUserStore'
 import { useComponentsStore } from '@/js/stores/useComponentsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { isCardExcluded } from '@/js/home-tabs'
 
 export default {
   props: {
@@ -248,9 +249,6 @@ export default {
       if (visibleTo.indexOf('user:' + user.name) >= 0) return true
       return false
     },
-    openableTabs() {
-      return ['equipment', 'properties'].filter((tab) => this.tabVisible(tab))
-    },
     allowChat() {
       if (!this.homePageComponent) return true
       const visibleTo = this.homePageComponent.config.allowChatInputTo
@@ -313,6 +311,9 @@ export default {
     openCard(card) {
       this.requestedCard = card
       if (this.currentTab !== card.tab) this.switchTab(card.tab)
+    },
+    cardShows({ tab, key }) {
+      return this.tabVisible(tab) && !isCardExcluded(this.homePageComponent, tab, key)
     },
     cardToOpen(tab) {
       return this.requestedCard?.tab === tab ? this.requestedCard.key : undefined
