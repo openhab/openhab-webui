@@ -27,13 +27,25 @@ const PendingItemsProcessingInterval = 100
 
 const INVALID_PROPS = new Set(['undefined', 'null', 'constructor', 'getters', 'effect', 'toJSON', 'toString', '_vm', '_keys', '__ob__'])
 
+// Keep in sync with ItemUtil.isValidItemName of openHAB Core
+const ITEM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/**
+ * Check whether a property is accessed by JavaScript or Vue internals instead of being meant as an Item name.
+ *
+ * @param prop the prop name
+ */
+function isInternalProp(prop: string | symbol): boolean {
+  return typeof prop === 'symbol' || prop.startsWith('__v') || INVALID_PROPS.has(prop)
+}
+
 /**
  * Check whether a property is trackable, i.e. a valid Item name.
  *
  * @param prop the prop name
  */
 export function isTrackableProp(prop: unknown): boolean {
-  return typeof prop === 'string' && !prop.startsWith('__v') && !INVALID_PROPS.has(prop)
+  return typeof prop === 'string' && !isInternalProp(prop) && ITEM_NAME_PATTERN.test(prop)
 }
 
 export const useStatesStore = defineStore('states', () => {
@@ -42,7 +54,7 @@ export const useStatesStore = defineStore('states', () => {
   let processingIntervalId: number | null = null
 
   function ensureItemTracking(itemName: string): ItemState {
-    if (itemName === 'undefined') return UndefinedItemState
+    if (!isTrackableProp(itemName)) return UndefinedItemState
 
     const itemState = itemStates.get(itemName)
     if (!isItemTracked(itemName)) {
@@ -67,7 +79,7 @@ export const useStatesStore = defineStore('states', () => {
       if (prop === '__ob__') return (obj as any).__ob__
       if (prop === 'toString') return (() => '[object TrackedItems]') as any
 
-      if (!isTrackableProp(prop)) return {} as any
+      if (isInternalProp(prop)) return {} as any
       /* oxlint-enable typescript/no-unsafe-return, typescript/no-unsafe-member-access */
 
       const itemName = prop as string
