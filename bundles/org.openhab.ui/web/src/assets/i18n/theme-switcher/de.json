@@ -36,5 +36,6 @@
   "about.dialog.wakeWord.none": "Keines, zum Sprechen klicken",
   "about.dialog.wakeWord.custom": "Eigenes microWakeWord-Modell",
   "about.dialog.wakeWordUrl": "URL des Modell-Manifests",
-  "about.dialog.wakeWordUrl.info": "Das JSON-Manifest eines microWakeWord-Modells der Version 2, zum Beispiel in $OPENHAB_CONF/html. Die zugehörige .tflite-Datei muss im selben Ordner liegen."
+  "about.dialog.wakeWordUrl.info": "Das JSON-Manifest eines microWakeWord-Modells der Version 2, zum Beispiel in $OPENHAB_CONF/html. Die zugehörige .tflite-Datei muss im selben Ordner liegen.",
+  "about.dialog.notAvailable": "Sprachdialog erfordert eine HTTPS-Verbindung und einen unterstützten Browser."
 }
