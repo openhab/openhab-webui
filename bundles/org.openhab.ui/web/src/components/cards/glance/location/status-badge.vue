@@ -199,7 +199,7 @@ export default {
           ]
           return [...points, ...equipmentNoPointsSelected(equipment, points, true)]
         case 'alarms':
-          direct = findPoints(this.element.properties, 'Point_Alarm', true, true)
+          direct = findPoints(this.element.properties, 'Point_Alarm', true)
           return [...direct, ...findPoints(allEquipmentPoints(this.element.equipment, true), 'Point_Alarm', true)]
         default:
           return []
@@ -272,7 +272,7 @@ export default {
           ...findPoints(e.points, 'Point_Status', true)
         ]
         if (lightSourcePoints.length) {
-          points.push(lightSourcePoints.slice(0, 1))
+          points.push(...lightSourcePoints.slice(0, 1))
         }
       })
       // Also include LightSource tagged equipment items that have no points themselves and no points in the children.
