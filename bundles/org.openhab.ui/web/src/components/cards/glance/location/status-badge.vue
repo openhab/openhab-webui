@@ -4,7 +4,7 @@
   </f7-chip>
   <span
     v-else
-    v-show="reduce || (type === 'lock' && map.length > 0)"
+    v-show="reduce || (type === 'lock' && allKnown)"
     class="padding-right location-status-badge"
     :class="{ invert: invertColor }">
     <oh-icon
@@ -210,12 +210,18 @@ export default {
       const itemNames = [...new Set(this.query.map((item) => item.name))]
       return itemNames.map((itemName) => this.store[itemName].state)
     },
+    allKnown() {
+      // '-' is the state of an Item until the first one arrives
+      return this.map.length > 0 && !this.map.some((state) => state === '-' || /^(null|undef|unknown)$/i.test(state))
+    },
     reduce() {
       const ast = this.overrideExpression()
       if (ast) {
         return this.map.filter((state) => expr.evaluate(ast, { state, Number })).length
       }
       switch (this.type) {
+        case 'lock':
+          return this.map.filter((state) => state === 'ON' || state === 'OPEN' || /^unlocked$/i.test(state)).length
         case 'blinds':
           return this.map.filter((state) => state === 'OPEN' || state === 'ON' || Number.parseInt(state) === 0).length
         case 'lights':
