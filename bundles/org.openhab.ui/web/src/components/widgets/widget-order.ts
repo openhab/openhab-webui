@@ -6,7 +6,7 @@ interface ItemWithModelPath extends api.EnrichedItem {
 
 function isLocationItem(item: api.EnrichedItem | ItemWithModelPath) {
   const semantics = item.metadata?.semantics
-  return !!semantics && typeof semantics.value === 'string' && semantics.value.indexOf('Location') === 0
+  return !!semantics && typeof semantics.value === 'string' && semantics.value.startsWith('Location')
 }
 
 // Returns the numeric widgetOrder of an Item, or Infinity (= sorted last) if it is not set or not a number
