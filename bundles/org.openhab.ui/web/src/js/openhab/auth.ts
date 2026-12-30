@@ -110,9 +110,30 @@ export function storeBasicCredentials(): void {
   }
 }
 
+const accessTokenListeners = new Set<() => void>()
+
+/**
+ * Registers a listener called whenever an access token is set, e.g. after it has been refreshed.
+ *
+ * @param listener the listener to call
+ * @returns a function removing the listener
+ */
+export function onAccessTokenSet(listener: () => void): () => void {
+  accessTokenListeners.add(listener)
+  return () => accessTokenListeners.delete(listener)
+}
+
 export function setAccessToken(token: string): void {
   if (!token) return
   accessToken = token
+  // A failing listener must not break the login or token refresh
+  for (const listener of accessTokenListeners) {
+    try {
+      listener()
+    } catch (e) {
+      console.error('Access token listener failed', e)
+    }
+  }
 }
 
 export function clearAccessToken(): void {
