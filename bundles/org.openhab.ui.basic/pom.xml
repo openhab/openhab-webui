@@ -35,6 +35,13 @@
       <artifactId>org.openhab.core.io.rest.sitemap</artifactId>
       <version>${project.version}</version>
     </dependency>
+
+    <!-- Apache Commons -->
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-lang3</artifactId>
+      <version>3.21.0</version>
+    </dependency>
   </dependencies>
 
   <build>
