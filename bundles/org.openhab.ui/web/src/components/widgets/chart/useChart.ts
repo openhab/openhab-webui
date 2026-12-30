@@ -167,7 +167,8 @@ export function useChart(
   }))
 
   const grid = computed(() => {
-    if (!slots.value?.grid) return []
+    // ECharts only creates its default grid if the option is undefined, an empty array makes charts with x/y axes crash
+    if (!slots.value?.grid?.length) return undefined
     return slots.value.grid.map((g) => g.config)
   })
 

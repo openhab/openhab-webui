@@ -34,6 +34,9 @@ export function getCategoryAxisData(config: OhCategoryAxis.Config, startTime: Da
   const data: string[] = []
   let name: string | undefined = undefined
 
+  // categoryType is required, but existing widgets may only provide data
+  if (!config.categoryType && config.data) return { data: config.data, name }
+
   switch (config.categoryType) {
     case OhCategoryAxis.CategoryType.hour:
       if (!config.name) name = 'min'
