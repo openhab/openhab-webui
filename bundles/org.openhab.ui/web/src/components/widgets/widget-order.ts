@@ -9,6 +9,12 @@ function isLocationItem(item: api.EnrichedItem | ItemWithModelPath) {
   return !!semantics && typeof semantics.value === 'string' && semantics.value.indexOf('Location') === 0
 }
 
+// Returns the numeric widgetOrder of an Item, or Infinity (= sorted last) if it is not set or not a number
+function getWidgetOrder(item: api.EnrichedItem | ItemWithModelPath): number {
+  const order = parseFloat(item.metadata?.widgetOrder?.value as string)
+  return Number.isNaN(order) ? Infinity : order
+}
+
 export function compareItems(i1: api.EnrichedItem | ItemWithModelPath, i2: api.EnrichedItem | ItemWithModelPath) {
   // Location Items come first, so that the order stays transitive when Location and non-Location Items are mixed
   const isLocation1 = isLocationItem(i1)
@@ -16,8 +22,8 @@ export function compareItems(i1: api.EnrichedItem | ItemWithModelPath, i2: api.E
   const isLocationContext = isLocation1
 
   // Compare widgetOrder
-  const order1 = i1.metadata && i1.metadata.widgetOrder ? parseFloat(i1.metadata.widgetOrder.value as string) : Infinity
-  const order2 = i2.metadata && i2.metadata.widgetOrder ? parseFloat(i2.metadata.widgetOrder.value as string) : Infinity
+  const order1 = getWidgetOrder(i1)
+  const order2 = getWidgetOrder(i2)
   const widgetOrder = order1 !== order2 ? (order1 < order2 ? -1 : 1) : 0
 
   // Unless comparing Location Items simply return the order based on widgetOrder metadata if determined

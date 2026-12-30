@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { compareItems } from '../widget-order'
 
-const item = (name: string, semantics?: string, widgetOrder?: number, modelPath: any[] = []): any => ({
+const item = (name: string, semantics?: string, widgetOrder?: number | string, modelPath: any[] = []): any => ({
   name,
   label: name,
   modelPath,
@@ -35,5 +35,15 @@ describe('compareItems', () => {
   it('still orders non-Location Items by widgetOrder, then label', () => {
     const items = [item('b'), item('a'), item('z', undefined, 2), item('y', undefined, 1)]
     expect(items.sort(compareItems).map((i) => i.name)).toEqual(['y', 'z', 'a', 'b'])
+  })
+
+  it.each(['', 'first'])('treats the non-numeric widgetOrder "%s" as not set', (value) => {
+    const invalid = item('a', undefined, value)
+    const ordered = item('z', undefined, 1)
+    const unset = item('b')
+    expect(compareItems(invalid, ordered)).toBeGreaterThan(0)
+    expect(compareItems(ordered, invalid)).toBeLessThan(0)
+    expect(compareItems(invalid, unset)).toBeLessThan(0)
+    expect(compareItems(unset, invalid)).toBeGreaterThan(0)
   })
 })
