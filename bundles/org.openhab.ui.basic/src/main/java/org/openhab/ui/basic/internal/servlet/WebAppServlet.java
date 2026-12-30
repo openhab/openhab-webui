@@ -125,7 +125,7 @@ public class WebAppServlet extends HttpServlet {
 
         res.setHeader("Cache-Control", "no-store");
         try {
-            if (!BasicUIAccess.isAllowed(authFilter, req)) {
+            if (!BasicUIAccess.isAllowed(authFilter, req) && !BasicUILoginServlet.hasSession(authFilter, req)) {
                 res.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 res.setContentType(CONTENT_TYPE);
                 res.getWriter().append(renderer.renderAccessDenied());

@@ -10,7 +10,7 @@
 
 	var
 		sources = {
-			js: [ "web-src/smarthome.js", "web-src/static.js", "web-src/settings.js" ],
+			js: [ "web-src/auth.js", "web-src/smarthome.js", "web-src/static.js", "web-src/settings.js" ],
 			sass: "web-src/smarthome.scss",
 			snippets: {
 				all: "snippets-src/**",
@@ -34,6 +34,11 @@
 	gulp.task("css", function() {
 		return gulp.src(sources.sass)
 			.pipe(sass({style: 'compressed'}).on('error', sass.logError))
+			.pipe(gulp.dest("./src/main/resources/web"));
+	});
+
+	gulp.task("copyEventSource", function() {
+		return gulp.src("node_modules/event-source-polyfill/src/eventsource.min.js", { encoding: false })
 			.pipe(gulp.dest("./src/main/resources/web"));
 	});
 
@@ -83,7 +88,7 @@
 	});
 
 	function build(jsTask) {
-		return gulp.parallel("css", "copyFontLibs", gulp.series("eslint", jsTask),
+		return gulp.parallel("css", "copyFontLibs", "copyEventSource", gulp.series("eslint", jsTask),
 			gulp.series("snippetsAll", "snippetsVersioned"));
 	}
 

@@ -36,11 +36,22 @@ final class BasicUIAccess {
 
     static boolean isAllowed(AuthFilter authFilter, HttpServletRequest request) throws IOException {
         try {
-            @Nullable
-            SecurityContext context = authFilter.getSecurityContext(request, false);
-            return context != null && (context.isUserInRole(Role.USER) || context.isUserInRole(Role.ADMIN));
+            return hasUserRole(authFilter.getSecurityContext(request, false));
         } catch (AuthenticationException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    static @Nullable SecurityContext getTokenContext(AuthFilter authFilter, String token) {
+        try {
+            SecurityContext context = authFilter.getSecurityContext(token);
+            return hasUserRole(context) ? context : null;
+        } catch (AuthenticationException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static boolean hasUserRole(@Nullable SecurityContext context) {
+        return context != null && (context.isUserInRole(Role.USER) || context.isUserInRole(Role.ADMIN));
     }
 }
