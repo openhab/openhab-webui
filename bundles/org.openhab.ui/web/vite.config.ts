@@ -1,8 +1,9 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { compression } from 'vite-plugin-compression2'
 import { VitePWA } from 'vite-plugin-pwa'
 import { resolve } from 'path'
+import { readdirSync, readFileSync } from 'fs'
 import vueDevtools from 'vite-plugin-vue-devtools'
 import { visualizer } from 'rollup-plugin-visualizer'
 import webpackStats from 'rollup-plugin-webpack-stats'
@@ -28,6 +29,37 @@ if (stats) {
 }
 if (sourceMaps) {
   console.log('Build will include source maps.')
+}
+
+/**
+ * Serves the media files (icons, cursors, sounds) of the installed Blockly version from /res/blockly/.
+ *
+ * By default, Blockly loads them from a Google-hosted demo server, which only provides the files of the latest Blockly version.
+ */
+function blocklyMedia (): Plugin {
+  const mediaDir = resolve(projectRootDir, 'node_modules/blockly/media')
+  const servedPath = 'res/blockly/'
+
+  return {
+    name: 'blockly-media',
+    configureServer (server) {
+      const files = new Set(readdirSync(mediaDir))
+      server.middlewares.use((req, _res, next) => {
+        const path = req.url?.split('?')[0] ?? ''
+        const file = path.slice(servedPath.length + 1)
+        if (path.startsWith(`/${servedPath}`) && files.has(file)) {
+          // let Vite serve the file from node_modules
+          req.url = `/node_modules/blockly/media/${file}`
+        }
+        next()
+      })
+    },
+    generateBundle () {
+      for (const file of readdirSync(mediaDir)) {
+        this.emitFile({ type: 'asset', fileName: servedPath + file, source: readFileSync(resolve(mediaDir, file)) })
+      }
+    }
+  }
 }
 
 export default defineConfig({
@@ -69,6 +101,7 @@ export default defineConfig({
         ]
       }
     },
+    blocklyMedia(),
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
