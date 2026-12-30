@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compareItems } from '../widget-order'
+import { compareItems, compareRules } from '../widget-order'
 
 const item = (name: string, semantics?: string, widgetOrder?: number | string, modelPath: any[] = []): any => ({
   name,
@@ -52,5 +52,24 @@ describe('compareItems', () => {
     const roomY = item('RoomY', 'Location_Indoor_Room', undefined, [item('FloorY', 'Location_Indoor_Floor', 10)])
     expect(compareItems(roomX, roomY)).toBeLessThan(0)
     expect(compareItems(roomY, roomX)).toBeGreaterThan(0)
+  })
+})
+
+describe('compareRules', () => {
+  const rule = (name?: string): any => ({ uid: name ?? 'unnamed', name })
+
+  it('orders rules by name with unnamed rules last, regardless of the input order', () => {
+    const [a, b, unnamed] = [rule('A'), rule('B'), rule()]
+    for (const rules of [
+      [b, unnamed, a],
+      [unnamed, b, a],
+      [a, b, unnamed]
+    ]) {
+      expect(rules.sort(compareRules).map((r) => r.uid)).toEqual(['A', 'B', 'unnamed'])
+    }
+  })
+
+  it('treats two unnamed rules as equal', () => {
+    expect(compareRules(rule(), rule())).toBe(0)
   })
 })

@@ -70,7 +70,8 @@ export function compareParents(i1: api.EnrichedItem | ItemWithModelPath, i2: api
   return modelOrder
 }
 
+// Compares rules by name, rules without a name are sorted last
 export function compareRules(r1: api.EnrichedRule, r2: api.EnrichedRule) {
-  if (!r1.name || !r2.name) return r2.name ? 1 : 0
+  if (!r1.name || !r2.name) return r1.name ? -1 : r2.name ? 1 : 0
   return r1.name.localeCompare(r2.name)
 }
