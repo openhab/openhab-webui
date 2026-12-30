@@ -46,4 +46,11 @@ describe('compareItems', () => {
     expect(compareItems(invalid, unset)).toBeLessThan(0)
     expect(compareItems(unset, invalid)).toBeGreaterThan(0)
   })
+
+  it('compares the widgetOrder of parents numerically', () => {
+    const roomX = item('RoomX', 'Location_Indoor_Room', undefined, [item('FloorX', 'Location_Indoor_Floor', 2)])
+    const roomY = item('RoomY', 'Location_Indoor_Room', undefined, [item('FloorY', 'Location_Indoor_Floor', 10)])
+    expect(compareItems(roomX, roomY)).toBeLessThan(0)
+    expect(compareItems(roomY, roomX)).toBeGreaterThan(0)
+  })
 })

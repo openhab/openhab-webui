@@ -50,14 +50,8 @@ export function compareParents(i1: api.EnrichedItem | ItemWithModelPath, i2: api
       if (i1.modelPath[d] === i2.modelPath[d]) continue
 
       // widgetOrder comparison...
-      const order1 =
-        i1.modelPath[d].metadata && i1.modelPath[d].metadata!.widgetOrder
-          ? (i1.modelPath[d].metadata!.widgetOrder.value as number)
-          : Infinity
-      const order2 =
-        i2.modelPath[d].metadata && i2.modelPath[d].metadata!.widgetOrder
-          ? (i2.modelPath[d].metadata!.widgetOrder.value as number)
-          : Infinity
+      const order1 = getWidgetOrder(i1.modelPath[d])
+      const order2 = getWidgetOrder(i2.modelPath[d])
       if (order1 !== order2) {
         modelOrder = order1 < order2 ? -1 : 1
         break
