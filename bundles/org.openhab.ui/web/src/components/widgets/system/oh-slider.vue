@@ -49,7 +49,7 @@ export default {
     if (!isNaN(this.value)) {
       this.sliderValue = this.value
     } else {
-      this.sliderValue = this.config.min || this.config.max || 0
+      this.sliderValue = this.config.min ?? this.config.max ?? 0
     }
   },
   mounted() {
