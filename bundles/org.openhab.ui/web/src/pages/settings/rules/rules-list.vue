@@ -443,7 +443,7 @@ export default {
     const runtimeStore = useRuntimeStore()
     const uiOptionsStore = useUIOptionsStore()
 
-    const groupBy = useStorage(storagePrefix + '.' + props.showType + '.pagesGroupBy', 'alphabetical', sessionStorage)
+    const groupBy = useStorage(storagePrefix + props.showType + '.pagesGroupBy', 'alphabetical', sessionStorage)
 
     function displayedTags(rule) {
       return rule.tags.filter((t) => t !== 'Script' && t !== 'Scene')

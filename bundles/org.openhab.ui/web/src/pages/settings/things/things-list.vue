@@ -202,7 +202,7 @@
 .aurora .things-list
   --f7-list-group-title-height 22px
 
-.md .contacts-list
+.md .things-list.contacts-list
   li:not(.list-group-title)
     padding-left 26px
   li.needs-attention-title
