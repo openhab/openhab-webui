@@ -25,12 +25,7 @@
           v-if="$device.desktop"
           >&nbsp;(Ctrl-R)</span
         >
-        <f7-link
-          v-if="!createMode"
-          class="right margin-left padding-right"
-          @click="detailsOpened = true"
-          text="Settings"
-          icon-f7="gear_alt" />
+        <f7-link v-if="!createMode" class="right margin-left padding-right" @click="openPageSettings" text="Settings" icon-f7="gear_alt" />
       </div>
     </f7-toolbar>
     <f7-tabs class="layout-editor-tabs">
@@ -110,34 +105,6 @@
           @add-masonry="addMasonry"
           @add-grid-item="addGridItem"
           @add-canvas-item="addCanvasItem" />
-
-        <f7-popup
-          ref="detailsPopup"
-          class="layout-details-popup"
-          :close-by-backdrop-click="false"
-          :close-on-escape="true"
-          :opened="detailsOpened"
-          @popup:closed="detailsOpened = false">
-          <f7-page>
-            <f7-navbar>
-              <f7-nav-title>Page Settings</f7-nav-title>
-              <f7-nav-right>
-                <f7-link popup-close>Close</f7-link>
-              </f7-nav-right>
-            </f7-navbar>
-
-            <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
-
-            <config-sheet
-              title="Layout Page Configuration"
-              :parameterGroups="layoutPageDefinition.props.parameterGroups || []"
-              :parameters="layoutPageDefinition.props.parameters || []"
-              :configuration="page.config"
-              :f7router
-              :read-only="!isEditable"
-              @updated="dirty = true" />
-          </f7-page>
-        </f7-popup>
       </f7-tab>
       <f7-tab id="code" :tab-active="currentTab === 'code'">
         <editor
@@ -160,6 +127,34 @@
           :f7router />
       </f7-tab>
     </f7-tabs>
+
+    <f7-popup
+      ref="detailsPopup"
+      class="layout-details-popup"
+      :close-by-backdrop-click="false"
+      :close-on-escape="true"
+      :opened="detailsOpened"
+      @popup:closed="onPageSettingsClosed">
+      <f7-page>
+        <f7-navbar>
+          <f7-nav-title>Page Settings</f7-nav-title>
+          <f7-nav-right>
+            <f7-link popup-close>Close</f7-link>
+          </f7-nav-right>
+        </f7-navbar>
+
+        <page-settings :page="page" :createMode="createMode" :readOnly="!isEditable" :f7router />
+
+        <config-sheet
+          title="Layout Page Configuration"
+          :parameterGroups="layoutPageDefinition.props.parameterGroups || []"
+          :parameters="layoutPageDefinition.props.parameters || []"
+          :configuration="page.config"
+          :f7router
+          :read-only="!isEditable"
+          @updated="dirty = true" />
+      </f7-page>
+    </f7-popup>
   </f7-page>
 </template>
 
@@ -298,6 +293,16 @@ export default {
     f7.off('svgOnclickConfigUpdate', this.onSvgOnClickConfigUpdate)
   },
   methods: {
+    openPageSettings() {
+      if (this.currentTab === 'code' && !this.fromYaml()) return
+      this.detailsOpened = true
+    },
+    onPageSettingsClosed() {
+      this.detailsOpened = false
+      if (this.currentTab === 'code' && this.isEditable) {
+        this.toYaml()
+      }
+    },
     setLayoutType(layoutType, fixedType) {
       this.page.config.layoutType = layoutType
       if (fixedType) {
