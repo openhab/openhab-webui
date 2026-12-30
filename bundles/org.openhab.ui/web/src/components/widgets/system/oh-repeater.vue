@@ -207,6 +207,11 @@ function getKey(el: SourceTypeElement): string {
   }
 }
 
+// semantics and widgetOrder are always required by compareItems, so that the order doesn't depend on the fetchMetadata config
+function getMetadataNamespaces(): string {
+  return ['semantics', 'widgetOrder', config.value.fetchMetadata].filter(Boolean).join(',')
+}
+
 async function getItemsWithTags() {
   const cfg = config.value
   if (!('itemTags' in cfg)) {
@@ -219,7 +224,7 @@ async function getItemsWithTags() {
     return []
   }
 
-  const sourceResult = await api.getItems({ metadata: cfg.fetchMetadata, tags: cfg.itemTags }).catch((e) => {
+  const sourceResult = await api.getItems({ metadata: getMetadataNamespaces(), tags: cfg.itemTags }).catch((e) => {
     if (e instanceof ApiError && e.response.status === 404) {
       console.warn(`oh-repeater: no items found with tags "${cfg.itemTags}"`)
     } else {
@@ -241,7 +246,7 @@ async function getItemsInGroup() {
     console.warn('oh-repeater: groupItem is empty')
     return []
   }
-  const sourceResult = await api.getItemByName({ itemName: cfg.groupItem, metadata: cfg.fetchMetadata }).catch((e) => {
+  const sourceResult = await api.getItemByName({ itemName: cfg.groupItem, metadata: getMetadataNamespaces() }).catch((e) => {
     if (e instanceof ApiError && e.response.status === 404) {
       error.value = `oh-repeater: group item "${cfg.groupItem}" not found`
       console.warn(error.value)
