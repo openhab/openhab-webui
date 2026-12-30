@@ -1,5 +1,5 @@
 import { EventSourcePolyfill, NativeEventSource } from 'event-source-polyfill'
-import { getAccessToken, getTokenInCustomHeader, getBasicCredentials } from './auth'
+import { getAccessToken, getTokenInCustomHeader, getBasicCredentials, onAccessTokenSet } from './auth'
 import type { ItemState } from '../stores/useStatesStore'
 
 /**
@@ -54,6 +54,10 @@ export interface SSEConnection {
    */
   isStale: () => boolean
   /**
+   * Whether the server rejected the credentials of this connection and a different access token is available now.
+   */
+  canRetryAuth: () => boolean
+  /**
    * Closes the current EventSource and immediately opens a new one, cancelling any pending reconnect.
    * Does nothing if the connection has been closed explicitly.
    */
@@ -73,6 +77,26 @@ type ErrorCallback = () => void
 type HeartbeatCallback = (isAlive: boolean) => void
 
 /**
+ * Builds the authentication headers from the current access token and credentials.
+ */
+function authHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {}
+  const accessToken = getAccessToken()
+  if (accessToken) {
+    if (getTokenInCustomHeader()) {
+      headers['X-OPENHAB-TOKEN'] = accessToken
+    } else {
+      headers['Authorization'] = 'Bearer ' + accessToken
+    }
+  }
+  const basicCreds = getBasicCredentials()
+  if (basicCreds) {
+    headers['Authorization'] = 'Basic ' + btoa(basicCreds.id + ':' + basicCreds.password)
+  }
+  return headers
+}
+
+/**
  * Creates and initializes a new Server-Sent Events (SSE) connection.
  */
 function newSSEConnection(
@@ -86,8 +110,14 @@ function newSSEConnection(
   // Number of consecutive keepalive expiries without a heartbeat in between, used for the backoff
   let keepaliveExpiries = 0
   let streamLost = false
-  // Set when the server rejected our credentials (401): automatic reconnects must not retry them
+  // Set when the server rejected our credentials (401): automatic reconnects must not retry them until the token changes
   let authRejected = false
+  let rejectedToken: string | null = null
+
+  function hasNewToken(token: string | null): boolean {
+    const accessToken = getAccessToken()
+    return accessToken !== null && accessToken !== token
+  }
 
   // Single place that schedules a reconnect: cancels an already scheduled one first
   function queueReconnect(delayMs: number) {
@@ -146,6 +176,9 @@ function newSSEConnection(
       if (streamLost) return true
       return this.lastAlive > 0 && Date.now() - this.lastAlive > (this.keepaliveSeconds + 2) * 1000
     },
+    canRetryAuth() {
+      return !this.closed && authRejected && hasNewToken(rejectedToken)
+    },
     reconnect() {
       if (this.closed) return
       console.debug(`SSE: reconnecting ${this.url}`)
@@ -162,6 +195,7 @@ function newSSEConnection(
       // The newly armed keepalive detects failure of the new stream
       streamLost = false
       authRejected = false
+      rejectedToken = null
       this.currentEventSource = initEventSource()
       // Make sure a connection attempt that hangs silently is retried too. The first heartbeat can take up
       // to a full interval after the stream opened, so allow twice the usual time without changing the interval.
@@ -179,23 +213,9 @@ function newSSEConnection(
 
   // Core initialization logic
   function initEventSource(): EventSource {
-    const headers: Record<string, string> = {}
-    // Setup headers for authentication.
-    // We make sure to always use the latest token here, otherwise it may
-    // have already expired when initEventSource() is called again after
-    // a connection failure.
-    const accessToken = getAccessToken()
-    if (accessToken) {
-      if (getTokenInCustomHeader()) {
-        headers['X-OPENHAB-TOKEN'] = accessToken
-      } else {
-        headers['Authorization'] = 'Bearer ' + accessToken
-      }
-    }
-    const basicCreds = getBasicCredentials()
-    if (basicCreds) {
-      headers['Authorization'] = 'Basic ' + btoa(basicCreds.id + ':' + basicCreds.password)
-    }
+    // Always use the latest token, the one from a previous EventSource may have expired
+    const headers = authHeaders()
+    let headersToken = getAccessToken()
 
     let newEventSource: EventSource
 
@@ -258,6 +278,14 @@ function newSSEConnection(
     newEventSource.onerror = (event: Event) => {
       if (!isCurrent()) return
       console.warn('SSE error')
+      // The polyfill resends this object on its own retries, so refresh it unless a token refresh is in progress
+      const accessToken = getAccessToken()
+      if (accessToken) {
+        const freshHeaders = authHeaders()
+        headersToken = accessToken
+        for (const key of Object.keys(headers)) delete headers[key]
+        Object.assign(headers, freshHeaders)
+      }
       streamLost = true
       // Keep the watchdog armed while the browser retries on its own (CONNECTING), stop it only once closed for good
       if (newEventSource.readyState === 2) connection.clearKeepalive()
@@ -278,12 +306,19 @@ function newSSEConnection(
         console.log('%c=!= Event source connection broken...', 'background-color: red; color: white')
 
         // Since SSE hides the response status, do a regular fetch to figure out if our credentials are rejected or not
+        const sentToken = headersToken
         fetch(path, { method: 'HEAD', headers: headers })
           .then((response) => {
             if (!isCurrent()) return
             if (response.status === 401) {
+              if (hasNewToken(sentToken)) {
+                console.debug('SSE: The token was refreshed during the credentials check, scheduling reconnect.')
+                scheduleReconnect()
+                return
+              }
               console.debug(`SSE: The server responded with "${response.status}", aborting reconnect.`)
               authRejected = true
+              rejectedToken = sentToken
               cancelQueuedReconnect()
               newEventSource.close()
               connection.clearKeepalive()
@@ -328,6 +363,18 @@ function reconnectStaleConnections(reason: string) {
   }
 }
 
+/**
+ * Reconnects all open SSE connections whose credentials have been rejected, once a different access token is available.
+ */
+function reconnectRejectedConnections() {
+  for (const conn of [...openSSEClients]) {
+    if (conn.canRetryAuth()) {
+      console.info(`SSE: access token changed, reconnecting ${conn.url}`)
+      conn.reconnect()
+    }
+  }
+}
+
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   // Wait a moment after waking up, buffered alive events may not have been processed yet
   const onVisible = () => {
@@ -336,9 +383,11 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const onOnline = () => reconnectStaleConnections('browser online')
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('online', onOnline)
+  const removeTokenListener = onAccessTokenSet(reconnectRejectedConnections)
   import.meta.hot?.dispose(() => {
     document.removeEventListener('visibilitychange', onVisible)
     window.removeEventListener('online', onOnline)
+    removeTokenListener()
   })
 }
 
