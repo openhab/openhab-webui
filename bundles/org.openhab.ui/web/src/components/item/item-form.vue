@@ -203,7 +203,13 @@ import TagInput from '@/components/tags/tag-input.vue'
 import * as types from '@/assets/item-types.js'
 import { Categories } from '@/assets/categories.js'
 
-import { validateItemName } from '@/components/item/item-helpers'
+import {
+  getItemSemanticType,
+  getSemanticParentSelection,
+  isSemanticParent,
+  itemLabel,
+  validateItemName
+} from '@/components/item/item-helpers'
 import uomMixin from '@/components/item/uom-mixin'
 
 export default {
@@ -417,32 +423,21 @@ export default {
     },
     async updateGroups(value) {
       const previousNames = [...this.item.groupNames]
-      const currentType = this.semanticType(this.item)
+      const currentType = getItemSemanticType(this.item)
       let availableItems = this.items
       if (!availableItems?.length) {
         availableItems = await this.$oh.api.get('/rest/items?staticDataOnly=true&metadata=semantics')
       }
       if (currentType) {
-        const previousParents = previousNames
-          .map((name) => availableItems.find((candidate) => candidate.name === name))
-          .filter((candidate) => candidate && this.isSemanticParent(candidate))
-        const proposedParents = value
-          .map((name) => availableItems.find((candidate) => candidate.name === name))
-          .filter((candidate) => candidate && this.isSemanticParent(candidate))
-        const newParent =
-          proposedParents.find((candidate) => !previousNames.includes(candidate.name)) ||
-          (previousParents.length === 0 && proposedParents.length > 1 ? proposedParents[1] : null)
-        const existingParent =
-          previousParents.find((candidate) => candidate.name !== newParent?.name) ||
-          (previousParents.length === 0 && proposedParents.length > 1 ? proposedParents[0] : null)
+        const { existingParent, newParent } = getSemanticParentSelection(previousNames, value, availableItems)
         if (existingParent && newParent) {
           f7.emit('modelPickerSelectionValidated', previousNames)
           f7.dialog
             .create({
               title: 'Semantic parent',
               text:
-                `${currentType} "${this.itemLabel(this.item)}" already belongs to another semantic parent.<br><br>` +
-                `Current parent:<br>- "${this.itemLabel(existingParent)}"<br><br>Switch parent to:<br>- "${this.itemLabel(newParent)}"?`,
+                `${currentType} "${itemLabel(this.item)}" already belongs to another semantic parent.<br><br>` +
+                `Current parent:<br>- "${itemLabel(existingParent)}"<br><br>Switch parent to:<br>- "${itemLabel(newParent)}"?`,
               buttons: [
                 {
                   text: 'Cancel',
@@ -461,7 +456,7 @@ export default {
                     const parentNames = new Set(
                       value
                         .map((name) => availableItems.find((candidate) => candidate.name === name))
-                        .filter((candidate) => candidate && this.isSemanticParent(candidate))
+                        .filter((candidate) => candidate && isSemanticParent(candidate))
                         .map((candidate) => candidate.name)
                     )
                     const switchedNames = value.filter((name) => !parentNames.has(name))
@@ -477,27 +472,6 @@ export default {
         }
       }
       this.item.groupNames = value
-    },
-    semanticType(item) {
-      const semantics = item?.metadata?.semantics?.value
-      if (semantics?.startsWith('Location')) return 'Location'
-      if (semantics?.startsWith('Equipment')) return 'Equipment'
-      if (semantics?.startsWith('Point')) return 'Point'
-      if (item?.tags?.some((tag) => tag.startsWith('Location'))) return 'Location'
-      if (item?.tags?.some((tag) => tag.startsWith('Equipment'))) return 'Equipment'
-      if (item?.tags?.some((tag) => tag.startsWith('Point'))) return 'Point'
-      return null
-    },
-    isSemanticParent(item) {
-      const semantics = item?.metadata?.semantics?.value
-      return (
-        semantics?.startsWith('Location') ||
-        semantics?.startsWith('Equipment') ||
-        item?.tags?.some((tag) => tag.startsWith('Location') || tag.startsWith('Equipment'))
-      )
-    },
-    itemLabel(item) {
-      return item?.label ? (item.name ? `${item.label} (${item.name})` : item.label) : item?.name
     },
     updateLabel(event) {
       if (this.createMode && (!this.item.name || this.item.name === this.$oh.utils.normalizeLabel(this.item.label))) {

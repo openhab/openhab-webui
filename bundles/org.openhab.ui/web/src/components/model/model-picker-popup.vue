@@ -110,6 +110,7 @@ import ModelMixin from '@/pages/settings/model/model-mixin'
 
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { getItemSemanticType } from '@/components/item/item-helpers'
 
 export default {
   mixins: [ModelMixin],
@@ -177,7 +178,7 @@ export default {
 
       if (this.excludeSemanticTypes?.length) {
         const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
-        if (excludeSemanticTypes.some((semanticType) => item.metadata?.semantics?.value?.startsWith(semanticType))) {
+        if (excludeSemanticTypes.includes(getItemSemanticType(item) || '')) {
           return false
         }
       }

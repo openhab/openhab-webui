@@ -106,6 +106,7 @@ import ModelPickerPopup from '@/components/model/model-picker-popup.vue'
 import { nextTick } from 'vue'
 
 import * as api from '@/api'
+import { getItemSemanticType, matchesSemanticFilter } from '@/components/item/item-helpers'
 
 export default {
   props: {
@@ -175,9 +176,7 @@ export default {
       let filteredItems = this.unfilteredItems
       if (this.excludeSemanticTypes?.length) {
         const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
-        filteredItems = filteredItems.filter(
-          (i) => !excludeSemanticTypes.some((semanticType) => i.metadata?.semantics?.value?.startsWith(semanticType))
-        )
+        filteredItems = filteredItems.filter((i) => !excludeSemanticTypes.includes(getItemSemanticType(i) || ''))
       }
       if (this.showFilterToggle && !this.filtered) return filteredItems
 
@@ -257,9 +256,7 @@ export default {
     },
     filterSemanticItems(items, filterSemantic) {
       const filterSemanticArray = Array.isArray(filterSemantic) ? filterSemantic : [filterSemantic]
-      return filterSemanticArray.flatMap((f) =>
-        items.filter((i) => i.metadata?.semantics?.value?.includes(f) || i.metadata?.semantics?.config?.relatesTo?.includes(f))
-      )
+      return filterSemanticArray.flatMap((filter) => items.filter((item) => matchesSemanticFilter(item, filter)))
     },
     openPopup() {
       this.popupOpen = true

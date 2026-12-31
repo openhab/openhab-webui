@@ -2,6 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { f7 } from 'framework7-vue'
 
 import ItemForm from './item-form.vue'
+import { getItemSemanticType } from './item-helpers'
+
+vi.mock('@/js/stores/useSemanticsStore', () => ({
+  useSemanticsStore: () => ({
+    Locations: ['Location', 'Location_Room'],
+    Equipment: ['Equipment', 'Equipment_Light'],
+    Points: ['Point', 'Point_Switch'],
+    Properties: ['Property']
+  })
+}))
 
 vi.mock('framework7-vue', () => ({
   f7: {
@@ -22,9 +32,9 @@ function callMethod(method: string, context: Record<string, unknown>, ...args: u
 
 describe('item-form semantic parent selection', () => {
   it('recognizes Point, Location, and Equipment items', () => {
-    expect(callMethod('semanticType', {}, { metadata: { semantics: { value: 'Point_Switch' } } })).toBe('Point')
-    expect(callMethod('semanticType', {}, { metadata: { semantics: { value: 'Location_Room' } } })).toBe('Location')
-    expect(callMethod('semanticType', {}, { metadata: { semantics: { value: 'Equipment_Light' } } })).toBe('Equipment')
+    expect(getItemSemanticType({ name: 'CeilingSwitch', metadata: { semantics: { value: 'Point_Switch' } } })).toBe('Point')
+    expect(getItemSemanticType({ name: 'LivingRoom', metadata: { semantics: { value: 'Location_Room' } } })).toBe('Location')
+    expect(getItemSemanticType({ name: 'CeilingLight', metadata: { semantics: { value: 'Equipment_Light' } } })).toBe('Equipment')
   })
 
   it('offers switching and restores the previous selection on cancel', async () => {

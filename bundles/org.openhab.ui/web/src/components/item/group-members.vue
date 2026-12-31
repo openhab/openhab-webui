@@ -37,6 +37,7 @@ import { f7 } from 'framework7-vue'
 import Item from './item.vue'
 import ItemPicker from '@/components/config/controls/item-picker.vue'
 import { showToast } from '@/js/dialog-promises'
+import { getItemSemanticType, getSemanticParentName, isSemanticParent, itemLabel } from '@/components/item/item-helpers'
 
 export default {
   props: {
@@ -103,33 +104,27 @@ export default {
       const newlyPickedNames = value.filter((name) => !previousNames.includes(name))
       this.pickedMemberNames = [...value]
 
-      const groupSemantics = this.groupItem.metadata?.semantics?.value
-      if (!groupSemantics?.startsWith('Location') && !groupSemantics?.startsWith('Equipment')) return
+      const groupSemanticType = getItemSemanticType(this.groupItem)
+      if (groupSemanticType !== 'Location' && groupSemanticType !== 'Equipment') return
 
       let availableItems = await this.$oh.api.get('/rest/items?staticDataOnly=true&metadata=semantics')
       for (const memberName of newlyPickedNames) {
         const member = availableItems.find((item) => item.name === memberName)
-        if (!member?.metadata?.semantics) continue
+        if (!getItemSemanticType(member)) continue
 
-        const memberSemantics = member.metadata.semantics
-        const memberValue = memberSemantics.value || ''
-        if (!memberValue.startsWith('Location') && !memberValue.startsWith('Equipment') && !memberValue.startsWith('Point')) continue
-
-        const config = memberSemantics.config || {}
-        const existingParentName = config.hasLocation || config.isPointOf || config.isPartOf
+        const existingParentName = getSemanticParentName(member)
         if (!existingParentName || existingParentName === this.groupItem.name) continue
 
         const existingParent = availableItems.find((item) => item.name === existingParentName)
-        const existingParentSemantics = existingParent?.metadata?.semantics?.value
-        if (!existingParentSemantics?.startsWith('Location') && !existingParentSemantics?.startsWith('Equipment')) continue
+        if (!isSemanticParent(existingParent)) continue
 
         await new Promise((resolve) => {
           f7.dialog
             .create({
               title: 'Semantic parent',
               text:
-                `Item "${this.itemLabel(member)}" is already assigned to another semantic parent.<br><br>` +
-                `Current parent:<br>- "${this.itemLabel(existingParent)}"<br><br>Change its parent to:<br>- "${this.itemLabel(this.groupItem)}"?`,
+                `Item "${itemLabel(member)}" is already assigned to another semantic parent.<br><br>` +
+                `Current parent:<br>- "${itemLabel(existingParent)}"<br><br>Change its parent to:<br>- "${itemLabel(this.groupItem)}"?`,
               buttons: [
                 {
                   text: 'Cancel',
@@ -155,9 +150,6 @@ export default {
             .open()
         })
       }
-    },
-    itemLabel(item) {
-      return item?.label ? (item.name ? `${item.label} (${item.name})` : item.label) : item?.name
     },
     updateMembers() {
       const itemsToAdd = this.pickedMemberNames.filter((m) => !this.editableMemberNames.includes(m))

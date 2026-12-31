@@ -3,6 +3,15 @@ import { f7 } from 'framework7-vue'
 
 import GroupMembers from './group-members.vue'
 
+vi.mock('@/js/stores/useSemanticsStore', () => ({
+  useSemanticsStore: () => ({
+    Locations: ['Location', 'Location_Room'],
+    Equipment: ['Equipment', 'Equipment_Light'],
+    Points: ['Point', 'Point_Switch'],
+    Properties: ['Property']
+  })
+}))
+
 vi.mock('framework7-vue', () => ({
   f7: {
     dialog: {
