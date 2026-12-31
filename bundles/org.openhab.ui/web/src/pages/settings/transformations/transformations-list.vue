@@ -59,17 +59,28 @@
         </f7-list>
       </f7-col>
 
-      <f7-col v-show="ready">
-        <div class="searchbar-found padding-left padding-right">
-          <f7-segmented strong tag="p">
-            <f7-button :active="groupBy === 'alphabetical'" @click="switchGroupOrder('alphabetical')"> Alphabetical </f7-button>
-            <f7-button :active="groupBy === 'type'" @click="switchGroupOrder('type')"> By type </f7-button>
-          </f7-segmented>
-        </div>
-
-        <group-box
-          :title="filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found'"
-          full-width>
+      <f7-col v-show="transformations.length > 0">
+        <group-box full-width>
+          <list-header>
+            <template v-if="selection.selectionMode" #before-title>
+              <f7-checkbox
+                :indeterminate="selection.someSelected && !selection.allSelected"
+                :checked="selection.allSelected"
+                :disabled="selectableTransformationUids.length === 0"
+                @change="selection.selectDeselectAll">
+                <span class="sr-only">Select all</span>
+              </f7-checkbox>
+            </template>
+            <template #title>
+              {{ filteredTransformations.length > 0 ? filteredTransformations.length + ' transformations' : 'No transformations found' }}
+            </template>
+            <template #button>
+              <f7-segmented strong class="grouping-switch">
+                <f7-button :active="groupBy === 'alphabetical'" @click="groupBy = 'alphabetical'">A-Z</f7-button>
+                <f7-button :active="groupBy === 'type'" @click="groupBy = 'type'">Type</f7-button>
+              </f7-segmented>
+            </template>
+          </list-header>
           <f7-list
             class="searchbar-found col transformations-list"
             ref="transformationsList"
@@ -84,8 +95,8 @@
                 class="transformationlist-item"
                 :checkbox="selection.selectionMode && transformation.editable"
                 :checked="selection.isSelected(transformation.uid)"
-                @click.ctrl="ctrlClick($event, transformation)"
-                @click.meta="ctrlClick($event, transformation)"
+                @click.ctrl="selection.ctrlClick($event, transformation.uid)"
+                @click.meta="selection.ctrlClick($event, transformation.uid)"
                 @click.exact="click($event, transformation)"
                 link=""
                 :title="transformation.label"
@@ -141,6 +152,7 @@ import { f7, theme } from 'framework7-vue'
 import ClipboardIcon from '@/components/util/clipboard-icon.vue'
 import EmptyStatePlaceholder from '@/components/empty-state-placeholder.vue'
 import ListSelectionActions from '@/components/list/list-selection-actions.vue'
+import ListHeader from '@/components/list/list-header.vue'
 
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useSelection } from '@/components/useSelection'
@@ -149,7 +161,7 @@ import * as api from '@/api'
 import { showToast, showConfirmDialog } from '@/js/dialog-promises'
 import { BREAKPOINTS } from '@/js/constants/breakpoints'
 
-const storagePrefix = 'openhab.ui:transformations:'
+const storagePrefix = 'openhab.ui:transformations.'
 
 export default {
   props: {
@@ -158,7 +170,8 @@ export default {
   components: {
     EmptyStatePlaceholder,
     ClipboardIcon,
-    ListSelectionActions
+    ListSelectionActions,
+    ListHeader
   },
   setup() {
     const transformations = shallowRef([])
@@ -183,7 +196,18 @@ export default {
 
     const selection = reactive(useSelection(selectableTransformationUids))
 
-    return { f7, theme, lastSearchQuery, BREAKPOINTS, selection, transformations, runtimeStore, searchQuery, filteredTransformations }
+    return {
+      f7,
+      theme,
+      lastSearchQuery,
+      BREAKPOINTS,
+      selection,
+      transformations,
+      runtimeStore,
+      searchQuery,
+      filteredTransformations,
+      selectableTransformationUids
+    }
   },
   data() {
     return {
@@ -228,6 +252,14 @@ export default {
       }
     }
   },
+  watch: {
+    async groupBy(newValue, oldValue) {
+      await nextTick()
+      if (newValue === 'alphabetical' && this.$refs.listIndex) {
+        this.$refs.listIndex.update()
+      }
+    }
+  },
   methods: {
     async onPageAfterIn() {
       this.load()
@@ -256,21 +288,6 @@ export default {
         if (this.$device.desktop && this.$refs.searchbar) this.$refs.searchbar.$el.f7Searchbar.$inputEl[0].focus()
         this.$refs.searchbar?.$el.f7Searchbar.search(this.lastSearchQuery || '')
       })
-    },
-    switchGroupOrder(groupBy) {
-      this.groupBy = groupBy
-      const searchbar = this.$refs.searchbar.$el.f7Searchbar
-      const filterQuery = searchbar.query
-      nextTick(() => {
-        if (filterQuery) {
-          searchbar.clear()
-          searchbar.search(filterQuery)
-        }
-        if (groupBy === 'alphabetical') this.$refs.listIndex.update()
-      })
-    },
-    ctrlClick(event, transformation) {
-      this.selection.ctrlClick(event, transformation.uid)
     },
     click(event, transformation) {
       if (this.selection.selectionMode) {
