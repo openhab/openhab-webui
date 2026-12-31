@@ -201,6 +201,7 @@ import AddonStatsLine from '@/components/addons/addon-stats-line.vue'
 import AddonInfoTable from '@/components/addons/addon-info-table.vue'
 import AddonLogo from '@/components/addons/addon-logo.vue'
 import { AddonDocPaths, AddonTitles } from '@/assets/addon-store.ts'
+import { resolveAddonDescriptionLinks } from './addon-description-links'
 
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
@@ -371,9 +372,9 @@ export default {
               body = body.replace(/<\/pre>/gm, '</pre></div>')
               body = body.replace(/<table>/gm, '<div class="data-table"><table>')
               body = body.replace(/<\/table>/gm, '</table></div>')
-              body = body.replace(/<a href="http/gm, '<a class="external" target="_blank" href="http')
               body = body.replace(/<img src="doc/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/doc')
               body = body.replace(/<img src="contrib/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/contrib')
+              body = resolveAddonDescriptionLinks(body, this.docLinkUrl, useRuntimeStore().websiteUrl)
             }
 
             this.parsedDescription = body
