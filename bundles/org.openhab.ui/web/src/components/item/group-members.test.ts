@@ -29,10 +29,12 @@ describe('group-members semantic parent selection', () => {
   it('offers changing the semantic parent of a newly picked member', async () => {
     let changeCallback: (() => void) | undefined
     const open = vi.fn()
-    const create = vi.spyOn(f7.dialog, 'create').mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
-      changeCallback = options.buttons.find((button) => button.text === 'Change')?.onClick
-      return { open } as never
-    })
+    const create = vi
+      .spyOn(f7.dialog, 'create')
+      .mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
+        changeCallback = options.buttons.find((button) => button.text === 'Change')?.onClick
+        return { open } as never
+      })
 
     const context = {
       groupItem: {
@@ -78,10 +80,12 @@ describe('group-members semantic parent selection', () => {
 
   it('restores the previous selection when parent switching is canceled', async () => {
     let cancelCallback: (() => void) | undefined
-    const create = vi.spyOn(f7.dialog, 'create').mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
-      cancelCallback = options.buttons.find((button) => button.text === 'Cancel')?.onClick
-      return { open: vi.fn() } as never
-    })
+    const create = vi
+      .spyOn(f7.dialog, 'create')
+      .mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
+        cancelCallback = options.buttons.find((button) => button.text === 'Cancel')?.onClick
+        return { open: vi.fn() } as never
+      })
 
     const context = {
       groupItem: {
