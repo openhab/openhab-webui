@@ -378,15 +378,18 @@ export default {
               body = body.replace(/<a href="([^"#][^"]*)"/gm, (match, href) => {
                 const absoluteUrl = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)
                 const rootRelativeUrl = href.startsWith('/')
-                const cleanHref = href.replace(/\.md(?=$|#)/, '')
-
-                const resolvedHref = absoluteUrl
-                  ? href
+                const baseUrl = absoluteUrl
+                  ? undefined
                   : rootRelativeUrl
-                    ? new URL(cleanHref, useRuntimeStore().websiteUrl).href
-                    : normalizedDocLinkUrl
-                      ? new URL(cleanHref, normalizedDocLinkUrl).href
-                      : cleanHref
+                    ? useRuntimeStore().websiteUrl
+                    : normalizedDocLinkUrl || 'http://localhost'
+                const cleanUrl = new URL(href, baseUrl)
+                cleanUrl.pathname = cleanUrl.pathname.replace(/\.md$/, '')
+
+                const resolvedHref =
+                  absoluteUrl || rootRelativeUrl || normalizedDocLinkUrl
+                    ? cleanUrl.href
+                    : `${cleanUrl.pathname.replace(/^\//, '')}${cleanUrl.search}${cleanUrl.hash}`
 
                 return `<a class="external" target="_blank" href="${resolvedHref}"`
               })
