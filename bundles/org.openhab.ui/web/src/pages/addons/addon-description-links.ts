@@ -12,3 +12,14 @@ export function resolveAddonDescriptionHref(href: string, docLinkUrl: string, we
     ? cleanUrl.href
     : `${cleanUrl.pathname.replace(/^\//, '')}${cleanUrl.search}${cleanUrl.hash}`
 }
+
+export function resolveAddonDescriptionLinks(body: string, docLinkUrl: string, websiteUrl: string): string {
+  return body.replace(/<a href="([^"#][^"]*)"/gm, (match, href) => {
+    try {
+      const resolvedHref = resolveAddonDescriptionHref(href, docLinkUrl, websiteUrl)
+      return `<a class="external" target="_blank" href="${resolvedHref}"`
+    } catch {
+      return match
+    }
+  })
+}
