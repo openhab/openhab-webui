@@ -364,6 +364,8 @@ export default {
               // convert MD to HTML
               body = marked.parse(text)
 
+              const normalizedDocLinkUrl = this.docLinkUrl ? this.docLinkUrl.replace(/\/?$/, '/') : ''
+
               // perform a few replaces on HTML body for Markdown readmes on GitHub
               body = body.replace(/<p>{% include base.html %}<\/p>\n/gm, '')
               body = body.replace(/<h1.*$/gm, '')
@@ -373,9 +375,19 @@ export default {
               body = body.replace(/<\/table>/gm, '</table></div>')
               body = body.replace(/<img src="doc/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/doc')
               body = body.replace(/<img src="contrib/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/contrib')
-              body = body.replace(/<a href="([^"#]*)"/gm, (match, href) => {
+              body = body.replace(/<a href="([^"#][^"]*)"/gm, (match, href) => {
                 const absoluteUrl = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)
-                const resolvedHref = absoluteUrl ? href : `${this.docLinkUrl}/${href.replace(/^\/+/, '').replace(/\.md(?=$|#)/, '')}`
+                const rootRelativeUrl = href.startsWith('/')
+                const cleanHref = href.replace(/\.md(?=$|#)/, '')
+
+                const resolvedHref = absoluteUrl
+                  ? href
+                  : rootRelativeUrl
+                    ? new URL(cleanHref, useRuntimeStore().websiteUrl).href
+                    : normalizedDocLinkUrl
+                      ? new URL(cleanHref, normalizedDocLinkUrl).href
+                      : cleanHref
+
                 return `<a class="external" target="_blank" href="${resolvedHref}"`
               })
             }
