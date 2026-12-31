@@ -20,7 +20,7 @@
           :filterType="compatibleItemTypes"
           :excludeSemanticTypes="excludedMemberSemanticTypes"
           :showFilterToggle="true"
-          @input="(members) => (pickedMemberNames = members)" />
+          @input="updatePickedMembers" />
       </f7-list-group>
     </f7-list>
     <f7-card-footer>
@@ -51,7 +51,8 @@ export default {
   data() {
     return {
       editMembers: false,
-      pickedMemberNames: []
+      pickedMemberNames: [],
+      semanticParentUpdates: {}
     }
   },
   computed: {
@@ -90,10 +91,73 @@ export default {
   methods: {
     enableEditMode() {
       this.pickedMemberNames = this.editableMemberNames
+      this.semanticParentUpdates = {}
       this.editMembers = true
     },
     cancelEditMode() {
+      this.semanticParentUpdates = {}
       this.editMembers = false
+    },
+    async updatePickedMembers(value) {
+      const previousNames = [...this.pickedMemberNames]
+      const newlyPickedNames = value.filter((name) => !previousNames.includes(name))
+      this.pickedMemberNames = [...value]
+
+      const groupSemantics = this.groupItem.metadata?.semantics?.value
+      if (!groupSemantics?.startsWith('Location') && !groupSemantics?.startsWith('Equipment')) return
+
+      let availableItems = await this.$oh.api.get('/rest/items?staticDataOnly=true&metadata=semantics')
+      for (const memberName of newlyPickedNames) {
+        const member = availableItems.find((item) => item.name === memberName)
+        if (!member?.metadata?.semantics) continue
+
+        const memberSemantics = member.metadata.semantics
+        const memberValue = memberSemantics.value || ''
+        if (!memberValue.startsWith('Location') && !memberValue.startsWith('Equipment') && !memberValue.startsWith('Point')) continue
+
+        const config = memberSemantics.config || {}
+        const existingParentName = config.hasLocation || config.isPointOf || config.isPartOf
+        if (!existingParentName || existingParentName === this.groupItem.name) continue
+
+        const existingParent = availableItems.find((item) => item.name === existingParentName)
+        const existingParentSemantics = existingParent?.metadata?.semantics?.value
+        if (!existingParentSemantics?.startsWith('Location') && !existingParentSemantics?.startsWith('Equipment')) continue
+
+        await new Promise((resolve) => {
+          f7.dialog
+            .create({
+              title: 'Semantic parent',
+              text:
+                `Item "${this.itemLabel(member)}" is already assigned to another semantic parent.<br><br>` +
+                `Current parent:<br>- "${this.itemLabel(existingParent)}"<br><br>Change its parent to:<br>- "${this.itemLabel(this.groupItem)}"?`,
+              buttons: [
+                {
+                  text: 'Cancel',
+                  color: 'gray',
+                  keycodes: [27],
+                  onClick: () => {
+                    this.pickedMemberNames = this.pickedMemberNames.filter((name) => name !== memberName)
+                    delete this.semanticParentUpdates[memberName]
+                    resolve()
+                  }
+                },
+                {
+                  text: 'Change',
+                  strong: true,
+                  keycodes: [13],
+                  onClick: () => {
+                    this.semanticParentUpdates[memberName] = existingParentName
+                    resolve()
+                  }
+                }
+              ]
+            })
+            .open()
+        })
+      }
+    },
+    itemLabel(item) {
+      return item?.label ? (item.name ? `${item.label} (${item.name})` : item.label) : item?.name
     },
     updateMembers() {
       const itemsToAdd = this.pickedMemberNames.filter((m) => !this.editableMemberNames.includes(m))
@@ -116,7 +180,10 @@ export default {
         () => {
           const promises = [
             ...itemsToAdd.map((item) => this.$oh.api.put(`/rest/items/${vm.groupItem.name}/members/${item}`)),
-            ...itemsToRemove.map((item) => this.$oh.api.delete(`/rest/items/${vm.groupItem.name}/members/${item}`))
+            ...itemsToRemove.map((item) => this.$oh.api.delete(`/rest/items/${vm.groupItem.name}/members/${item}`)),
+            ...Object.entries(vm.semanticParentUpdates).map(([itemName, oldParentName]) =>
+              vm.$oh.api.delete(`/rest/items/${oldParentName}/members/${itemName}`)
+            )
           ]
 
           Promise.all(promises)
