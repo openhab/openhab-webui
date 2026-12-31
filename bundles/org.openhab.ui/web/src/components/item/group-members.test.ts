@@ -29,7 +29,7 @@ describe('group-members semantic parent selection', () => {
   it('offers changing the semantic parent of a newly picked member', async () => {
     let changeCallback: (() => void) | undefined
     const open = vi.fn()
-    vi.spyOn(f7.dialog, 'create').mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
+    const create = vi.spyOn(f7.dialog, 'create').mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
       changeCallback = options.buttons.find((button) => button.text === 'Change')?.onClick
       return { open } as never
     })
@@ -68,7 +68,7 @@ describe('group-members semantic parent selection', () => {
     }
 
     const updatePromise = callMethod('updatePickedMembers', context, ['LivingRoom', 'CeilingLight'])
-    await vi.waitFor(() => expect(f7.dialog.create).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce())
     changeCallback?.()
     await updatePromise
 
@@ -78,7 +78,7 @@ describe('group-members semantic parent selection', () => {
 
   it('restores the previous selection when parent switching is canceled', async () => {
     let cancelCallback: (() => void) | undefined
-    vi.spyOn(f7.dialog, 'create').mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
+    const create = vi.spyOn(f7.dialog, 'create').mockImplementation((options: { buttons: Array<{ text: string; onClick?: () => void }> }) => {
       cancelCallback = options.buttons.find((button) => button.text === 'Cancel')?.onClick
       return { open: vi.fn() } as never
     })
@@ -115,7 +115,7 @@ describe('group-members semantic parent selection', () => {
     }
 
     const updatePromise = callMethod('updatePickedMembers', context, ['KitchenLight'])
-    await vi.waitFor(() => expect(f7.dialog.create).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce())
     cancelCallback?.()
     await updatePromise
 
@@ -123,7 +123,7 @@ describe('group-members semantic parent selection', () => {
   })
 
   it('removes the member from the old semantic parent group when applied', async () => {
-    vi.mocked(f7.dialog.confirm).mockImplementation((_text: string, _title: string, onConfirm: () => void) => onConfirm())
+    const confirm = vi.spyOn(f7.dialog, 'confirm').mockImplementation((_text: string, _title: string, onConfirm: () => void) => onConfirm())
 
     const put = vi.fn().mockResolvedValue(undefined)
     const deleteRequest = vi.fn().mockResolvedValue(undefined)

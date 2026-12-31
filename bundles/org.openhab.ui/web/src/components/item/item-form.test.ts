@@ -68,6 +68,7 @@ describe('item-form semantic parent selection', () => {
   })
 
   it('does not fail or open a dialog when no item list is available', async () => {
+    const create = vi.spyOn(f7.dialog, 'create')
     const context = {
       item: {
         name: 'CeilingSwitch',
@@ -88,6 +89,6 @@ describe('item-form semantic parent selection', () => {
 
     await callMethod('updateGroups', context, ['LivingRoom', 'CeilingLight'])
     expect(context.$oh.api.get).toHaveBeenCalledWith('/rest/items?staticDataOnly=true&metadata=semantics')
-    expect(f7.dialog.create).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
   })
 })
