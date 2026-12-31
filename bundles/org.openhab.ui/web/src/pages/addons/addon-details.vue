@@ -201,6 +201,7 @@ import AddonStatsLine from '@/components/addons/addon-stats-line.vue'
 import AddonInfoTable from '@/components/addons/addon-info-table.vue'
 import AddonLogo from '@/components/addons/addon-logo.vue'
 import { AddonDocPaths, AddonTitles } from '@/assets/addon-store.ts'
+import { resolveAddonDescriptionHref } from './addon-description-links'
 
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
@@ -376,20 +377,7 @@ export default {
               body = body.replace(/<img src="doc/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/doc')
               body = body.replace(/<img src="contrib/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/contrib')
               body = body.replace(/<a href="([^"#][^"]*)"/gm, (match, href) => {
-                const absoluteUrl = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)
-                const rootRelativeUrl = href.startsWith('/')
-                const baseUrl = absoluteUrl
-                  ? undefined
-                  : rootRelativeUrl
-                    ? useRuntimeStore().websiteUrl
-                    : normalizedDocLinkUrl || 'http://localhost'
-                const cleanUrl = new URL(href, baseUrl)
-                cleanUrl.pathname = cleanUrl.pathname.replace(/\.md$/, '')
-
-                const resolvedHref =
-                  absoluteUrl || rootRelativeUrl || normalizedDocLinkUrl
-                    ? cleanUrl.href
-                    : `${cleanUrl.pathname.replace(/^\//, '')}${cleanUrl.search}${cleanUrl.hash}`
+                const resolvedHref = resolveAddonDescriptionHref(href, normalizedDocLinkUrl, useRuntimeStore().websiteUrl)
 
                 return `<a class="external" target="_blank" href="${resolvedHref}"`
               })
