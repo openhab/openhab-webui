@@ -1,4 +1,4 @@
-import { getYAxis, renderValueAxis, toPrimitiveMarkers } from './analyzer-helpers.ts'
+import { getYAxis, isPeriod, renderValueAxis, toPrimitiveMarkers } from './analyzer-helpers.ts'
 
 import {
   Marker,
@@ -51,7 +51,7 @@ const timeCoordSystem: CoordSystem = {
   initCoordSystem(coordSettings?: Partial<TimeCoordSettings>): TimeCoordSettings {
     const typeOptions: ChartType[] = [ChartType.day, ChartType.isoWeek, ChartType.week, ChartType.month, ChartType.year]
     return {
-      period: coordSettings?.period || PeriodType.D,
+      period: coordSettings?.period && isPeriod(coordSettings.period) ? coordSettings.period : PeriodType.D,
       categoryAxisValues: [],
       valueAxesOptions: [],
       typeOptions,
@@ -80,9 +80,9 @@ const timeCoordSystem: CoordSystem = {
     }
 
     if (item.type.startsWith('Number') || ('groupType' in item && item.groupType?.startsWith('Number'))) {
-      options.marker = Marker.none
+      options.marker = seriesOptions.marker ?? Marker.none
       options.showAxesOptions = true
-      options.type = seriesOptions?.type && options.typeOptions.includes(seriesOptions.type) ? seriesOptions.type : SeriesType.line
+      options.type = seriesOptions.type && options.typeOptions.includes(seriesOptions.type) ? seriesOptions.type : SeriesType.line
     } else if (
       item.type === 'Dimmer' ||
       ('groupType' in item && item.groupType === 'Dimmer') ||
@@ -91,7 +91,7 @@ const timeCoordSystem: CoordSystem = {
     ) {
       options.showAxesOptions = false
       options.marker = Marker.none
-      options.type = seriesOptions?.type && options.typeOptions.includes(seriesOptions.type) ? seriesOptions.type : SeriesType.line
+      options.type = seriesOptions.type && options.typeOptions.includes(seriesOptions.type) ? seriesOptions.type : SeriesType.line
     } else {
       options.typeOptions = [SeriesType.state]
       options.showAxesOptions = false

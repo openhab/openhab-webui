@@ -1,5 +1,5 @@
 <template>
-  <oh-chart-component ref="chart" :context="context" />
+  <oh-chart-component ref="chart" :context="context" @update:period="$emit('update:period', $event)" />
 </template>
 
 <script>
@@ -13,6 +13,7 @@ export default {
   props: {
     context: Object
   },
+  emits: ['update:period'],
   widget: OhChartDefinition,
   methods: {
     forceRerender() {
