@@ -166,7 +166,7 @@
           label="Select"
           :value="item.groupNames"
           :items="items"
-          @input="(value) => (this.item.groupNames = value)"
+          @input="updateGroups"
           :multiple="true"
           filterType="Group"
           :filterGroupType="compatibleGroupTypes"
@@ -210,7 +210,10 @@ export default {
   mixins: [uomMixin],
   props: {
     item: Object,
-    items: Array,
+    items: {
+      type: Array,
+      default: () => []
+    },
     createMode: Boolean,
     hideCategory: Boolean,
     hideType: Boolean,
@@ -411,6 +414,82 @@ export default {
       if (groupIndex >= 0) {
         this.item.groupNames.splice(groupIndex, 1)
       }
+    },
+    async updateGroups(value) {
+      const previousNames = [...this.item.groupNames]
+      const currentType = this.semanticType(this.item)
+      let availableItems = this.items
+      if (!availableItems?.length) {
+        availableItems = await this.$oh.api.get('/rest/items?staticDataOnly=true&metadata=semantics')
+      }
+      if (currentType) {
+        const previousParents = previousNames
+          .map((name) => availableItems.find((candidate) => candidate.name === name))
+          .filter((candidate) => candidate && this.isSemanticParent(candidate))
+        const newNames = value.filter((name) => !previousNames.includes(name))
+        const newParent = newNames
+          .map((name) => availableItems.find((candidate) => candidate.name === name))
+          .find((candidate) => candidate && this.isSemanticParent(candidate))
+        const existingParent = previousParents.find((candidate) => candidate.name !== newParent?.name)
+        if (existingParent && newParent) {
+          f7.dialog
+            .create({
+              title: 'Semantic parent',
+              text:
+                `${currentType} "${this.itemLabel(this.item)}" already belongs to another semantic parent.<br><br>` +
+                `Current parent:<br>- "${this.itemLabel(existingParent)}"<br><br>Switch parent to:<br>- "${this.itemLabel(newParent)}"?`,
+              buttons: [
+                {
+                  text: 'Cancel',
+                  color: 'gray',
+                  keycodes: [27],
+                  onClick: () => {
+                    this.item.groupNames = [...previousNames]
+                  }
+                },
+                {
+                  text: 'Switch',
+                  strong: true,
+                  keycodes: [13],
+                  onClick: () => {
+                    const parentNames = new Set(
+                      value
+                        .map((name) => availableItems.find((candidate) => candidate.name === name))
+                        .filter((candidate) => candidate && this.isSemanticParent(candidate))
+                        .map((candidate) => candidate.name)
+                    )
+                    this.item.groupNames = value.filter((name) => !parentNames.has(name))
+                    this.item.groupNames.push(newParent.name)
+                  }
+                }
+              ]
+            })
+            .open()
+          return
+        }
+      }
+      this.item.groupNames = value
+    },
+    semanticType(item) {
+      const semantics = item?.metadata?.semantics?.value
+      if (semantics?.startsWith('Location')) return 'Location'
+      if (semantics?.startsWith('Equipment')) return 'Equipment'
+      if (semantics?.startsWith('Point')) return 'Point'
+      if (item?.tags?.some((tag) => tag.startsWith('Location'))) return 'Location'
+      if (item?.tags?.some((tag) => tag.startsWith('Equipment'))) return 'Equipment'
+      if (item?.tags?.some((tag) => tag.startsWith('Point'))) return 'Point'
+      return null
+    },
+    isSemanticParent(item) {
+      const semantics = item?.metadata?.semantics?.value
+      return (
+        semantics?.startsWith('Location') ||
+        semantics?.startsWith('Equipment') ||
+        item?.tags?.some((tag) => tag.startsWith('Location') || tag.startsWith('Equipment'))
+      )
+    },
+    itemLabel(item) {
+      return item?.label ? (item.name ? `${item.label} (${item.name})` : item.label) : item?.name
     },
     updateLabel(event) {
       if (this.createMode && (!this.item.name || this.item.name === this.$oh.utils.normalizeLabel(this.item.label))) {

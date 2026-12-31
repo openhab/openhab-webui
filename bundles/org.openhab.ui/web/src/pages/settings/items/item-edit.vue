@@ -215,7 +215,7 @@ export default {
         }
         this.item = newItem
         this.savedItem = cloneDeep(this.item)
-        this.$oh.api.get('/rest/items?staticDataOnly=true').then((items) => {
+        this.$oh.api.get('/rest/items?staticDataOnly=true&metadata=semantics').then((items) => {
           this.items = items
           this.ready = true
           this.loading = false
