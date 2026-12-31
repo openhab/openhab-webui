@@ -16,6 +16,7 @@ describe('resolveAddonDescriptionHref', () => {
     ['./guide.md', docLinkUrl, 'https://www.openhab.org/addons/bindings/zwave/guide'],
     ['../guide.md', docLinkUrl, 'https://www.openhab.org/addons/bindings/guide'],
     ['guide.md?lang=en#setup', docLinkUrl, 'https://www.openhab.org/addons/bindings/zwave/guide?lang=en#setup'],
+    ['guide.md', 'https://www.openhab.org/addons/bindings/zwave', 'https://www.openhab.org/addons/bindings/zwave/guide'],
     ['guide.md', '', 'guide']
   ])('resolves %s with doc link %s', (href, linkUrl, expected) => {
     expect(resolveAddonDescriptionHref(href, linkUrl, websiteUrl)).toBe(expected)

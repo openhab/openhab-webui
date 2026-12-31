@@ -365,8 +365,6 @@ export default {
               // convert MD to HTML
               body = marked.parse(text)
 
-              const normalizedDocLinkUrl = this.docLinkUrl ? this.docLinkUrl.replace(/\/?$/, '/') : ''
-
               // perform a few replaces on HTML body for Markdown readmes on GitHub
               body = body.replace(/<p>{% include base.html %}<\/p>\n/gm, '')
               body = body.replace(/<h1.*$/gm, '')
@@ -376,7 +374,7 @@ export default {
               body = body.replace(/<\/table>/gm, '</table></div>')
               body = body.replace(/<img src="doc/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/doc')
               body = body.replace(/<img src="contrib/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/contrib')
-              body = resolveAddonDescriptionLinks(body, normalizedDocLinkUrl, useRuntimeStore().websiteUrl)
+              body = resolveAddonDescriptionLinks(body, this.docLinkUrl, useRuntimeStore().websiteUrl)
             }
 
             this.parsedDescription = body
