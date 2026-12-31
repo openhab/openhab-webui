@@ -47,7 +47,7 @@ export default {
   },
   methods: {
     sendCommandDebounced(value, stop = false) {
-      if ((value === this.value && !stop) || value === this.lastValueSent) return
+      if (value === this.value && (!stop || value === this.lastValueSent)) return
 
       if (this.config.variable) {
         const variableScope = getVariableScope(this.context.ctxVars, this.context.varScope, this.config.variable)
@@ -61,6 +61,8 @@ export default {
 
       if (!this.config.item) return
 
+      // moved since the last command, so this value has to be sent even if it equals that command
+      if (value !== this.value) this.lastValueSent = null
       this.pendingCommand = value
 
       if (this.config.releaseOnly && !stop) return

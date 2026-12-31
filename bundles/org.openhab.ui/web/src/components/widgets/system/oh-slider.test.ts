@@ -52,4 +52,51 @@ describe('oh-slider.vue', () => {
 
     expect(sendCommand).toHaveBeenCalledExactlyOnceWith('Slider', '0')
   })
+
+  describe('sending the last sent value again', () => {
+    // resolves `value` from the mixin so the pending command and the item state interact as in the component
+    function mixinContext(config: object, state: string) {
+      const context: any = {
+        config: { item: 'Slider', ...config },
+        pendingCommand: null,
+        commandInterval: 200,
+        delayStateDisplay: 2000,
+        context: { store: { Slider: { state, type: 'Number' } } }
+      }
+      const { itemState, value } = (slideMixin as any).computed
+      Object.defineProperty(context, 'itemState', { get: itemState })
+      Object.defineProperty(context, 'value', { get: value })
+      return context
+    }
+
+    const send = (context: any, value: number, stop = false) => (slideMixin as any).methods.sendCommandDebounced.call(context, value, stop)
+
+    // same calls as a drag followed by the touchend and click handlers
+    function dragTo(context: any, value: number, holdFor = 0) {
+      send(context, value)
+      vi.advanceTimersByTime(holdFor)
+      send(context, context.value, true)
+      send(context, context.value, true)
+    }
+
+    it.each([
+      ['released at once', {}, 0],
+      ['released after the command was sent', {}, 500],
+      ['with releaseOnly', { releaseOnly: true }, 500]
+    ])('sends it once when the item state has changed in between, %s', (_, config, holdFor) => {
+      const context = mixinContext(config, '70')
+
+      dragTo(context, 80, holdFor)
+      vi.advanceTimersByTime(5000)
+      expect(sendCommand.mock.calls).toEqual([['Slider', '80']])
+
+      // the item is still at 70, as if a rule had set it back
+      dragTo(context, 80, holdFor)
+      vi.advanceTimersByTime(5000)
+      expect(sendCommand.mock.calls).toEqual([
+        ['Slider', '80'],
+        ['Slider', '80']
+      ])
+    })
+  })
 })
