@@ -126,7 +126,7 @@
     "scope-css": "^2.0.0",
     "stream-browserify": "^3.0.0",
     "strip-css-comments": "^5.0.0",
-    "swagger-ui-dist": "^5.34.0",
+    "swagger-ui-dist": "^5.36.0",
     "tslib": "^2.9.1",
     "video.js": "^8.24.2",
     "vue": "^3.5.46",
