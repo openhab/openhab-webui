@@ -43,6 +43,13 @@ export default {
   mounted() {
     delete this.config.value
   },
+  beforeUpdate() {
+    // f7-toggle also emits toggle:change when an update changes its checked prop
+    this.updating = true
+  },
+  updated() {
+    this.updating = false
+  },
   computed: {
     value() {
       if (this.config.variable) {
@@ -65,7 +72,7 @@ export default {
   },
   methods: {
     onChange(value) {
-      if (value === this.value) return
+      if (this.updating || value === this.value) return
       if (this.config.variable) {
         const variableScope = getVariableScope(this.context.ctxVars, this.context.varScope, this.config.variable)
         const variableLocation = variableScope ? this.context.ctxVars[variableScope] : this.context.vars
