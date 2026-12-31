@@ -373,7 +373,7 @@ export default {
               body = body.replace(/<\/table>/gm, '</table></div>')
               body = body.replace(/<img src="doc/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/doc')
               body = body.replace(/<img src="contrib/gm, '<img class="lazy lazy-fade-in" data-src="' + docSrcUrl + '/contrib')
-              body = body.replace(/<a href="([^"]*)"/gm, (match, href) => {
+              body = body.replace(/<a href="([^"#]*)"/gm, (match, href) => {
                 const absoluteUrl = /^(?:[a-z][a-z\d+.-]*:\/\/)/i.test(href)
                 const resolvedHref = absoluteUrl ? href : `${this.docLinkUrl}/${href.replace(/^\/+/, '').replace(/\.md(?=$|#)/, '')}`
                 return `<a class="external" target="_blank" href="${resolvedHref}"`
