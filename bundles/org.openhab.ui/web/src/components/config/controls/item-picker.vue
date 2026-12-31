@@ -269,10 +269,11 @@ export default {
     },
     selectItem(item) {
       if (this.multiple) {
-        const idx = this.selectedValue.indexOf(item.name)
-        if (idx >= 0) this.selectedValue.splice(idx, 1)
-        else this.selectedValue.push(item.name)
-        this.$emit('input', this.selectedValue)
+        const proposedValue = [...this.selectedValue]
+        const idx = proposedValue.indexOf(item.name)
+        if (idx >= 0) proposedValue.splice(idx, 1)
+        else proposedValue.push(item.name)
+        this.$emit('input', proposedValue)
       } else {
         this.selectedValue = item ? item.name : null
         this.closePopup()
@@ -287,6 +288,17 @@ export default {
           value.map((i) => i.name)
         )
       } else {
+        this.$emit('input', value.name)
+        this.$emit('item-selected', value)
+      }
+    },
+    updateSelectionFromModelPicker(value) {
+      if (this.multiple) {
+        this.$emit(
+          'input',
+          value.map((i) => i.name)
+        )
+      } else if (value) {
         this.$emit('input', value.name)
         this.$emit('item-selected', value)
       }
@@ -322,8 +334,10 @@ export default {
         }
       )
 
+      f7.on('modelPickerSelectionChanged', this.updateSelectionFromModelPicker)
       f7.once('itemsPicked', this.updateFromModelPicker)
       f7.once('modelPickerClosed', () => {
+        f7.off('modelPickerSelectionChanged', this.updateSelectionFromModelPicker)
         f7.off('itemsPicked', this.updateFromModelPicker)
       })
     }

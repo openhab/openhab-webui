@@ -5,6 +5,7 @@ import ItemForm from './item-form.vue'
 
 vi.mock('framework7-vue', () => ({
   f7: {
+    emit: vi.fn(),
     dialog: {
       create: vi.fn()
     }
@@ -26,7 +27,7 @@ describe('item-form semantic parent selection', () => {
     expect(callMethod('semanticType', {}, { metadata: { semantics: { value: 'Equipment_Light' } } })).toBe('Equipment')
   })
 
-  it('offers switching and restores the previous selection on cancel', () => {
+  it('offers switching and restores the previous selection on cancel', async () => {
     let cancelCallback: (() => void) | undefined
     let switchCallback: (() => void) | undefined
     const open = vi.fn()
@@ -54,7 +55,7 @@ describe('item-form semantic parent selection', () => {
       itemLabel: ItemForm.methods.itemLabel
     }
 
-    callMethod('updateGroups', context, ['LivingRoom', 'CeilingLight'])
+    await callMethod('updateGroups', context, ['LivingRoom', 'CeilingLight'])
     expect(create).toHaveBeenCalledOnce()
     expect(open).toHaveBeenCalledOnce()
 

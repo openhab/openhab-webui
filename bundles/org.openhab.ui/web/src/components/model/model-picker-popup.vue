@@ -211,9 +211,11 @@ export default {
       this.selectedItem = null
       this.initSearchbar = false
       this.checkedItems = []
+      f7.on('modelPickerSelectionValidated', this.applyValidatedSelection)
       this.load()
     },
     onClose() {
+      f7.off('modelPickerSelectionValidated', this.applyValidatedSelection)
       this.ready = false
       this.$emit('closed')
       f7.emit('modelPickerClosed')
@@ -279,6 +281,7 @@ export default {
     selectItem(item) {
       if (!this.multiple) {
         this.selectedItem = item
+        f7.emit('modelPickerSelectionChanged', item.item)
         if (this.doubleClickStarted && this.doubleClickItem === item) {
           this.pickItems()
         } else {
@@ -297,6 +300,22 @@ export default {
       } else {
         this.checkedItems.splice(this.checkedItems.indexOf(item), 1)
       }
+      f7.emit(
+        'modelPickerSelectionChanged',
+        this.checkedItems.map((checkedItem) => checkedItem.item)
+      )
+    },
+    applyValidatedSelection(names) {
+      const nameSet = new Set(names)
+      this.checkedItems = []
+      const visit = (nodes) => {
+        nodes.forEach((node) => {
+          node.checked = nameSet.has(node.item.name)
+          if (node.checked) this.checkedItems.push(node)
+          Object.values(node.children || {}).forEach((children) => visit(children))
+        })
+      }
+      visit(this.rootNodes)
     },
     changeNonSemantic() {
       this.rootGroups = []

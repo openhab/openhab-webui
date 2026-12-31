@@ -426,12 +426,17 @@ export default {
         const previousParents = previousNames
           .map((name) => availableItems.find((candidate) => candidate.name === name))
           .filter((candidate) => candidate && this.isSemanticParent(candidate))
-        const newNames = value.filter((name) => !previousNames.includes(name))
-        const newParent = newNames
+        const proposedParents = value
           .map((name) => availableItems.find((candidate) => candidate.name === name))
-          .find((candidate) => candidate && this.isSemanticParent(candidate))
-        const existingParent = previousParents.find((candidate) => candidate.name !== newParent?.name)
+          .filter((candidate) => candidate && this.isSemanticParent(candidate))
+        const newParent =
+          proposedParents.find((candidate) => !previousNames.includes(candidate.name)) ||
+          (previousParents.length === 0 && proposedParents.length > 1 ? proposedParents[1] : null)
+        const existingParent =
+          previousParents.find((candidate) => candidate.name !== newParent?.name) ||
+          (previousParents.length === 0 && proposedParents.length > 1 ? proposedParents[0] : null)
         if (existingParent && newParent) {
+          f7.emit('modelPickerSelectionValidated', previousNames)
           f7.dialog
             .create({
               title: 'Semantic parent',
@@ -445,6 +450,7 @@ export default {
                   keycodes: [27],
                   onClick: () => {
                     this.item.groupNames = [...previousNames]
+                    f7.emit('modelPickerSelectionValidated', previousNames)
                   }
                 },
                 {
@@ -458,8 +464,10 @@ export default {
                         .filter((candidate) => candidate && this.isSemanticParent(candidate))
                         .map((candidate) => candidate.name)
                     )
-                    this.item.groupNames = value.filter((name) => !parentNames.has(name))
-                    this.item.groupNames.push(newParent.name)
+                    const switchedNames = value.filter((name) => !parentNames.has(name))
+                    switchedNames.push(newParent.name)
+                    this.item.groupNames = switchedNames
+                    f7.emit('modelPickerSelectionValidated', switchedNames)
                   }
                 }
               ]
