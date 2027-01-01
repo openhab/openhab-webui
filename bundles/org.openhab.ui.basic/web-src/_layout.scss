@@ -69,6 +69,11 @@
 
 .mdl-form {
 	padding: 0;
+	@media screen and (min-width: variables.$layout-mobile-size-threshold + 1px) {
+		border-radius: 8px;
+		border: 1px solid variables.$item-separator-color;
+		overflow: hidden;
+	}
 	@media screen and (max-width: variables.$layout-mobile-size-threshold) {
 		margin-top: 0;
 		margin-left: 0;
@@ -473,12 +478,17 @@
 	&__title {
 		margin: 0;
 		padding-left: variables.$form-row-desktop-padding + variables.$mdl-grid-spacing;
-		padding-top: 25px;
+		padding-top: 10px;
 		padding-bottom: 10px;
+		line-height: 20px;
+		width: 100%;
+		box-sizing: border-box;
+		font-size: 14px;
+		font-weight: 600;
 		html.ui-layout-condensed & {
 			padding-left: variables.$form-row-desktop-padding-condensed + variables.$mdl-grid-spacing;
-			padding-top: 15px;
-			padding-bottom: 5px;
+			padding-top: 8px;
+			padding-bottom: 8px;
 		}
 		@media screen and (max-width: variables.$layout-tablet-size-threshold) {
 			padding-left: variables.$form-row-mobile-padding + variables.$mdl-grid-spacing;
@@ -523,6 +533,13 @@
 		flex-grow: 0;
 		text-overflow: ellipsis;
 	}
+	&__frame-header {
+		width: 100%;
+		box-sizing: border-box;
+		border-bottom: 1px solid variables.$item-separator-color;
+		display: flex;
+		align-items: center;
+	}
 	&__webview,
 	&__video {
 		padding-left: 0px;
@@ -552,7 +569,7 @@
 		width: 100%;
 	}
 	&--no-label {
-		.mdl-form__title {
+		.mdl-form__frame-header {
 			display: none;
 		}
 	}
