@@ -176,6 +176,18 @@ describe('oh-category-axis', () => {
       expect(result.data).toEqual(staticData)
     })
 
+    it('should preserve evaluated data when categoryType is missing (regression for #4441)', () => {
+      const context = {
+        chart: { config: {} },
+        evaluateExpression: (_id: string, config: any) => ({ ...config, data: ['A', 'B'] })
+      } as any
+      const component = { config: { data: '=loop.energyData.map(d => d.name)' } } as any
+
+      const result = categoryAxis.get(context, component, startTime, endTime)
+      expect(result.type).toBe('category')
+      expect(result.data).toEqual(['A', 'B'])
+    })
+
     it('should preserve custom name from config and not overwrite it with default name', () => {
       const context = {
         chart: { config: {} },

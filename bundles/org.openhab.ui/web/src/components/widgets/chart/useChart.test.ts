@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ref, type Ref } from 'vue'
 import dayjs from 'dayjs'
+import * as echarts from 'echarts'
 import { useChart } from './useChart'
 import { startOf } from './util/time'
 import { AggregationFunction, ChartType, type OhChart as OhChartType } from '@/types/components/widgets'
@@ -114,5 +115,56 @@ describe('useChart', () => {
       [0, '10'],
       [1, '20']
     ])
+  })
+
+  it.each([
+    ['missing', {}],
+    ['empty', { grid: [] }]
+  ])('renders a chart with x/y axes if the grid slot is %s (regression for #4441)', async (_case, gridSlot) => {
+    const context = ref({
+      component: { component: 'oh-chart', config: {} },
+      props: {},
+      config: {}
+    }) satisfies Ref<WidgetContext>
+    const slots = ref<Record<string, api.UiComponent[]>>({
+      ...gridSlot,
+      xAxis: [{ component: 'oh-category-axis', config: { gridIndex: 0, data: ['A', 'B'] } }],
+      yAxis: [{ component: 'oh-value-axis', config: { gridIndex: 0 } }],
+      series: [{ component: 'oh-data-series', config: { type: 'bar', data: [1, 2] } }]
+    })
+
+    const { options } = useChart(context, ref({}), slots, evaluateExpression)
+    void options.value // trigger the lazy evaluation of the series
+    await flushPromises()
+
+    expect(options.value.grid).toBeUndefined()
+    expect(options.value.series).toHaveLength(1)
+
+    // jsdom has no canvas, ECharts falls back to estimating the text width
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 400, height: 300 })
+    try {
+      chart.setOption(options.value)
+      const svg = chart.renderToSVGString()
+      expect(svg).toContain('>A</text>')
+      expect(svg).toContain('>B</text>')
+    } finally {
+      chart.dispose()
+      getContext.mockRestore()
+    }
+  })
+
+  it('passes configured grids through', () => {
+    const context = ref({
+      component: { component: 'oh-chart', config: {} },
+      props: {},
+      config: {}
+    }) satisfies Ref<WidgetContext>
+    const slots = ref<Record<string, api.UiComponent[]>>({
+      grid: [{ component: 'oh-chart-grid', config: { left: '5%' } }]
+    })
+
+    const { options } = useChart(context, ref({}), slots, evaluateExpression)
+    expect(options.value.grid).toEqual([{ left: '5%' }])
   })
 })
