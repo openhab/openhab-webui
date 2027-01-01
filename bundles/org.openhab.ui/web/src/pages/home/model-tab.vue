@@ -5,7 +5,7 @@
         {{ elements[0].separator }}
       </f7-block-title>
       <div v-if="elements.length > 0" class="model-cards-section">
-        <div v-for="(element, idx) in elements.filter((e) => !isCardExcluded(e))" :key="idx">
+        <div v-for="(element, idx) in elements.filter((e) => !isCardExcluded(e))" :key="idx" :data-card-key="element.key">
           <location-card
             v-if="type === 'locations' && !element.separator && (element.equipment.length > 0 || element.properties.length > 0)"
             :key="element.key"
@@ -94,16 +94,31 @@ import PropertyCard from '../../components/cards/property-card.vue'
 
 import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useModelStore } from '@/js/stores/useModelStore'
+import { isCardExcluded } from '@/js/home-tabs'
+import { f7 } from 'framework7-vue'
 
 export default {
   props: {
     type: String,
-    page: Object
+    page: Object,
+    /** The key of the card to open once it is drawn. */
+    openCard: String
   },
+  emits: ['card-opened'],
   components: {
     LocationCard,
     EquipmentCard,
     PropertyCard
+  },
+  watch: {
+    openCard: { handler: 'openRequestedCard', flush: 'post' },
+    ready: { handler: 'openRequestedCard', flush: 'post' }
+  },
+  mounted() {
+    this.openRequestedCard()
+  },
+  beforeUnmount() {
+    clearTimeout(this.cardWait)
   },
   computed: {
     ready() {
@@ -114,21 +129,22 @@ export default {
     }
   },
   methods: {
+    openRequestedCard() {
+      clearTimeout(this.cardWait)
+      if (this.openCard && this.ready) this.openWhenDrawn(this.openCard, 15)
+    },
+    // a card whose visibility depends on an Item state is drawn once that state arrives
+    openWhenDrawn(key, triesLeft) {
+      const el = this.$el?.querySelector?.(`[data-card-key="${CSS.escape(key)}"] .card-expandable`)
+      if (el) f7.card.open(el)
+      else if (triesLeft > 0) {
+        this.cardWait = setTimeout(() => this.openWhenDrawn(key, triesLeft - 1), 200)
+        return
+      }
+      this.$emit('card-opened')
+    },
     isCardExcluded(card) {
-      if (!card.key) return
-      const page = this.page
-      const type = this.type
-      const excludedCards =
-        page &&
-        page.slots &&
-        page.slots[type] &&
-        page.slots[type][0] &&
-        page.slots[type][0].config &&
-        page.slots[type][0].config.excludedCards
-          ? page.slots[type][0].config.excludedCards
-          : []
-      const excludedIdx = excludedCards.indexOf(card.key)
-      return excludedIdx >= 0
+      return !!card.key && isCardExcluded(this.page, this.type, card.key)
     },
     cardContext(element) {
       let context = {

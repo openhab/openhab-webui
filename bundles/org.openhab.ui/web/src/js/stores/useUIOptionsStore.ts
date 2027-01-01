@@ -42,6 +42,11 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
   const disableLeftPanelSwipe = ref<boolean>(localStorage.getItem('openhab.ui:theme.disableLeftPanelSwipe') === 'true')
   const disablePageTransitionAnimation = ref<boolean>(localStorage.getItem('openhab.ui:theme.disablepagetransition') === 'true')
 
+  /** Whether this device shows the status row in the top bar; `default` until someone chooses. */
+  const topBar = ref<'default' | 'enabled' | 'disabled'>(
+    (localStorage.getItem('openhab.ui:theme.topbar') as 'enabled' | 'disabled' | null) ?? 'default'
+  )
+
   const hideChatInput = ref<boolean>(localStorage.getItem('openhab.ui:theme.home.hidechatinput') === 'true')
   const hideChatMenu = ref<boolean>(localStorage.getItem('openhab.ui:theme.hidechatmenu') === 'true')
 
@@ -195,6 +200,10 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     } else {
       localStorage.setItem('openhab.ui:blockly.renderer', newValue)
     }
+  })
+
+  watch(topBar, (newValue) => {
+    localStorage.setItem('openhab.ui:theme.topbar', newValue)
   })
 
   watch(hideChatInput, (newValue) => {
@@ -367,6 +376,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     blocklyRenderer,
     disableLeftPanelSwipe,
     disablePageTransitionAnimation,
+    topBar,
     hideChatInput,
     hideChatMenu,
     disableHideBarsOnScroll,

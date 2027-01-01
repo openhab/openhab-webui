@@ -24,6 +24,7 @@
       </f7-nav-title>
       <f7-nav-right>
         <voice-button />
+        <top-status-bar v-if="uiOptionsStore.topBar === 'enabled'" :card-shows="cardShows" @open="openCard" />
         <developer-icons />
         <f7-link
           v-if="userStore.isAdmin()"
@@ -115,10 +116,22 @@
         <model-tab v-if="currentTab === 'locations'" :context="context" type="locations" :page="homePageComponent" />
       </f7-tab>
       <f7-tab id="tab-equipment" :tab-active="currentTab === 'equipment' ? true : null" @tab:show="currentTab = 'equipment'">
-        <model-tab v-if="currentTab === 'equipment'" :context="context" type="equipment" :page="homePageComponent" />
+        <model-tab
+          v-if="currentTab === 'equipment'"
+          :context="context"
+          type="equipment"
+          :page="homePageComponent"
+          :open-card="cardToOpen('equipment')"
+          @card-opened="requestedCard = null" />
       </f7-tab>
       <f7-tab id="tab-properties" :tab-active="currentTab === 'properties' ? true : null" @tab:show="currentTab = 'properties'">
-        <model-tab v-if="currentTab === 'properties'" :context="context" type="properties" :page="homePageComponent" />
+        <model-tab
+          v-if="currentTab === 'properties'"
+          :context="context"
+          type="properties"
+          :page="homePageComponent"
+          :open-card="cardToOpen('properties')"
+          @card-opened="requestedCard = null" />
       </f7-tab>
     </f7-tabs>
   </f7-page>
@@ -146,6 +159,7 @@
 </style>
 
 <script>
+import { defineAsyncComponent } from 'vue'
 import { f7 } from 'framework7-vue'
 import { mapStores } from 'pinia'
 
@@ -160,6 +174,7 @@ import { useStatesStore } from '@/js/stores/useStatesStore'
 import { useUserStore } from '@/js/stores/useUserStore'
 import { useComponentsStore } from '@/js/stores/useComponentsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { isCardExcluded } from '@/js/home-tabs'
 import { hostTakesOver } from '@/js/host-bridge/bridge'
 import { useHostNavbar } from '@/js/host-bridge/navbar'
 import { voiceAction } from '@/js/host-bridge/voice'
@@ -180,6 +195,7 @@ export default {
     OverviewTab,
     ModelTab,
     DeveloperIcons,
+    TopStatusBar: defineAsyncComponent(() => import('@/components/topbar/top-status-bar.vue')),
     VoiceButton
   },
   data() {
@@ -189,6 +205,7 @@ export default {
       showCards: false,
       showPinToHome: false,
       showExitToApp: false,
+      requestedCard: null,
       currentTab: this.initialTab || 'overview'
     }
   },
@@ -316,6 +333,16 @@ export default {
       this.currentTab = tab
       this.f7router.updateCurrentUrl('/' + this.currentTab + '/')
       this.f7router.url = '/' + this.currentTab + '/'
+    },
+    openCard(card) {
+      this.requestedCard = card
+      if (this.currentTab !== card.tab) this.switchTab(card.tab)
+    },
+    cardShows({ tab, key }) {
+      return this.tabVisible(tab) && !isCardExcluded(this.homePageComponent, tab, key)
+    },
+    cardToOpen(tab) {
+      return this.requestedCard?.tab === tab ? this.requestedCard.key : undefined
     },
     tabVisible(tab) {
       if (!this.tabsVisible) return false

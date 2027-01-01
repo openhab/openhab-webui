@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { nextTick, ref, shallowReactive } from 'vue'
+import { computed, nextTick, ref, shallowReactive } from 'vue'
 
 import sse, { type SSEConnection } from '@/js/openhab/sse'
 import * as api from '@/api'
@@ -93,6 +93,8 @@ export const useStatesStore = defineStore('states', () => {
 
   const trackedItems = new Proxy({}, handler)
   const trackingList = ref<Array<string>>([])
+  // asked for every state that is read
+  const trackedNames = computed(() => new Set(trackingList.value))
   let trackerConnectionId: string | null = null
   let trackerEventSource: SSEConnection | null = null
   let pendingTrackingListUpdate: boolean = false
@@ -165,7 +167,7 @@ export const useStatesStore = defineStore('states', () => {
   }
 
   function isItemTracked(itemName: string) {
-    return trackingList.value.includes(itemName)
+    return trackedNames.value.has(itemName)
   }
 
   function addToTrackingList(itemName: string) {
