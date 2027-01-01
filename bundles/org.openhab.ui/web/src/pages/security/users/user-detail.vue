@@ -121,7 +121,7 @@
             <f7-block-footer v-else class="padding-horizontal">
               <template v-if="sessionsFailed">
                 {{ t('userDetail.sessions.error') }}
-                <f7-link @click="reloadSessions">{{ $t('dialogs.retry') }}</f7-link>
+                <f7-link :class="{ disabled: reloadingSessions }" @click="reloadSessions">{{ $t('dialogs.retry') }}</f7-link>
               </template>
               <template v-else>{{ t('userDetail.sessions.empty') }}</template>
             </f7-block-footer>
@@ -165,7 +165,7 @@
             <f7-block-footer v-else class="padding-horizontal">
               <template v-if="tokensFailed">
                 {{ t('userDetail.tokens.error') }}
-                <f7-link @click="reloadTokens">{{ $t('dialogs.retry') }}</f7-link>
+                <f7-link :class="{ disabled: reloadingTokens }" @click="reloadTokens">{{ $t('dialogs.retry') }}</f7-link>
               </template>
               <template v-else>{{ t('userDetail.tokens.empty') }}</template>
             </f7-block-footer>
@@ -280,6 +280,11 @@ const tokens = ref<UserTokenDTO[]>([])
 const sessionsFailed = ref(false)
 const tokensFailed = ref(false)
 const savingRoles = ref(false)
+const reloadingSessions = ref(false)
+const reloadingTokens = ref(false)
+// bumped on every change of a list, so a retry that started before the change can't overwrite it
+let sessionsVersion = 0
+let tokensVersion = 0
 
 const passwordForm = reactive({
   newPassword: '',
@@ -288,6 +293,16 @@ const passwordForm = reactive({
 })
 
 // --- Methods ---
+function setSessions(list: UserSessionDTO[]) {
+  sessionsVersion++
+  sessions.value = list
+}
+
+function setTokens(list: UserTokenDTO[]) {
+  tokensVersion++
+  tokens.value = list
+}
+
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString(runtimeStore.locale || 'default')
 }
@@ -313,8 +328,8 @@ async function loadUserData() {
     // a failed request must not look like an empty list
     sessionsFailed.value = sessionsRes.status === 'rejected'
     tokensFailed.value = tokensRes.status === 'rejected'
-    sessions.value = sessionsRes.status === 'fulfilled' ? (sessionsRes.value.data as UserSessionDTO[]) || [] : []
-    tokens.value = tokensRes.status === 'fulfilled' ? (tokensRes.value.data as UserTokenDTO[]) || [] : []
+    setSessions(sessionsRes.status === 'fulfilled' ? (sessionsRes.value.data as UserSessionDTO[]) || [] : [])
+    setTokens(tokensRes.status === 'fulfilled' ? (tokensRes.value.data as UserTokenDTO[]) || [] : [])
   } catch (error) {
     console.error('Failed to load user data:', error)
     showToast(t('users.error.generic'))
@@ -323,24 +338,37 @@ async function loadUserData() {
   }
 }
 
-// The retries load only the list that failed, so role checkboxes changed meanwhile are kept.
+// The retries load only the list that failed, so role checkboxes changed meanwhile are kept. Only one retry per list
+// runs at a time, and its answer is dropped when the list changed meanwhile, e.g. because a session was revoked.
 async function reloadSessions() {
+  if (reloadingSessions.value) return
+  reloadingSessions.value = true
+  const version = sessionsVersion
   try {
     const response = await client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } })
-    sessions.value = (response.data as UserSessionDTO[]) || []
+    if (version !== sessionsVersion) return
+    setSessions((response.data as UserSessionDTO[]) || [])
     sessionsFailed.value = false
   } catch {
-    showToast(t('userDetail.sessions.error'))
+    if (version === sessionsVersion) showToast(t('userDetail.sessions.error'))
+  } finally {
+    reloadingSessions.value = false
   }
 }
 
 async function reloadTokens() {
+  if (reloadingTokens.value) return
+  reloadingTokens.value = true
+  const version = tokensVersion
   try {
     const response = await client.get({ url: '/auth/users/{userId}/apitokens', path: { userId: props.userId } })
-    tokens.value = (response.data as UserTokenDTO[]) || []
+    if (version !== tokensVersion) return
+    setTokens((response.data as UserTokenDTO[]) || [])
     tokensFailed.value = false
   } catch {
-    showToast(t('userDetail.tokens.error'))
+    if (version === tokensVersion) showToast(t('userDetail.tokens.error'))
+  } finally {
+    reloadingTokens.value = false
   }
 }
 
@@ -430,7 +458,7 @@ async function endAllSessions(): Promise<number> {
   try {
     const response = await client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } })
     current = (response.data as UserSessionDTO[]) || []
-    sessions.value = current
+    setSessions(current)
     sessionsFailed.value = false
   } catch {
     return 1
@@ -442,7 +470,7 @@ async function endAllSessions(): Promise<number> {
         url: '/auth/users/{userId}/sessions/{sessionId}',
         path: { userId: props.userId, sessionId: session.sessionId }
       })
-      sessions.value = sessions.value.filter((s) => s.sessionId !== session.sessionId)
+      setSessions(sessions.value.filter((s) => s.sessionId !== session.sessionId))
     } catch {
       failed++
     }
@@ -474,7 +502,7 @@ function revokeSession(ev: Event, session: UserSessionDTO) {
     })
     .then(() => {
       const remove = () => {
-        sessions.value = sessions.value.filter((s) => s.sessionId !== session.sessionId)
+        setSessions(sessions.value.filter((s) => s.sessionId !== session.sessionId))
       }
       if (swipeoutElement) {
         f7.swipeout.delete(swipeoutElement, remove)
@@ -501,7 +529,7 @@ function revokeToken(ev: Event, token: UserTokenDTO) {
     })
     .then(() => {
       const remove = () => {
-        tokens.value = tokens.value.filter((tok) => tok.name !== token.name)
+        setTokens(tokens.value.filter((tok) => tok.name !== token.name))
       }
       if (swipeoutElement) {
         f7.swipeout.delete(swipeoutElement, remove)
