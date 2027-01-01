@@ -69,7 +69,7 @@
 
 .mdl-form {
 	padding: 0;
-	@media screen and (min-width: variables.$layout-tablet-size-threshold) {
+	@media screen and (min-width: variables.$layout-mobile-size-threshold + 1px) {
 		border-radius: 8px;
 		border: 1px solid variables.$item-separator-color;
 		overflow: hidden;

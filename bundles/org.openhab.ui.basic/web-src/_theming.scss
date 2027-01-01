@@ -60,7 +60,7 @@ body {
 	color: var(--container-text-color, #616161) !important;
 }
 
-@media screen and (min-width: variables.$layout-tablet-size-threshold) {
+@media screen and (min-width: variables.$layout-mobile-size-threshold + 1px) {
 	.mdl-form {
 		border: 1px solid #ccc;
 		border: 1px solid var(--border-color, #ccc);
