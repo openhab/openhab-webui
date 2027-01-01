@@ -1,11 +1,19 @@
 <template>
   <f7-page class="tokens-list-page" @page:beforein="loadTokens">
     <f7-navbar>
-      <oh-nav-content :title="t('tokens.title')" back-link="Security" back-link-url="/security/" :f7router>
-        <template #right>
-          <f7-link icon-md="material:done_all" @click="toggleCheck()" :text="!theme.md ? (showCheckboxes ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        :title="t('tokens.title')"
+        back-link="Security"
+        back-link-url="/security/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: showCheckboxes ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => toggleCheck()
+          }
+        ]" />
       <f7-subnavbar v-show="ready" :inner="false">
         <f7-searchbar
           ref="searchbar"

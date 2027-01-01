@@ -1,11 +1,19 @@
 <template>
   <f7-page class="users-list-page" @page:beforein="loadUsers">
     <f7-navbar>
-      <oh-nav-content :title="t('users.title')" back-link="Security" back-link-url="/security/" :f7router>
-        <template #right>
-          <f7-link icon-md="material:done_all" @click="toggleCheck()" :text="!theme.md ? (showCheckboxes ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        :title="t('users.title')"
+        back-link="Security"
+        back-link-url="/security/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: showCheckboxes ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => toggleCheck()
+          }
+        ]" />
       <f7-subnavbar v-show="ready" :inner="false">
         <f7-searchbar
           ref="searchbar"
@@ -91,8 +99,7 @@
   </f7-page>
 </template>
 
-<style lang="stylus">
-</style>
+<style lang="stylus"></style>
 
 <script setup lang="ts">
 // --- Constants/Store/Types ---
@@ -130,9 +137,7 @@ const searchQuery = ref('')
 const filteredUsers = computed(() => {
   if (!searchQuery.value) return users.value
   const query = searchQuery.value.toLowerCase()
-  return users.value.filter(
-    (user) => user.name.toLowerCase().includes(query) || user.roles.join(', ').toLowerCase().includes(query)
-  )
+  return users.value.filter((user) => user.name.toLowerCase().includes(query) || user.roles.join(', ').toLowerCase().includes(query))
 })
 
 const allSelected = computed(() => {

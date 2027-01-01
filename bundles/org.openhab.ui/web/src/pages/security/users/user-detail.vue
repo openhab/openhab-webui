@@ -29,11 +29,7 @@
           <f7-col>
             <f7-block-title>{{ t('users.roles') }}</f7-block-title>
             <f7-list no-hairlines-md>
-              <f7-list-item
-                checkbox
-                :title="t('users.roleUser')"
-                :checked="true"
-                :disabled="true" />
+              <f7-list-item checkbox :title="t('users.roleUser')" :checked="true" :disabled="true" />
               <f7-list-item
                 checkbox
                 :title="t('users.roleAdmin')"
@@ -289,8 +285,8 @@ async function loadUserData() {
       return
     }
 
-    sessions.value = sessionsRes.status === 'fulfilled' ? ((sessionsRes.value.data as UserSessionDTO[]) || []) : []
-    tokens.value = tokensRes.status === 'fulfilled' ? ((tokensRes.value.data as UserTokenDTO[]) || []) : []
+    sessions.value = sessionsRes.status === 'fulfilled' ? (sessionsRes.value.data as UserSessionDTO[]) || [] : []
+    tokens.value = tokensRes.status === 'fulfilled' ? (tokensRes.value.data as UserTokenDTO[]) || [] : []
   } catch (error) {
     console.error('Failed to load user data:', error)
     showToast(t('users.error.generic'))

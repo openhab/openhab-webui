@@ -1,11 +1,19 @@
 <template>
   <f7-page class="sessions-list-page" @page:beforein="loadSessions">
     <f7-navbar>
-      <oh-nav-content :title="t('sessions.title')" back-link="Security" back-link-url="/security/" :f7router>
-        <template #right>
-          <f7-link icon-md="material:done_all" @click="toggleCheck()" :text="!theme.md ? (showCheckboxes ? 'Done' : 'Select') : ''" />
-        </template>
-      </oh-nav-content>
+      <oh-nav-content
+        :title="t('sessions.title')"
+        back-link="Security"
+        back-link-url="/security/"
+        :f7router
+        :actions="[
+          {
+            id: 'select',
+            label: showCheckboxes ? 'Done' : 'Select',
+            icon: { md: 'material:done_all' },
+            run: () => toggleCheck()
+          }
+        ]" />
       <f7-subnavbar v-show="ready" :inner="false">
         <f7-searchbar
           ref="searchbar"
@@ -45,7 +53,7 @@
             v-for="n in 5"
             :key="n"
             :class="'skeleton-text skeleton-effect-blink'"
-            title="user · http://localhost:8080"
+            title="user · localhost"
             subtitle="Created: 2026-08-23 09:05"
             text="Last active: 2026-08-23 13:32" />
         </f7-list>

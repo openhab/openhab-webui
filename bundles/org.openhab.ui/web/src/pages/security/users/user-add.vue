@@ -1,12 +1,7 @@
 <template>
   <f7-page class="user-add-page">
     <f7-navbar>
-      <oh-nav-content
-        title="Create User"
-        back-link="Cancel"
-        save-link="Create"
-        @save="createUser()"
-        :f7router />
+      <oh-nav-content title="Create User" back-link="Cancel" save-link="Create" @save="createUser()" :f7router />
     </f7-navbar>
 
     <f7-block class="block-narrow">
@@ -46,12 +41,7 @@
 
         <f7-block-title>{{ t('users.roles') }}</f7-block-title>
         <f7-list no-hairlines-md>
-          <f7-list-item
-            checkbox
-            :title="t('users.roleUser')"
-            value="user"
-            :checked="true"
-            :disabled="true" />
+          <f7-list-item checkbox :title="t('users.roleUser')" value="user" :checked="true" :disabled="true" />
           <f7-list-item
             checkbox
             :title="t('users.roleAdmin')"
@@ -116,12 +106,7 @@ const passwordMismatchError = computed(() => {
 })
 
 const formValid = computed(() => {
-  return (
-    form.name.trim().length > 0 &&
-    !usernameError.value &&
-    form.password.length > 0 &&
-    form.password === form.confirmPassword
-  )
+  return form.name.trim().length > 0 && !usernameError.value && form.password.length > 0 && form.password === form.confirmPassword
 })
 
 // --- Methods ---

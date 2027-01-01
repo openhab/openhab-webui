@@ -16,7 +16,7 @@
                 media-item
                 :title="$t(item.titleKey)"
                 :footer="item.footerKey ? $t(item.footerKey) : undefined"
-                :link="item.link">
+                :link="item.kind === 'link' ? item.link : undefined">
                 <template #media>
                   <f7-icon :f7="item.icon" color="gray" />
                 </template>
