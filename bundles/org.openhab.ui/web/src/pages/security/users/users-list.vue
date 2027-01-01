@@ -132,6 +132,8 @@ const users = ref<UserDTO[]>([])
 const selectedItems = ref<string[]>([])
 const showCheckboxes = ref(false)
 const searchQuery = ref('')
+// set when a reload is asked for while a request is running
+let reloadRequested = false
 
 // --- Computed ---
 const filteredUsers = computed(() => {
@@ -163,7 +165,11 @@ const listTitle = computed(() => {
 
 // --- Methods ---
 async function loadUsers() {
-  if (loading.value) return
+  if (loading.value) {
+    // load again once the running request is done, e.g. after users were deleted
+    reloadRequested = true
+    return
+  }
   loading.value = true
   try {
     const response = await client.get({ url: '/auth/users' })
@@ -176,6 +182,10 @@ async function loadUsers() {
   } finally {
     loading.value = false
     ready.value = true
+    if (reloadRequested) {
+      reloadRequested = false
+      void loadUsers()
+    }
   }
 }
 

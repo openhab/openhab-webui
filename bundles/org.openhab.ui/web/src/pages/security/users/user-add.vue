@@ -76,6 +76,8 @@ import type { Router } from 'framework7'
 import { useI18n } from 'vue-i18n'
 import { loadLocaleMessages } from '@/js/i18n'
 import { client } from '@/api/client.gen'
+import { ApiError } from '@/js/hey-api'
+import { serverErrorMessage } from '../error-message'
 import { showToast } from '@/js/dialog-promises'
 
 // --- Defines ---
@@ -133,10 +135,13 @@ async function checkUsernameUnique() {
 
   try {
     const response = await client.get({ url: '/auth/users/{userId}', path: { userId: name } })
+    // the name may have changed while the request ran
+    if (form.name.trim() !== name) return
     if (response.data) {
       usernameError.value = t('users.error.conflict')
     }
   } catch {
+    if (form.name.trim() !== name) return
     // 404 means user doesn't exist — that's what we want
     usernameError.value = ''
   }
@@ -171,22 +176,25 @@ async function createUser() {
     return
   }
 
+  // the name of this request, the field may change while it runs
+  const name = form.name.trim()
   try {
     await client.post({
       url: '/auth/users',
       body: {
-        name: form.name.trim(),
+        name,
         password: form.password,
         roles: form.roles
       }
     })
     showToast(t('users.create.success'))
-    props.f7router.navigate(`/security/users/${form.name.trim()}`, { reloadCurrent: false })
-  } catch (error: any) {
-    if (error?.response?.status === 409) {
+    props.f7router.navigate(`/security/users/${name}`, { reloadCurrent: false })
+  } catch (error) {
+    if (error instanceof ApiError && error.response.status === 409) {
       showToast(t('users.error.conflict'))
     } else {
-      showToast(t('users.error.generic'))
+      // e.g. "This name cannot be used for a user."
+      showToast(await serverErrorMessage(error, t('users.error.generic')))
     }
   }
 }

@@ -109,7 +109,7 @@
               </f7-list>
             </f7-card>
             <f7-block-footer v-else class="padding-horizontal">
-              {{ t('userDetail.sessions.empty') }}
+              {{ sessionsFailed ? t('userDetail.sessions.error') : t('userDetail.sessions.empty') }}
             </f7-block-footer>
           </f7-col>
         </f7-row>
@@ -149,7 +149,7 @@
               </f7-list>
             </f7-card>
             <f7-block-footer v-else class="padding-horizontal">
-              {{ t('userDetail.tokens.empty') }}
+              {{ tokensFailed ? t('userDetail.tokens.error') : t('userDetail.tokens.empty') }}
             </f7-block-footer>
           </f7-col>
         </f7-row>
@@ -219,6 +219,7 @@ import { loadLocaleMessages } from '@/js/i18n'
 import { client } from '@/api/client.gen'
 import { showToast, showConfirmDialog } from '@/js/dialog-promises'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { serverErrorMessage } from '../error-message'
 
 interface UserDTO {
   name: string
@@ -257,6 +258,9 @@ const user = ref<UserDTO | null>(null)
 const editRoles = ref<string[]>([])
 const sessions = ref<UserSessionDTO[]>([])
 const tokens = ref<UserTokenDTO[]>([])
+const sessionsFailed = ref(false)
+const tokensFailed = ref(false)
+
 const passwordForm = reactive({
   newPassword: '',
   confirmPassword: ''
@@ -285,6 +289,9 @@ async function loadUserData() {
       return
     }
 
+    // a failed request must not look like an empty list
+    sessionsFailed.value = sessionsRes.status === 'rejected'
+    tokensFailed.value = tokensRes.status === 'rejected'
     sessions.value = sessionsRes.status === 'fulfilled' ? (sessionsRes.value.data as UserSessionDTO[]) || [] : []
     tokens.value = tokensRes.status === 'fulfilled' ? (tokensRes.value.data as UserTokenDTO[]) || [] : []
   } catch (error) {
@@ -307,16 +314,18 @@ function toggleRole(event: Event) {
 }
 
 async function saveRoles() {
+  // the roles of this request, the checkboxes may change while it runs
+  const roles = [...editRoles.value]
   try {
     await client.put({
       url: '/auth/users/{userId}/roles',
       path: { userId: props.userId },
-      body: editRoles.value
+      body: roles
     })
-    if (user.value) user.value.roles = [...editRoles.value]
+    if (user.value) user.value.roles = roles
     showToast(t('users.roles.success'))
-  } catch {
-    showToast(t('users.error.generic'))
+  } catch (error) {
+    showToast(await serverErrorMessage(error, t('users.error.generic')))
   }
 }
 
@@ -330,15 +339,17 @@ async function changePassword() {
     return
   }
 
+  const newPassword = passwordForm.newPassword
   try {
     await client.put({
       url: '/auth/users/{userId}/password',
       path: { userId: props.userId },
-      body: { newPassword: passwordForm.newPassword }
+      body: { newPassword }
     })
     showToast(t('users.password.success'))
-    passwordForm.newPassword = ''
-    passwordForm.confirmPassword = ''
+    // keep what was typed while the request ran
+    if (passwordForm.newPassword === newPassword) passwordForm.newPassword = ''
+    if (passwordForm.confirmPassword === newPassword) passwordForm.confirmPassword = ''
   } catch {
     showToast(t('users.error.generic'))
   }
@@ -367,7 +378,14 @@ function revokeSession(ev: Event, session: UserSessionDTO) {
       path: { userId: props.userId, sessionId: session.sessionId }
     })
     .then(() => {
-      f7.swipeout.delete(swipeoutElement, () => {})
+      const remove = () => {
+        sessions.value = sessions.value.filter((s) => s.sessionId !== session.sessionId)
+      }
+      if (swipeoutElement) {
+        f7.swipeout.delete(swipeoutElement, remove)
+      } else {
+        remove()
+      }
       showToast(t('userDetail.revoke.session.success'))
     })
     .catch(() => {
@@ -387,7 +405,14 @@ function revokeToken(ev: Event, token: UserTokenDTO) {
       path: { userId: props.userId, tokenName: token.name }
     })
     .then(() => {
-      f7.swipeout.delete(swipeoutElement, () => {})
+      const remove = () => {
+        tokens.value = tokens.value.filter((tok) => tok.name !== token.name)
+      }
+      if (swipeoutElement) {
+        f7.swipeout.delete(swipeoutElement, remove)
+      } else {
+        remove()
+      }
       showToast(t('userDetail.revoke.token.success'))
     })
     .catch(() => {
@@ -406,10 +431,9 @@ async function deleteUser() {
     })
     showToast(t('users.delete.success'))
     props.f7router.navigate('/security/users/', { reloadCurrent: true, clearPreviousHistory: false })
-  } catch (error: any) {
-    const message =
-      error?.response?.status === 400 ? error?.response?.data?.error?.message || t('users.error.generic') : t('users.error.generic')
-    showToast(message)
+  } catch (error) {
+    // e.g. "Cannot delete your own account." or "At least one administrator is required."
+    showToast(await serverErrorMessage(error, t('users.error.generic')))
   }
 }
 </script>

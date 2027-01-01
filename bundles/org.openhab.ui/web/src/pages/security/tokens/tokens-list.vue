@@ -75,7 +75,7 @@
         <f7-list v-show="tokens.length > 0" media-list class="tokens-list">
           <f7-list-item
             v-for="token in tokens"
-            :key="token.user + token.name"
+            :key="tokenKey(token)"
             media-item
             swipeout
             :checkbox="showCheckboxes"
@@ -155,6 +155,10 @@ const selectedItems = ref<string[]>([])
 const showCheckboxes = ref(false)
 const filterUser = ref('')
 const hasMore = ref(false)
+// the page loadMore fetched last, 0 is the first page
+let page = 0
+// set when a reload is asked for while a request is running
+let reloadRequested = false
 
 // --- Computed ---
 const allSelected = computed(() => {
@@ -178,39 +182,57 @@ const listTitle = computed(() => {
 
 // --- Methods ---
 function tokenKey(token: AdminTokenDTO): string {
-  return token.user + ':' + token.name
+  // user and token names may both contain any separator, JSON keeps the pair unambiguous
+  return JSON.stringify([token.user, token.name])
 }
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString(runtimeStore.locale || 'default')
 }
 
+function tokensQuery(pageNumber: number): Record<string, string | number> {
+  const query: Record<string, string | number> = {
+    orderby: 'createdTime',
+    order: 'desc',
+    pagelength: PAGE_SIZE,
+    page: pageNumber
+  }
+  if (filterUser.value.trim()) {
+    query.user = filterUser.value.trim()
+  }
+  return query
+}
+
+function loadAgainIfRequested() {
+  if (reloadRequested) {
+    reloadRequested = false
+    void loadTokens()
+  }
+}
+
 async function loadTokens() {
-  if (loading.value) return
+  if (loading.value) {
+    // load again with the current filter once the running request is done
+    reloadRequested = true
+    return
+  }
   loading.value = true
   tokens.value = []
   selectedItems.value = []
+  page = 0
 
   try {
-    const query: Record<string, string | number> = {
-      orderby: 'createdTime',
-      order: 'desc',
-      pagelength: PAGE_SIZE
-    }
-    if (filterUser.value.trim()) {
-      query.user = filterUser.value.trim()
-    }
-
-    const response = await client.get({ url: '/auth/users/apitokens', query })
+    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(0) })
     const data = (response.data as AdminTokenDTO[]) || []
     tokens.value = data
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load tokens:', error)
-    showToast(t('tokens.revoke.error'))
+    showToast(t('tokens.load.error'))
   } finally {
     loading.value = false
     ready.value = true
+    loadAgainIfRequested()
   }
 }
 
@@ -233,23 +255,19 @@ async function loadMore() {
   loading.value = true
 
   try {
-    const query: Record<string, string | number> = {
-      orderby: 'createdTime',
-      order: 'desc',
-      pagelength: PAGE_SIZE
-    }
-    if (filterUser.value.trim()) {
-      query.user = filterUser.value.trim()
-    }
-
-    const response = await client.get({ url: '/auth/users/apitokens', query })
+    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(page + 1) })
     const data = (response.data as AdminTokenDTO[]) || []
-    tokens.value = [...tokens.value, ...data]
+    // entries can move between pages while the list is open, don't show them twice
+    const shown = new Set(tokens.value.map(tokenKey))
+    tokens.value = [...tokens.value, ...data.filter((entry) => !shown.has(tokenKey(entry)))]
+    page++
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load more tokens:', error)
+    showToast(t('tokens.load.error'))
   } finally {
     loading.value = false
+    loadAgainIfRequested()
   }
 }
 
@@ -308,6 +326,12 @@ function showSwipeout(ev: Event) {
   }
 }
 
+function removeToken(token: AdminTokenDTO) {
+  const key = tokenKey(token)
+  tokens.value = tokens.value.filter((entry) => tokenKey(entry) !== key)
+  selectedItems.value = selectedItems.value.filter((k) => k !== key)
+}
+
 function revokeTokenSwipeout(ev: Event, token: AdminTokenDTO) {
   let swipeoutElement = ev.target as HTMLElement
   ev.cancelBubble = true
@@ -320,7 +344,12 @@ function revokeTokenSwipeout(ev: Event, token: AdminTokenDTO) {
       path: { userId: token.user, tokenName: token.name }
     })
     .then(() => {
-      f7.swipeout.delete(swipeoutElement, () => {})
+      // the list state drops the token once the row is gone, so counts and Select all stay right
+      if (swipeoutElement) {
+        f7.swipeout.delete(swipeoutElement, () => removeToken(token))
+      } else {
+        removeToken(token)
+      }
       showToast(t('tokens.revoke.success'))
     })
     .catch(() => {

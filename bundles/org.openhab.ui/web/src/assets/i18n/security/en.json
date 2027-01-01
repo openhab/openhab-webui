@@ -1,14 +1,12 @@
 {
   "security.title": "Security",
   "security.groups.accessControl": "Access Control",
-
   "security.users.title": "Users",
   "security.users.footer": "Manage user accounts and roles",
   "security.sessions.title": "Sessions",
   "security.sessions.footer": "Monitor and revoke active sessions",
   "security.tokens.title": "API Tokens",
   "security.tokens.footer": "Monitor and revoke API tokens",
-
   "users.title": "Users",
   "users.createUser": "Create User",
   "users.editRoles": "Edit Roles",
@@ -35,7 +33,6 @@
   "users.error.conflict": "User already exists",
   "users.error.notFound": "User not found",
   "users.error.generic": "Operation failed",
-
   "sessions.title": "Sessions",
   "sessions.filter.user": "Filter by user",
   "sessions.sort.lastRefresh": "Last Active",
@@ -46,8 +43,8 @@
   "sessions.revoke.confirm": "Revoke this session?",
   "sessions.revoke.success": "Session revoked",
   "sessions.revoke.error": "Failed to revoke session",
+  "sessions.load.error": "Failed to load sessions",
   "sessions.loadMore": "Load More",
-
   "tokens.title": "API Tokens",
   "tokens.filter.user": "Filter by user",
   "tokens.sort.created": "Created",
@@ -58,12 +55,14 @@
   "tokens.revoke.confirm": "Revoke this API token?",
   "tokens.revoke.success": "API token revoked",
   "tokens.revoke.error": "Failed to revoke API token",
+  "tokens.load.error": "Failed to load API tokens",
   "tokens.loadMore": "Load More",
-
   "userDetail.sessions": "Sessions",
   "userDetail.sessions.empty": "No active sessions",
+  "userDetail.sessions.error": "Failed to load sessions",
   "userDetail.tokens": "API Tokens",
   "userDetail.tokens.empty": "No API tokens",
+  "userDetail.tokens.error": "Failed to load API tokens",
   "userDetail.revoke.session.success": "Session revoked",
   "userDetail.revoke.session.error": "Failed to revoke session",
   "userDetail.revoke.token.success": "API token revoked",

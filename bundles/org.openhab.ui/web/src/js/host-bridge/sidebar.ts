@@ -45,6 +45,14 @@ export function sidebarMenuState({ t, globalT, pages, currentUrl, loggedIn }: Si
       }))
     : []
 
+  // the same entries as the Security section of the sidebar, empty without the auth endpoint
+  const security: MenuLink[] = getAdminSidebarCandidates('security', runtimeStore).map((i) => ({
+    id: i.link,
+    label: globalT(i.titleKey),
+    path: i.link,
+    icon: { name: 'f7:' + i.icon }
+  }))
+
   let account: MenuInput['account'] = null
   if (runtimeStore.apiEndpoint('auth')) {
     const user = userStore.user
@@ -91,6 +99,15 @@ export function sidebarMenuState({ t, globalT, pages, currentUrl, loggedIn }: Si
             icon: { name: 'f7:bag_fill', md: 'material:shopping_bag' },
             children: addons
           },
+          security: security.length
+            ? {
+                id: '/security/',
+                label: t('sidebar.security'),
+                path: '/security/',
+                icon: { name: 'f7:lock_shield_fill', md: 'material:security' },
+                children: security
+              }
+            : null,
           developer: {
             id: '/developer/',
             label: t('sidebar.developerTools'),

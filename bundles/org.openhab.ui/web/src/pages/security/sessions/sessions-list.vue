@@ -75,7 +75,7 @@
         <f7-list v-show="sessions.length > 0" media-list class="sessions-list">
           <f7-list-item
             v-for="session in sessions"
-            :key="session.user + session.sessionId"
+            :key="sessionKey(session)"
             media-item
             swipeout
             :checkbox="showCheckboxes"
@@ -158,6 +158,10 @@ const selectedItems = ref<string[]>([])
 const showCheckboxes = ref(false)
 const filterUser = ref('')
 const hasMore = ref(false)
+// the page loadMore fetched last, 0 is the first page
+let page = 0
+// set when a reload is asked for while a request is running
+let reloadRequested = false
 
 // --- Computed ---
 const allSelected = computed(() => {
@@ -188,32 +192,49 @@ function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString(runtimeStore.locale || 'default')
 }
 
+function sessionsQuery(pageNumber: number): Record<string, string | number> {
+  const query: Record<string, string | number> = {
+    orderby: 'lastRefreshTime',
+    order: 'desc',
+    pagelength: PAGE_SIZE,
+    page: pageNumber
+  }
+  if (filterUser.value.trim()) {
+    query.user = filterUser.value.trim()
+  }
+  return query
+}
+
+function loadAgainIfRequested() {
+  if (reloadRequested) {
+    reloadRequested = false
+    void loadSessions()
+  }
+}
+
 async function loadSessions() {
-  if (loading.value) return
+  if (loading.value) {
+    // load again with the current filter once the running request is done
+    reloadRequested = true
+    return
+  }
   loading.value = true
   sessions.value = []
   selectedItems.value = []
+  page = 0
 
   try {
-    const query: Record<string, string | number> = {
-      orderby: 'lastRefreshTime',
-      order: 'desc',
-      pagelength: PAGE_SIZE
-    }
-    if (filterUser.value.trim()) {
-      query.user = filterUser.value.trim()
-    }
-
-    const response = await client.get({ url: '/auth/users/sessions', query })
+    const response = await client.get({ url: '/auth/users/sessions', query: sessionsQuery(0) })
     const data = (response.data as AdminSessionDTO[]) || []
     sessions.value = data
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load sessions:', error)
-    showToast(t('sessions.revoke.error'))
+    showToast(t('sessions.load.error'))
   } finally {
     loading.value = false
     ready.value = true
+    loadAgainIfRequested()
   }
 }
 
@@ -236,24 +257,19 @@ async function loadMore() {
   loading.value = true
 
   try {
-    const query: Record<string, string | number> = {
-      orderby: 'lastRefreshTime',
-      order: 'desc',
-      pagelength: PAGE_SIZE
-    }
-    if (filterUser.value.trim()) {
-      query.user = filterUser.value.trim()
-    }
-    // TODO: offset-based pagination when API supports it
-
-    const response = await client.get({ url: '/auth/users/sessions', query })
+    const response = await client.get({ url: '/auth/users/sessions', query: sessionsQuery(page + 1) })
     const data = (response.data as AdminSessionDTO[]) || []
-    sessions.value = [...sessions.value, ...data]
+    // entries can move between pages while the list is open, don't show them twice
+    const shown = new Set(sessions.value.map(sessionKey))
+    sessions.value = [...sessions.value, ...data.filter((entry) => !shown.has(sessionKey(entry)))]
+    page++
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load more sessions:', error)
+    showToast(t('sessions.load.error'))
   } finally {
     loading.value = false
+    loadAgainIfRequested()
   }
 }
 
@@ -312,6 +328,12 @@ function showSwipeout(ev: Event) {
   }
 }
 
+function removeSession(session: AdminSessionDTO) {
+  const key = sessionKey(session)
+  sessions.value = sessions.value.filter((entry) => sessionKey(entry) !== key)
+  selectedItems.value = selectedItems.value.filter((k) => k !== key)
+}
+
 function revokeSessionSwipeout(ev: Event, session: AdminSessionDTO) {
   let swipeoutElement = ev.target as HTMLElement
   ev.cancelBubble = true
@@ -324,7 +346,12 @@ function revokeSessionSwipeout(ev: Event, session: AdminSessionDTO) {
       path: { userId: session.user, sessionId: session.sessionId }
     })
     .then(() => {
-      f7.swipeout.delete(swipeoutElement, () => {})
+      // the list state drops the session once the row is gone, so counts and Select all stay right
+      if (swipeoutElement) {
+        f7.swipeout.delete(swipeoutElement, () => removeSession(session))
+      } else {
+        removeSession(session)
+      }
       showToast(t('sessions.revoke.success'))
     })
     .catch(() => {

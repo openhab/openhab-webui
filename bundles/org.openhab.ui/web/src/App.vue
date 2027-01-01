@@ -131,64 +131,66 @@
           </li>
 
           <!-- Security -->
-          <f7-list-item
-            no-chevron
-            link="/security/"
-            :title="t('sidebar.security')"
-            view=".view-main"
-            :animate="false"
-            :class="{ currentsection: currentPath.security?.$end }">
-            <template #media>
-              <f7-icon ios="f7:lock_shield_fill" aurora="f7:lock_shield_fill" md="material:security" color="gray" />
-            </template>
-            <template #after>
-              <f7-link class="section-toggle" @click.prevent="toggleSection('security', $event)">
-                <f7-icon :f7="sectionChevron('security')" />
-              </f7-link>
-            </template>
-          </f7-list-item>
-          <li>
-            <transition name="submenu">
-              <ul v-show="isOpen('security') && runtimeStore.apiEndpoint('auth')" class="menu-sublinks">
-                <f7-list-item
-                  link="/security/users/"
-                  :title="$t('security.users.title')"
-                  view=".view-main"
-                  panel-close
-                  :animate="false"
-                  no-chevron
-                  :class="{ currentsection: currentPath.security?.users }">
-                  <template #media>
-                    <f7-icon f7="person_2" color="gray" />
-                  </template>
-                </f7-list-item>
-                <f7-list-item
-                  link="/security/sessions/"
-                  :title="$t('security.sessions.title')"
-                  view=".view-main"
-                  panel-close
-                  :animate="false"
-                  no-chevron
-                  :class="{ currentsection: currentPath.security?.sessions }">
-                  <template #media>
-                    <f7-icon f7="device_laptop" color="gray" />
-                  </template>
-                </f7-list-item>
-                <f7-list-item
-                  link="/security/tokens/"
-                  :title="$t('security.tokens.title')"
-                  view=".view-main"
-                  panel-close
-                  :animate="false"
-                  no-chevron
-                  :class="{ currentsection: currentPath.security?.tokens }">
-                  <template #media>
-                    <f7-icon f7="lock_shield" color="gray" />
-                  </template>
-                </f7-list-item>
-              </ul>
-            </transition>
-          </li>
+          <template v-if="runtimeStore.apiEndpoint('auth')">
+            <f7-list-item
+              no-chevron
+              link="/security/"
+              :title="t('sidebar.security')"
+              view=".view-main"
+              :animate="false"
+              :class="{ currentsection: currentPath.security?.$end }">
+              <template #media>
+                <f7-icon ios="f7:lock_shield_fill" aurora="f7:lock_shield_fill" md="material:security" color="gray" />
+              </template>
+              <template #after>
+                <f7-link class="section-toggle" @click.prevent="toggleSection('security', $event)">
+                  <f7-icon :f7="sectionChevron('security')" />
+                </f7-link>
+              </template>
+            </f7-list-item>
+            <li>
+              <transition name="submenu">
+                <ul v-show="isOpen('security')" class="menu-sublinks">
+                  <f7-list-item
+                    link="/security/users/"
+                    :title="$t('security.users.title')"
+                    view=".view-main"
+                    panel-close
+                    :animate="false"
+                    no-chevron
+                    :class="{ currentsection: currentPath.security?.users }">
+                    <template #media>
+                      <f7-icon f7="person_2" color="gray" />
+                    </template>
+                  </f7-list-item>
+                  <f7-list-item
+                    link="/security/sessions/"
+                    :title="$t('security.sessions.title')"
+                    view=".view-main"
+                    panel-close
+                    :animate="false"
+                    no-chevron
+                    :class="{ currentsection: currentPath.security?.sessions }">
+                    <template #media>
+                      <f7-icon f7="device_laptop" color="gray" />
+                    </template>
+                  </f7-list-item>
+                  <f7-list-item
+                    link="/security/tokens/"
+                    :title="$t('security.tokens.title')"
+                    view=".view-main"
+                    panel-close
+                    :animate="false"
+                    no-chevron
+                    :class="{ currentsection: currentPath.security?.tokens }">
+                    <template #media>
+                      <f7-icon f7="lock_shield" color="gray" />
+                    </template>
+                  </f7-list-item>
+                </ul>
+              </transition>
+            </li>
+          </template>
 
           <!-- Developer Tools -->
           <f7-list-item
