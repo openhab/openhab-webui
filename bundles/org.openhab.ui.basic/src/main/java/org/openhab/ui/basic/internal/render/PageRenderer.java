@@ -315,6 +315,16 @@ public class PageRenderer extends AbstractWidgetRenderer {
                 .replace("%buttons%", buttons.toString()));
 
         buttons = new StringBuilder();
+        buildButton(escapeHtml(localizeText("@text/ui.config.basic.switchStyle.option.classic")), "", buttons);
+        buildButton(escapeHtml(localizeText("@text/ui.config.basic.switchStyle.option.pill")), "pill", buttons);
+
+        sb.append(getSnippet("setting_buttons")
+                .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.switchStyle.label")))
+                .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.switchStyle.description")))
+                .replace("%key%", "openhab.ui.basic:switchStyle").replace("%default%", "")
+                .replace("%buttons%", buttons.toString()));
+
+        buttons = new StringBuilder();
         buildButton("1", "1", buttons);
         buildButton("2", "", buttons);
 
