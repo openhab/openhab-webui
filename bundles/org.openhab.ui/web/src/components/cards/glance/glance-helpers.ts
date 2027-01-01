@@ -1,10 +1,21 @@
+import type * as api from '@/api'
+
+export interface GlanceItem extends api.EnrichedItem {
+  points?: GlanceItem[]
+  equipment?: GlanceItem[]
+  parent?: GlanceItem | null
+}
+
+export const semanticsOf = (item: GlanceItem) => item.metadata?.semantics?.value as string | undefined
+export const relatesToOf = (item: GlanceItem) => (item.metadata?.semantics?.config as { relatesTo?: string } | undefined)?.relatesTo
+
 /**
  * Check if the given semantic value is a child of the given potential parent semantic value
  * @param {String} semanticValue the value to be checked whether it is a child of the parent value
  * @param {String} potentialSemanticParent the potential parent semantic value
  * @returns true if semanticValue is a child of potentialSemanticParent
  */
-export function isChildOf(semanticValue, potentialSemanticParent) {
+export function isChildOf(semanticValue: string | undefined, potentialSemanticParent: string): boolean {
   return !semanticValue || semanticValue.trim() === ''
     ? false
     : semanticValue.indexOf(potentialSemanticParent) !== 0
@@ -21,13 +32,13 @@ export function isChildOf(semanticValue, potentialSemanticParent) {
  * @param {Boolean} partial match subclasses
  * @param {Boolean} subEquipment include sub-equipment
  */
-export function findEquipment(arr, value, partial, subEquipment) {
-  const equipment = arr.filter((e) => (partial ? isChildOf(e.metadata?.semantics?.value, value) : e.metadata?.semantics?.value === value))
+export function findEquipment(arr: GlanceItem[], value: string, partial: boolean, subEquipment?: boolean): GlanceItem[] {
+  const equipment = arr.filter((e) => (partial ? isChildOf(semanticsOf(e), value) : semanticsOf(e) === value))
   if (subEquipment) {
     equipment.push(
       ...arr
         .filter((e) => e.equipment)
-        .map((e) => findEquipment(e.equipment, value, partial, subEquipment))
+        .map((e) => findEquipment(e.equipment ?? [], value, partial, subEquipment))
         .flat()
     )
   }
@@ -40,13 +51,13 @@ export function findEquipment(arr, value, partial, subEquipment) {
  * @param {Boolean} subEquipment include points on sub-equipment
  * @return {Array} the flattened list of points
  */
-export function allEquipmentPoints(equipment, subEquipment) {
+export function allEquipmentPoints(equipment: GlanceItem[], subEquipment?: boolean): GlanceItem[] {
   const points = equipment.flatMap((e) => e.points || [])
   if (subEquipment) {
     points.push(
       ...equipment
         .filter((e) => e.equipment)
-        .map((e) => allEquipmentPoints(e.equipment, subEquipment))
+        .map((e) => allEquipmentPoints(e.equipment ?? [], subEquipment))
         .flat()
     )
   }
@@ -60,8 +71,7 @@ export function allEquipmentPoints(equipment, subEquipment) {
  * @param {Array|Set} points points to check for
  * @return {Boolean}
  */
-export function equipmentHasPoint(equipment, subEquipment, points) {
-  if (Array.isArray(points)) points = new Set(points)
+export function equipmentHasPoint(equipment: GlanceItem, subEquipment: boolean, points: Set<GlanceItem>): boolean {
   if (equipment.points && equipment.points.some((p) => points.has(p))) {
     return true
   }
@@ -81,13 +91,17 @@ export function equipmentHasPoint(equipment, subEquipment, points) {
  * @param {String} property return only points also related to this property
  * @param {Boolean} children match child properties
  */
-export function findPoints(arr, value, partial, property, children) {
+export function findPoints(
+  arr: GlanceItem[] | undefined,
+  value: string,
+  partial: boolean,
+  property?: string,
+  children?: boolean
+): GlanceItem[] {
   if (!arr) return []
-  const points = arr.filter((p) => (partial ? isChildOf(p.metadata?.semantics?.value, value) : p.metadata?.semantics?.value === value))
+  const points = arr.filter((p) => (partial ? isChildOf(semanticsOf(p), value) : semanticsOf(p) === value))
   if (!property) return points
-  return points.filter((p) =>
-    children ? isChildOf(p.metadata?.semantics?.config?.relatesTo, property) : p.metadata?.semantics?.config?.relatesTo === property
-  )
+  return points.filter((p) => (children ? isChildOf(relatesToOf(p), property) : relatesToOf(p) === property))
 }
 
 /**
@@ -96,7 +110,7 @@ export function findPoints(arr, value, partial, property, children) {
  * @param {Array} points an array of points to check against
  * @param {Boolean} subEquipment also check points on sub-equipment
  */
-export function equipmentNoPointsSelected(arr, points, subEquipment) {
+export function equipmentNoPointsSelected(arr: GlanceItem[], points: GlanceItem[], subEquipment: boolean): GlanceItem[] {
   // use Set for lookup in O(1) time
   const pointsSet = new Set(points)
 

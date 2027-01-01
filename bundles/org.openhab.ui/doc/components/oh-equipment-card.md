@@ -80,8 +80,37 @@ A card showing model items belonging to a certain equipment class
 </PropGroup>
 </div>
 
+### Card at-a-glance state
+<div class="props">
+<PropGroup name="glance" label="Card at-a-glance state">
+<PropBlock type="BOOLEAN" name="disableState" label="Hide state">
+  <PropDescription>
+    Do not show how many devices are on, open or unlocked, and do not track their Items for it.
+  </PropDescription>
+</PropBlock>
+</PropGroup>
+</div>
+
 
 <!-- GENERATED /props -->
+
+### State
+
+Below its title the card says how many of its devices are on, open or unlocked, for example "2 of 12 on" or "All closed".
+A card with a `glance` or `header` slot does not have this line.
+
+| Equipment | Items that tell the state |
+|-----------|---------------------------|
+| LightSource | Points related to Light, Brightness or Color, or else the first control, a switch before others |
+| Window, Door | Points related to Opening, except LockState; if there is a Contact, only Contacts. A Rollershutter only for a GarageDoor or Gate |
+| WindowCovering | Points related to Opening; closed only at 100 % |
+| Lock | Points related to LockState with a state OPEN, CLOSED, LOCKED or UNLOCKED, or else points related to Opening with a state LOCKED or UNLOCKED |
+| HVAC, Display, Screen, Receiver, Speaker, MediaPlayer, VoiceAssistant | Status and Control points related to Power; a paused player counts as off |
+
+Equipment without such a point is read from its own state.
+A Switch that moves a door or a window covering is not read, because it does not tell the position.
+If a state is missing, the card says so, for example "2 of 5 on, 1 unknown", or nothing at all when no device is known to be on.
+For a lamp, one type of Item can make up for another, for example a brightness of 0 for a color without a state.
 
 <!-- If applicable describe how properties are forwarded to a underlying component from Framework7, ECharts, etc.:
 ### Inherited Properties

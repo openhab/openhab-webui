@@ -108,10 +108,17 @@ export const OhLocationsTabParameters = () =>
     EquipmentListParameters()
   )
 
+const StateLineParameterGroup = () => pg('glance', 'Card at-a-glance state')
+
+const StateLineParameters = () => [
+  pb('disableState', 'Hide state', 'Do not show how many devices are on, open or unlocked, and do not track their Items for it.')
+]
+
 export const OhEquipmentTabParameters = () =>
   new WidgetDefinition('oh-equipment-tab', 'Equipment Tab', 'The tab showing all equipment of the installation, by category')
     .paramGroup(EquipmentListParameterGroup(), EquipmentListParameters())
     .paramGroup(ItemSubtitleParameterGroup(), ItemSubtitleParameters())
+    .paramGroup(StateLineParameterGroup(), StateLineParameters())
 
 export const OhPropertiesTabParameters = () =>
   new WidgetDefinition('oh-properties-tab', 'Properties Tab', 'The tab showing all properties of the installation, by category').paramGroup(
@@ -178,16 +185,14 @@ export const OhLocationCardParameters = () =>
     ])
 
 export const OhEquipmentCardParameters = () =>
-  new WidgetDefinition(
-    'oh-equipment-card',
-    'Equipment Card',
-    'A card showing model items belonging to a certain equipment class'
-  ).paramGroup(
-    ModelCardParameterGroup(),
-    [
-      pt('item', 'Item', 'Equipment class to display').o([]) // inject semantic equipment tags at runtime
-    ].concat(ModelCardParameters())
-  )
+  new WidgetDefinition('oh-equipment-card', 'Equipment Card', 'A card showing model items belonging to a certain equipment class')
+    .paramGroup(
+      ModelCardParameterGroup(),
+      [
+        pt('item', 'Item', 'Equipment class to display').o([]) // inject semantic equipment tags at runtime
+      ].concat(ModelCardParameters())
+    )
+    .paramGroup(StateLineParameterGroup(), StateLineParameters())
 
 export const OhPropertyCardParameters = () =>
   new WidgetDefinition('oh-property-card', 'Property Card', 'A card showing model items related to a certain property').paramGroup(

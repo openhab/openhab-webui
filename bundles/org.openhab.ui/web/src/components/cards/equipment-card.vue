@@ -7,7 +7,7 @@
           :context="childContext(slotComponent)"
           :key="'glance-' + idx" />
       </div>
-      <!-- <div class="equipment-stats" v-else><small v-if="element.equipment">{{element.equipment.length}}</small></div> -->
+      <state-line v-else-if="devices.length" :line="stateLine" />
     </template>
     <div class="card-content-padding">
       <generic-widget-component :context="listContext" />
@@ -21,8 +21,6 @@
 <style lang="stylus" scoped>
 .equipment-card
   height 150px
-.equipment-stats
-  font-weight normal
 </style>
 
 <script>
@@ -30,6 +28,8 @@ import { computed } from 'vue'
 import { useWidgetContext } from '@/components/widgets/useWidgetContext'
 import { equipmentListComponent } from '@/components/widgets/standard/list/default-list-item'
 import CardMixin from './card-mixin'
+import StateLine from './glance/state-line.vue'
+import { cardDevices, equipmentLine } from './glance/equipment-line'
 import ModelCard from './model-card.vue'
 
 import { useStatesStore } from '@/js/stores/useStatesStore'
@@ -42,7 +42,8 @@ export default {
     element: Object
   },
   components: {
-    ModelCard
+    ModelCard,
+    StateLine
   },
   data() {
     return {
@@ -54,6 +55,13 @@ export default {
     return { config, childContext, slots }
   },
   computed: {
+    devices() {
+      if (this.config.disableState || this.tabContext?.disableState || 'header' in this.slots) return []
+      return cardDevices(this.element?.equipment ?? [])
+    },
+    stateLine() {
+      return equipmentLine(this.devices, (name) => this.context.store[name].state)
+    },
     listContext() {
       const contextLabelDefaults = { contextLabelSource: 'path' }
       return {
