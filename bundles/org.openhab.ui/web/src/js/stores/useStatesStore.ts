@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, nextTick, ref, reactive } from 'vue'
+import { computed, nextTick, ref, shallowReactive } from 'vue'
 
 import sse, { type SSEConnection } from '@/js/openhab/sse'
 import * as api from '@/api'
@@ -27,24 +27,36 @@ const PendingItemsProcessingInterval = 100
 
 const INVALID_PROPS = new Set(['undefined', 'null', 'constructor', 'getters', 'effect', 'toJSON', 'toString', '_vm', '_keys', '__ob__'])
 
+// Keep in sync with ItemUtil.isValidItemName of openHAB Core
+const ITEM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/**
+ * Check whether a property is accessed by JavaScript or Vue internals instead of being meant as an Item name.
+ *
+ * @param prop the prop name
+ */
+function isInternalProp(prop: string | symbol): boolean {
+  return typeof prop === 'symbol' || prop.startsWith('__v') || INVALID_PROPS.has(prop)
+}
+
 /**
  * Check whether a property is trackable, i.e. a valid Item name.
  *
  * @param prop the prop name
  */
 export function isTrackableProp(prop: unknown): boolean {
-  return typeof prop === 'string' && !prop.startsWith('__v') && !INVALID_PROPS.has(prop)
+  return typeof prop === 'string' && !isInternalProp(prop) && ITEM_NAME_PATTERN.test(prop)
 }
 
 export const useStatesStore = defineStore('states', () => {
-  const itemStates = ref<Map<string, ItemState>>(new Map())
+  const itemStates = shallowReactive<Map<string, ItemState>>(new Map())
   const pendingNewItems = new Set<string>()
   let processingIntervalId: number | null = null
 
   function ensureItemTracking(itemName: string): ItemState {
-    if (itemName === 'undefined') return UndefinedItemState
+    if (!isTrackableProp(itemName)) return UndefinedItemState
 
-    const itemState = itemStates.value.get(itemName)
+    const itemState = itemStates.get(itemName)
     if (!isItemTracked(itemName)) {
       pendingNewItems.add(itemName)
 
@@ -63,11 +75,11 @@ export const useStatesStore = defineStore('states', () => {
   const handler: ProxyHandler<TrackedItems> = {
     get(obj: TrackedItems, prop: string | symbol): ItemState {
       /* oxlint-disable typescript/no-unsafe-return, typescript/no-unsafe-member-access */
-      if (prop === '_keys') return Array.from(itemStates.value.keys()) as any
+      if (prop === '_keys') return Array.from(itemStates.keys()) as any
       if (prop === '__ob__') return (obj as any).__ob__
       if (prop === 'toString') return (() => '[object TrackedItems]') as any
 
-      if (!isTrackableProp(prop)) return {} as any
+      if (isInternalProp(prop)) return {} as any
       /* oxlint-enable typescript/no-unsafe-return, typescript/no-unsafe-member-access */
 
       const itemName = prop as string
@@ -79,7 +91,7 @@ export const useStatesStore = defineStore('states', () => {
     }
   }
 
-  const trackedItems = reactive<TrackedItems>(new Proxy({}, handler))
+  const trackedItems = new Proxy({}, handler)
   const trackingList = ref<Array<string>>([])
   // asked for every state that is read
   const trackedNames = computed(() => new Set(trackingList.value))
@@ -138,7 +150,7 @@ export const useStatesStore = defineStore('states', () => {
 
   async function sendCommand(itemName: string, command: string, updateState: boolean = false): Promise<any> {
     if (updateState) {
-      const currentState = itemStates.value.get(itemName)
+      const currentState = itemStates.get(itemName)
       const newState: ItemState = currentState ? { ...currentState, state: command } : { state: command, type: '-' }
       setItemState(itemName, newState)
     }
@@ -240,7 +252,7 @@ export const useStatesStore = defineStore('states', () => {
         writable: false
       })
     }
-    itemStates.value.set(itemName, itemState)
+    itemStates.set(itemName, itemState)
     return true
   }
 

@@ -4,20 +4,26 @@ interface ItemWithModelPath extends api.EnrichedItem {
   modelPath: ItemWithModelPath[]
 }
 
+function isLocationItem(item: api.EnrichedItem | ItemWithModelPath) {
+  const semantics = item.metadata?.semantics
+  return !!semantics && typeof semantics.value === 'string' && semantics.value.startsWith('Location')
+}
+
+// Returns the numeric widgetOrder of an Item, or Infinity (= sorted last) if it is not set or not a number
+function getWidgetOrder(item: api.EnrichedItem | ItemWithModelPath): number {
+  const order = parseFloat(item.metadata?.widgetOrder?.value as string)
+  return Number.isNaN(order) ? Infinity : order
+}
+
 export function compareItems(i1: api.EnrichedItem | ItemWithModelPath, i2: api.EnrichedItem | ItemWithModelPath) {
-  const isLocationContext =
-    i1.metadata &&
-    i1.metadata.semantics &&
-    typeof i1.metadata.semantics.value === 'string' &&
-    i1.metadata.semantics.value.indexOf('Location') === 0 &&
-    i2.metadata &&
-    i2.metadata.semantics &&
-    typeof i2.metadata.semantics.value === 'string' &&
-    i2.metadata.semantics.value.indexOf('Location') === 0
+  // Location Items come first, so that the order stays transitive when Location and non-Location Items are mixed
+  const isLocation1 = isLocationItem(i1)
+  if (isLocation1 !== isLocationItem(i2)) return isLocation1 ? -1 : 1
+  const isLocationContext = isLocation1
 
   // Compare widgetOrder
-  const order1 = i1.metadata && i1.metadata.widgetOrder ? parseFloat(i1.metadata.widgetOrder.value as string) : Infinity
-  const order2 = i2.metadata && i2.metadata.widgetOrder ? parseFloat(i2.metadata.widgetOrder.value as string) : Infinity
+  const order1 = getWidgetOrder(i1)
+  const order2 = getWidgetOrder(i2)
   const widgetOrder = order1 !== order2 ? (order1 < order2 ? -1 : 1) : 0
 
   // Unless comparing Location Items simply return the order based on widgetOrder metadata if determined
@@ -44,14 +50,8 @@ export function compareParents(i1: api.EnrichedItem | ItemWithModelPath, i2: api
       if (i1.modelPath[d] === i2.modelPath[d]) continue
 
       // widgetOrder comparison...
-      const order1 =
-        i1.modelPath[d].metadata && i1.modelPath[d].metadata!.widgetOrder
-          ? (i1.modelPath[d].metadata!.widgetOrder.value as number)
-          : Infinity
-      const order2 =
-        i2.modelPath[d].metadata && i2.modelPath[d].metadata!.widgetOrder
-          ? (i2.modelPath[d].metadata!.widgetOrder.value as number)
-          : Infinity
+      const order1 = getWidgetOrder(i1.modelPath[d])
+      const order2 = getWidgetOrder(i2.modelPath[d])
       if (order1 !== order2) {
         modelOrder = order1 < order2 ? -1 : 1
         break
@@ -70,7 +70,8 @@ export function compareParents(i1: api.EnrichedItem | ItemWithModelPath, i2: api
   return modelOrder
 }
 
+// Compares rules by name, rules without a name are sorted last
 export function compareRules(r1: api.EnrichedRule, r2: api.EnrichedRule) {
-  if (!r1.name || !r2.name) return r2.name ? 1 : 0
+  if (!r1.name || !r2.name) return r1.name ? -1 : r2.name ? 1 : 0
   return r1.name.localeCompare(r2.name)
 }

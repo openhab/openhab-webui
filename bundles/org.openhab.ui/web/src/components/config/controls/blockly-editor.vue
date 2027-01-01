@@ -1299,6 +1299,7 @@ export default {
 
       const options = {
         toolbox: this.$refs.toolbox,
+        media: '/res/blockly/', // provided by the blockly-media plugin in vite.config.ts
         horizontalLayout: !this.$device.desktop,
         theme: useUIOptionsStore().darkMode === 'dark' ? DarkTheme : undefined,
         zoom: {
