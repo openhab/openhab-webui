@@ -69,6 +69,11 @@
 
 .mdl-form {
 	padding: 0;
+	@media screen and (min-width: variables.$layout-tablet-size-threshold) {
+		border-radius: 8px;
+		border: 1px solid variables.$item-separator-color;
+		overflow: hidden;
+	}
 	@media screen and (max-width: variables.$layout-mobile-size-threshold) {
 		margin-top: 0;
 		margin-left: 0;
@@ -472,6 +477,8 @@
 	}
 	&__title {
 		margin: 0;
+		width: 100%;
+		box-sizing: border-box;
 		padding-left: variables.$form-row-desktop-padding + variables.$mdl-grid-spacing;
 		padding-top: 25px;
 		padding-bottom: 10px;
@@ -522,6 +529,11 @@
 		flex-shrink: 2;
 		flex-grow: 0;
 		text-overflow: ellipsis;
+	}
+	&__frame-header {
+		width: 100%;
+		box-sizing: border-box;
+		border-bottom: 1px solid variables.$item-separator-color;
 	}
 	&__webview,
 	&__video {

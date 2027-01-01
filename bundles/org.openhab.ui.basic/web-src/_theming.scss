@@ -56,11 +56,23 @@ body {
 	color: var(--container-text-color, #616161) !important;
 }
 
+@media screen and (min-width: variables.$layout-tablet-size-threshold) {
+	.mdl-form {
+		border: 1px solid #ccc;
+		border: 1px solid var(--border-color, #ccc);
+	}
+}
+
 .mdl-form__row {
 	border-bottom: 1px solid #ccc;
 	border-bottom: 1px solid var(--border-color, #ccc);
 	color: #616161 !important;
 	color: var(--container-text-color, #616161) !important;
+}
+
+.mdl-form__frame-header {
+	border-bottom: 1px solid #ccc;
+	border-bottom: 1px solid var(--border-color, #ccc);
 }
 
 .mdl-form__row--header,
