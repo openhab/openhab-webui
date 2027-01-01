@@ -68,7 +68,11 @@
           </template>
         </f7-block-title>
 
-        <f7-block v-if="tokens.length === 0" class="text-align-center">
+        <f7-block v-if="loadFailed" class="text-align-center">
+          <f7-button fill @click="loadTokens">{{ $t('dialogs.retry') }}</f7-button>
+        </f7-block>
+
+        <f7-block v-else-if="tokens.length === 0" class="text-align-center">
           <p>{{ t('tokens.empty') }}</p>
         </f7-block>
 
@@ -155,8 +159,8 @@ const selectedItems = ref<string[]>([])
 const showCheckboxes = ref(false)
 const filterUser = ref('')
 const hasMore = ref(false)
-// the page loadMore fetched last, 0 is the first page
-let page = 0
+// set when the first page failed to load, a retry is offered instead of Load more
+const loadFailed = ref(false)
 // set when a reload is asked for while a request is running
 let reloadRequested = false
 
@@ -219,7 +223,8 @@ async function loadTokens() {
   loading.value = true
   tokens.value = []
   selectedItems.value = []
-  page = 0
+  hasMore.value = false
+  loadFailed.value = false
 
   try {
     const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(0) })
@@ -228,6 +233,7 @@ async function loadTokens() {
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load tokens:', error)
+    loadFailed.value = true
     showToast(t('tokens.load.error'))
   } finally {
     loading.value = false
@@ -255,12 +261,14 @@ async function loadMore() {
   loading.value = true
 
   try {
-    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(page + 1) })
+    // The server pages by offset. Rows revoked here shift the rest forward, so ask for the page that holds
+    // the next unseen row and drop the rows that are already shown.
+    const nextPage = Math.floor(tokens.value.length / PAGE_SIZE)
+    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(nextPage) })
     const data = (response.data as AdminTokenDTO[]) || []
     // entries can move between pages while the list is open, don't show them twice
     const shown = new Set(tokens.value.map(tokenKey))
     tokens.value = [...tokens.value, ...data.filter((entry) => !shown.has(tokenKey(entry)))]
-    page++
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load more tokens:', error)
@@ -361,9 +369,9 @@ async function doRevokeSelected() {
   const dialog = f7.dialog.progress('Revoking tokens...')
   let failed = 0
 
-  for (const key of selection.value) {
-    const token = tokens.value.find((tok) => tokenKey(tok) === key)
-    if (!token) continue
+  // the list can reload while this runs, so take the selected tokens first
+  const targets = tokens.value.filter((entry) => selectedItems.value.includes(tokenKey(entry)))
+  for (const token of targets) {
     try {
       await client.delete({
         url: '/auth/users/{userId}/apitokens/{tokenName}',

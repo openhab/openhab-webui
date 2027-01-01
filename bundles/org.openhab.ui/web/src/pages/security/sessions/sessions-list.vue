@@ -68,7 +68,11 @@
           </template>
         </f7-block-title>
 
-        <f7-block v-if="sessions.length === 0" class="text-align-center">
+        <f7-block v-if="loadFailed" class="text-align-center">
+          <f7-button fill @click="loadSessions">{{ $t('dialogs.retry') }}</f7-button>
+        </f7-block>
+
+        <f7-block v-else-if="sessions.length === 0" class="text-align-center">
           <p>{{ t('sessions.empty') }}</p>
         </f7-block>
 
@@ -158,8 +162,8 @@ const selectedItems = ref<string[]>([])
 const showCheckboxes = ref(false)
 const filterUser = ref('')
 const hasMore = ref(false)
-// the page loadMore fetched last, 0 is the first page
-let page = 0
+// set when the first page failed to load, a retry is offered instead of Load more
+const loadFailed = ref(false)
 // set when a reload is asked for while a request is running
 let reloadRequested = false
 
@@ -221,7 +225,8 @@ async function loadSessions() {
   loading.value = true
   sessions.value = []
   selectedItems.value = []
-  page = 0
+  hasMore.value = false
+  loadFailed.value = false
 
   try {
     const response = await client.get({ url: '/auth/users/sessions', query: sessionsQuery(0) })
@@ -230,6 +235,7 @@ async function loadSessions() {
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load sessions:', error)
+    loadFailed.value = true
     showToast(t('sessions.load.error'))
   } finally {
     loading.value = false
@@ -257,12 +263,14 @@ async function loadMore() {
   loading.value = true
 
   try {
-    const response = await client.get({ url: '/auth/users/sessions', query: sessionsQuery(page + 1) })
+    // The server pages by offset. Rows revoked here shift the rest forward, so ask for the page that holds
+    // the next unseen row and drop the rows that are already shown.
+    const nextPage = Math.floor(sessions.value.length / PAGE_SIZE)
+    const response = await client.get({ url: '/auth/users/sessions', query: sessionsQuery(nextPage) })
     const data = (response.data as AdminSessionDTO[]) || []
     // entries can move between pages while the list is open, don't show them twice
     const shown = new Set(sessions.value.map(sessionKey))
     sessions.value = [...sessions.value, ...data.filter((entry) => !shown.has(sessionKey(entry)))]
-    page++
     hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load more sessions:', error)
@@ -363,9 +371,9 @@ async function doRevokeSelected() {
   const dialog = f7.dialog.progress('Revoking sessions...')
   let failed = 0
 
-  for (const key of selection.value) {
-    const session = sessions.value.find((s) => sessionKey(s) === key)
-    if (!session) continue
+  // the list can reload while this runs, so take the selected sessions first
+  const targets = sessions.value.filter((entry) => selectedItems.value.includes(sessionKey(entry)))
+  for (const session of targets) {
     try {
       await client.delete({
         url: '/auth/users/{userId}/sessions/{sessionId}',

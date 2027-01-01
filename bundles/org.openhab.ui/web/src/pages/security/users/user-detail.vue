@@ -41,7 +41,7 @@
                 @change="toggleRole('administrator', $event)" />
             </f7-list>
             <f7-list>
-              <f7-list-button color="blue" @click="saveRoles">
+              <f7-list-button color="blue" :class="{ disabled: savingRoles }" @click="saveRoles">
                 {{ t('users.saveRoles') }}
               </f7-list-button>
             </f7-list>
@@ -119,7 +119,11 @@
               </f7-list>
             </f7-card>
             <f7-block-footer v-else class="padding-horizontal">
-              {{ sessionsFailed ? t('userDetail.sessions.error') : t('userDetail.sessions.empty') }}
+              <template v-if="sessionsFailed">
+                {{ t('userDetail.sessions.error') }}
+                <f7-link @click="loadUserData">{{ $t('dialogs.retry') }}</f7-link>
+              </template>
+              <template v-else>{{ t('userDetail.sessions.empty') }}</template>
             </f7-block-footer>
           </f7-col>
         </f7-row>
@@ -159,7 +163,11 @@
               </f7-list>
             </f7-card>
             <f7-block-footer v-else class="padding-horizontal">
-              {{ tokensFailed ? t('userDetail.tokens.error') : t('userDetail.tokens.empty') }}
+              <template v-if="tokensFailed">
+                {{ t('userDetail.tokens.error') }}
+                <f7-link @click="loadUserData">{{ $t('dialogs.retry') }}</f7-link>
+              </template>
+              <template v-else>{{ t('userDetail.tokens.empty') }}</template>
             </f7-block-footer>
           </f7-col>
         </f7-row>
@@ -271,6 +279,7 @@ const sessions = ref<UserSessionDTO[]>([])
 const tokens = ref<UserTokenDTO[]>([])
 const sessionsFailed = ref(false)
 const tokensFailed = ref(false)
+const savingRoles = ref(false)
 
 const passwordForm = reactive({
   newPassword: '',
@@ -326,6 +335,8 @@ function toggleRole(role: string, event: Event) {
 }
 
 async function saveRoles() {
+  // a second save could overtake the first one and leave the header with older roles
+  if (savingRoles.value) return
   if (editRoles.value.length === 0) {
     showToast(t('users.validation.roleRequired'))
     return
@@ -333,6 +344,7 @@ async function saveRoles() {
 
   // the roles of this request, the checkboxes may change while it runs
   const roles = [...editRoles.value]
+  savingRoles.value = true
   try {
     await client.put({
       url: '/auth/users/{userId}/roles',
@@ -343,6 +355,8 @@ async function saveRoles() {
     showToast(t('users.roles.success'))
   } catch (error) {
     showToast(await serverErrorMessage(error, t('users.error.generic')))
+  } finally {
+    savingRoles.value = false
   }
 }
 
@@ -395,6 +409,8 @@ async function endAllSessions(): Promise<number> {
   try {
     const response = await client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } })
     current = (response.data as UserSessionDTO[]) || []
+    sessions.value = current
+    sessionsFailed.value = false
   } catch {
     return 1
   }
