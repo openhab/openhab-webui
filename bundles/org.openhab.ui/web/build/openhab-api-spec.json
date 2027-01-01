@@ -7155,6 +7155,14 @@
               "pattern": "[a-zA-Z_0-9-]+",
               "type": "string"
             }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7168,8 +7176,11 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid owner"
+          },
           "404": {
-            "description": "Conversation not found"
+            "description": "Conversation not found, or the caller may not see the conversations of the owner"
           }
         }
       },
@@ -7196,14 +7207,25 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
           },
+          "400": {
+            "description": "Invalid owner"
+          },
           "404": {
-            "description": "Conversation or message not found"
+            "description": "Conversation or message not found, or the caller may not see the conversations of the owner"
           }
         }
       }
@@ -7328,6 +7350,14 @@
             }
           },
           {
+            "name": "owner",
+            "in": "query",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "llmTools",
             "in": "query",
             "description": "Comma separated list of llm-tool ids or * wildcard",
@@ -7374,7 +7404,7 @@
             "description": "interpretation exception occurs"
           },
           "404": {
-            "description": "No human language interpreter was found."
+            "description": "No human language interpreter was found, or the caller may not use the conversations of the owner."
           }
         }
       }
@@ -7474,7 +7504,7 @@
             "description": "Invalid request or interpretation exception occurs"
           },
           "404": {
-            "description": "No human language interpreter was found."
+            "description": "No human language interpreter was found, or the caller may not use the conversations of the owner."
           }
         }
       }
@@ -7497,6 +7527,14 @@
             "name": "conversation",
             "in": "query",
             "description": "Conversation id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.",
             "schema": {
               "type": "string"
             }
@@ -7558,7 +7596,7 @@
             "description": "interpretation exception occurs"
           },
           "404": {
-            "description": "No human language interpreter was found."
+            "description": "No human language interpreter was found, or the caller may not use the conversations of the owner."
           }
         }
       }
@@ -7566,7 +7604,7 @@
     "/voice/conversations": {
       "get": {
         "tags": ["voice"],
-        "summary": "Get the metadata of all conversations.",
+        "summary": "Get the metadata of the caller's conversations and those of clients without credentials, or of all conversations for administrators.",
         "operationId": "listConversations",
         "responses": {
           "200": {
@@ -11598,6 +11636,10 @@
           "id": {
             "type": "string"
           },
+          "owner": {
+            "type": "string",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs"
+          },
           "created": {
             "type": "string",
             "format": "date-time"
@@ -11701,6 +11743,10 @@
             "type": "string",
             "description": "Conversation ID for multi-turn context"
           },
+          "conversationOwner": {
+            "type": "string",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'."
+          },
           "llmTools": {
             "type": "array",
             "description": "List of LLM tool IDs, or [\"*\"] for all",
@@ -11722,6 +11768,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "description": "Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs"
           },
           "created": {
             "type": "string",

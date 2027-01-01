@@ -48,11 +48,12 @@
                 vm.value = vm.widget.frameUrl;
             } else {
                 var item = OHService.getItem(vm.widget.item);
-                if (!item || vm.widget.url_source !== 'item') {
+                var itemUrl = item && webAddress(item.state);
+                if (!itemUrl || vm.widget.url_source !== 'item') {
                     vm.value = "";
                     return;
                 }
-                vm.value = item.state;
+                vm.value = itemUrl;
             }
 
             if (!vm.value) return;
@@ -62,6 +63,17 @@
             }
 
             vm.detailFrame = $sce.trustAsResourceUrl(vm.value);
+        }
+
+        // Any user can set the item's state, so only http and https addresses are loaded.
+        function webAddress(state) {
+            if (!state) return null;
+            try {
+                var url = new URL(state, document.baseURI);
+                return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : null;
+            } catch (e) {
+                return null;
+            }
         }
 
         OHService.onUpdate($scope, vm.widget.item, function ($event, item) {

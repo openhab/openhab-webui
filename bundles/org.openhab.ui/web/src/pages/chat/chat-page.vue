@@ -23,7 +23,7 @@
       </div>
     </div>
 
-    <chat-core v-else-if="conversationId" ref="chatCoreRef" :conversation-id="conversationId" />
+    <chat-core v-else-if="conversationId" ref="chatCoreRef" :conversation-id="conversationId" :user-name="userName" />
   </f7-page>
 </template>
 
@@ -88,15 +88,16 @@
 
 <script setup lang="ts">
 import { type Router } from 'framework7'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import * as api from '@/api'
 import ChatCore from '@/components/chat/chat-core.vue'
+import { chatConversationId } from '@/components/chat/chat-conversation-id'
 import { loadLocaleMessages } from '@/js/i18n'
-import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
+import { useUserStore } from '@/js/stores/useUserStore'
 
-const uiOptionsStore = useUIOptionsStore()
+const userStore = useUserStore()
 const { t, mergeLocaleMessage } = useI18n({ useScope: 'local' })
 
 // --- Defines ---
@@ -111,7 +112,13 @@ const checkingInterpreters = ref(true)
 const showSplash = ref(false)
 
 // --- Computed ---
-const conversationId = computed(() => uiOptionsStore.dialogIdentifier)
+const userName = computed(() => (userStore.user ? userStore.user.name : undefined))
+
+// --- Conversation ---
+const conversationId = ref(chatConversationId(userName.value))
+watch(userName, (name) => {
+  conversationId.value = chatConversationId(name)
+})
 
 // --- Lifecycle hooks ---
 onMounted(async () => {

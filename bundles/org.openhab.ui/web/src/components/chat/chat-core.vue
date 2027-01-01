@@ -32,7 +32,7 @@
               :last="isLast(idx)"
               :tail="isTail('USER', idx)">
               <template v-if="msg.content" #text>
-                <span v-html="msg.content"></span>
+                <span v-html="chatMessageHtml(msg.content)"></span>
               </template>
             </f7-message>
 
@@ -44,7 +44,7 @@
               :last="isLast(idx)"
               :tail="isTail('OPENHAB', idx)">
               <template v-if="msg.content" #text>
-                <span v-html="msg.content"></span>
+                <span v-html="chatMessageHtml(msg.content)"></span>
               </template>
             </f7-message>
 
@@ -255,12 +255,15 @@ import ChatToolCall from '@/components/chat/chat-tool-call.vue'
 import ChatToolWidget from '@/components/chat/chat-tool-widget.vue'
 import ChatToolReturn from '@/components/chat/chat-tool-return.vue'
 import ChatWelcome from '@/components/chat/chat-welcome.vue'
+import { chatMessageHtml } from '@/components/chat/chat-message-html'
 
 const uiOptionsStore = useUIOptionsStore()
 
 // Props
 const props = defineProps<{
   conversationId: string
+  /** The signed-in user, or undefined for visitors without credentials. */
+  userName?: string
 }>()
 
 // Composables
@@ -277,6 +280,7 @@ const llmTools = ref<api.LlmTool[]>([])
 const { assistSelectedLlmTools, assistShowGenericToolVisualisation } = storeToRefs(uiOptionsStore)
 
 let sseConnection: SSEConnection | null = null
+let loadCalls = 0
 
 // Computed
 const suggestions = computed(() => [
@@ -285,6 +289,11 @@ const suggestions = computed(() => [
   { text: t('chat.suggestion3'), icon: 'lightbulb_slash_fill', color: 'red' },
   { text: t('chat.suggestion4'), icon: 'sun_max_fill', color: 'yellow' }
 ])
+
+// A signed-in user names themselves as the owner, so a request sent without credentials, as during a token refresh, is
+// refused instead of going to the visitors' conversations. Visitors name none, as the server may know them as a user,
+// for example with Basic authentication.
+const owner = computed(() => (props.userName === undefined ? undefined : `user:${props.userName}`))
 
 // Refs
 const messagesListRef = useTemplateRef<any>('messagesList')
@@ -329,6 +338,7 @@ onBeforeUnmount(() => {
 watch(
   () => props.conversationId,
   () => {
+    messages.value = []
     void loadConversation()
     startSSE()
   }
@@ -364,12 +374,15 @@ function handleSSEMessage(payload: { messageId: number; role: string; text: stri
     ...messages.value
   ]
 
-  // Set busy to false as we've received a HLI response
-  if (typedRole === 'OPENHAB') {
-    busy.value = false
-  }
-
   nextTick(() => scrollToBottom())
+}
+
+/**
+ * Conversations of different owners can have the same id, and then their events share a topic, so only events of the
+ * signed-in user's conversation, or of the visitors' if no one is signed in, belong to this chat.
+ */
+function isOwnConversation(payload: { owner?: string }): boolean {
+  return payload.owner === (owner.value ?? 'anonymous')
 }
 
 function startSSE() {
@@ -388,7 +401,7 @@ function startSSE() {
         console.debug('Received conversation SSE event:', event)
         if (event && event.payload) {
           const payload = JSON.parse(event.payload)
-          if (payload && typeof payload.messageId === 'number') {
+          if (payload && typeof payload.messageId === 'number' && isOwnConversation(payload)) {
             handleSSEMessage({
               messageId: payload.messageId,
               role: payload.role,
@@ -439,18 +452,23 @@ async function loadLlmTools() {
 
 /**
  * Load the conversation (message history) as specified by the `conversationId` prop.
+ * @param showLoading whether to show the loading spinner instead of the messages until the history arrives
  */
-async function loadConversation() {
+async function loadConversation(showLoading = true) {
   if (!props.conversationId) return
-  loading.value = true
+  // Answers can arrive out of order, for example after the id changed, so only the latest call shows its result.
+  const call = ++loadCalls
+  if (showLoading) loading.value = true
   try {
-    const res = await api.getConversationById({ id: props.conversationId })
+    const res = await api.getConversationById({ id: props.conversationId, owner: owner.value })
+    if (call !== loadCalls) return
     if (res && res.messages) {
       messages.value = res.messages.reverse()
     } else {
       messages.value = []
     }
   } catch (err: any) {
+    if (call !== loadCalls) return
     // A 404 error is expected if no messages have been sent to this conversation yet
     if (err instanceof ApiError && err.response.status === 404) {
       messages.value = []
@@ -459,7 +477,7 @@ async function loadConversation() {
       console.error('Failed to load conversation:', err)
     }
   } finally {
-    loading.value = false
+    if (call === loadCalls) loading.value = false
   }
 }
 
@@ -495,6 +513,7 @@ async function sendMessage() {
       {
         body: text,
         conversation: props.conversationId,
+        owner: owner.value,
         llmTools: toolsParam
       },
       { parseAs: 'text' }
@@ -502,8 +521,11 @@ async function sendMessage() {
   } catch (err) {
     void showToast(t('chat.errorMessage'))
     console.error('Failed to send text to interpreter:', err)
-    await loadConversation()
   } finally {
+    // With Basic authentication the server can see a user where the chat sees a visitor; the chat then ignores the
+    // events of this message, so it loads the history once the request returns.
+    busy.value = false
+    await loadConversation(false)
     await nextTick()
     scrollToBottom()
   }
@@ -517,7 +539,7 @@ async function clearConversation() {
   if (!confirmed) return
 
   try {
-    await api.deleteConversationById({ id: props.conversationId })
+    await api.deleteConversationById({ id: props.conversationId, owner: owner.value })
     messages.value = []
     settingsOpened.value = false
     void showToast(t('chat.clearSuccess'))

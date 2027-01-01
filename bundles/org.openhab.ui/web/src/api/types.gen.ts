@@ -1231,6 +1231,10 @@ export type Tile = {
 
 export type Conversation = {
     id: string;
+    /**
+     * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs
+     */
+    owner: string;
     created: string;
     lastUpdated: string;
     messages: Array<Message>;
@@ -1274,6 +1278,10 @@ export type InterpretationRequest = {
      */
     conversationId?: string;
     /**
+     * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.
+     */
+    conversationOwner?: string;
+    /**
      * List of LLM tool IDs, or ["*"] for all
      */
     llmTools?: Array<string>;
@@ -1285,6 +1293,10 @@ export type InterpretationRequest = {
 
 export type ConversationInfo = {
     id: string;
+    /**
+     * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs
+     */
+    owner: string;
     created: string;
     lastUpdated: string;
 };
@@ -6262,13 +6274,21 @@ export type DeleteConversationByIdData = {
          * Optional message ID
          */
         messageId?: number;
+        /**
+         * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.
+         */
+        owner?: string;
     };
     url: '/voice/conversations/{id}';
 };
 
 export type DeleteConversationByIdErrors = {
     /**
-     * Conversation or message not found
+     * Invalid owner
+     */
+    400: unknown;
+    /**
+     * Conversation or message not found, or the caller may not see the conversations of the owner
      */
     404: unknown;
 };
@@ -6288,13 +6308,22 @@ export type GetConversationByIdData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.
+         */
+        owner?: string;
+    };
     url: '/voice/conversations/{id}';
 };
 
 export type GetConversationByIdErrors = {
     /**
-     * Conversation not found
+     * Invalid owner
+     */
+    400: unknown;
+    /**
+     * Conversation not found, or the caller may not see the conversations of the owner
      */
     404: unknown;
 };
@@ -6405,6 +6434,10 @@ export type InterpretTextByDefaultInterpreterData = {
          */
         conversation?: string;
         /**
+         * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.
+         */
+        owner?: string;
+        /**
          * Comma separated list of llm-tool ids or * wildcard
          */
         llmTools?: Array<string>;
@@ -6422,7 +6455,7 @@ export type InterpretTextByDefaultInterpreterErrors = {
      */
     400: unknown;
     /**
-     * No human language interpreter was found.
+     * No human language interpreter was found, or the caller may not use the conversations of the owner.
      */
     404: unknown;
 };
@@ -6496,7 +6529,7 @@ export type InterpretJsonErrors = {
      */
     400: unknown;
     /**
-     * No human language interpreter was found.
+     * No human language interpreter was found, or the caller may not use the conversations of the owner.
      */
     404: unknown;
 };
@@ -6533,6 +6566,10 @@ export type InterpretTextData = {
          */
         conversation?: string;
         /**
+         * Owner of the conversation: 'anonymous' for clients without credentials, 'user:' followed by a user name, or 'none' for rules, the console and dialogs. Defaults to the caller: the signed-in user, or 'anonymous' for clients without credentials. Every caller may choose 'anonymous' and its own user; only administrators may choose other users and 'none'.
+         */
+        owner?: string;
+        /**
          * Comma separated list of llm-tool ids or * wildcard
          */
         llmTools?: Array<string>;
@@ -6550,7 +6587,7 @@ export type InterpretTextErrors = {
      */
     400: unknown;
     /**
-     * No human language interpreter was found.
+     * No human language interpreter was found, or the caller may not use the conversations of the owner.
      */
     404: unknown;
 };

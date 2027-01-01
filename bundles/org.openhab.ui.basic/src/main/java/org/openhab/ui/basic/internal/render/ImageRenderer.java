@@ -88,7 +88,7 @@ public class ImageRenderer extends AbstractWidgetRenderer {
             url = URL_NONE_ICON;
             ignoreRefresh = true;
         } else if (state instanceof RawType) {
-            url = state.toFullString();
+            url = escapeHtml(state.toFullString());
             ignoreRefresh = true;
         } else if (state instanceof StringType || validUrl) {
             url = proxiedUrl + "&amp;t=" + (new Date()).getTime();

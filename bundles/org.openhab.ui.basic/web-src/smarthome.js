@@ -791,7 +791,7 @@
 		};
 
 		_t.setLabel = function(label) {
-			_t.title.innerHTML = label;
+			_t.title.textContent = label;
 		};
 
 		_t.setValue = function() {};
@@ -2706,7 +2706,7 @@
 
 		var
 			lastValue = _t.input.value,
-			lastUndef = _t.input.nextElementSibling.innerHTML.trim(),
+			lastUndef = _t.input.nextElementSibling.textContent.trim(),
 			lastItemState = _t.itemState,
 			numberPattern = /^(\+|-)?[0-9\.,]+((e|E)(\+|-)?[0-9]+)?/,
 			datePattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
@@ -2845,7 +2845,7 @@
 					var valueArray = newValue.trim().split(" ");
 					newValue = valueArray[0];
 					if (valueArray.length > 1) {
-						_t.input.parentNode.nextElementSibling.innerHTML = valueArray[1];
+						_t.input.parentNode.nextElementSibling.textContent = valueArray[1];
 					}
 				} else {
 					var undefArray = undefValue.split(" ");
@@ -2869,7 +2869,7 @@
 				}
 			}
 			_t.input.value = newValue;
-			_t.input.nextElementSibling.innerHTML = undefValue;
+			_t.input.nextElementSibling.textContent = undefValue;
 
 			_t.input.parentNode.MaterialTextfield.change();
 			_t.input.parentNode.MaterialTextfield.checkValidity();

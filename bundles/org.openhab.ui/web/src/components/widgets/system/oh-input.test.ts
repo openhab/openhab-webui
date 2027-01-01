@@ -130,4 +130,39 @@ describe('oh-input.vue', () => {
     expect(sendCommand).toHaveBeenCalledWith('Temperature', '60 °C')
     expect(context.pendingUpdate).toBeNull()
   })
+
+  it('removes script from the value of a text editor', () => {
+    const context = {
+      type: 'texteditor',
+      value: '<b>bold</b><img src="x" onerror="alert(1)"><script>alert(2)</script>'
+    }
+
+    const value = (ohInput as any).computed.inputValue.call(context)
+
+    expect(value).toContain('<b>bold</b>')
+    expect(value).not.toContain('onerror')
+    expect(value).not.toContain('<script')
+  })
+
+  it('removes forms and style sheets but keeps alignment from the value of a text editor', () => {
+    const context = {
+      type: 'texteditor',
+      value: '<p style="text-align: center">x</p><style>body{display:none}</style><form><input name="password"></form>'
+    }
+
+    const value = (ohInput as any).computed.inputValue.call(context)
+
+    expect(value).toContain('<p style="text-align: center">x</p>')
+    expect(value).not.toContain('<style')
+    expect(value).not.toContain('<form')
+    expect(value).not.toContain('<input')
+  })
+
+  it('leaves the value of other input types unchanged', () => {
+    const context = { type: 'text', value: '<b>bold</b><script>alert(2)</script>' }
+
+    const value = (ohInput as any).computed.inputValue.call(context)
+
+    expect(value).toBe('<b>bold</b><script>alert(2)</script>')
+  })
 })
