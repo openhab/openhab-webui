@@ -166,10 +166,11 @@
           label="Select"
           :value="item.groupNames"
           :items="items"
-          @input="(value) => (this.item.groupNames = value)"
+          @input="updateGroups"
           :multiple="true"
           filterType="Group"
           :filterGroupType="compatibleGroupTypes"
+          :excludeSemanticTypes="excludedParentSemanticTypes"
           :set-value-text="false" />
       </f7-list-group>
     </f7-list>
@@ -202,14 +203,23 @@ import TagInput from '@/components/tags/tag-input.vue'
 import * as types from '@/assets/item-types.js'
 import { Categories } from '@/assets/categories.js'
 
-import { validateItemName } from '@/components/item/item-helpers'
+import {
+  getItemSemanticType,
+  getSemanticParentSelection,
+  isSemanticParent,
+  itemLabel,
+  validateItemName
+} from '@/components/item/item-helpers'
 import uomMixin from '@/components/item/uom-mixin'
 
 export default {
   mixins: [uomMixin],
   props: {
     item: Object,
-    items: Array,
+    items: {
+      type: Array,
+      default: () => []
+    },
     createMode: Boolean,
     hideCategory: Boolean,
     hideType: Boolean,
@@ -315,6 +325,12 @@ export default {
         compatibleGroupTypes.push('Switch')
       }
       return compatibleGroupTypes
+    },
+    excludedParentSemanticTypes() {
+      const semanticType = this.item.metadata?.semantics?.value
+      if (semanticType?.startsWith('Location')) return ['Equipment', 'Point']
+      if (semanticType?.startsWith('Equipment')) return ['Point']
+      return null
     }
   },
   methods: {
@@ -404,6 +420,58 @@ export default {
       if (groupIndex >= 0) {
         this.item.groupNames.splice(groupIndex, 1)
       }
+    },
+    async updateGroups(value) {
+      const previousNames = [...this.item.groupNames]
+      const currentType = getItemSemanticType(this.item)
+      let availableItems = this.items
+      if (!availableItems?.length) {
+        availableItems = await this.$oh.api.get('/rest/items?staticDataOnly=true&metadata=semantics')
+      }
+      if (currentType) {
+        const { existingParent, newParent } = getSemanticParentSelection(previousNames, value, availableItems)
+        if (existingParent && newParent) {
+          f7.emit('modelPickerSelectionValidated', previousNames)
+          f7.dialog
+            .create({
+              title: 'Semantic parent',
+              text:
+                `${currentType} "${itemLabel(this.item)}" already belongs to another semantic parent.<br><br>` +
+                `Current parent:<br>- "${itemLabel(existingParent)}"<br><br>Switch parent to:<br>- "${itemLabel(newParent)}"?`,
+              buttons: [
+                {
+                  text: 'Cancel',
+                  color: 'gray',
+                  keycodes: [27],
+                  onClick: () => {
+                    this.item.groupNames = [...previousNames]
+                    f7.emit('modelPickerSelectionValidated', previousNames)
+                  }
+                },
+                {
+                  text: 'Switch',
+                  strong: true,
+                  keycodes: [13],
+                  onClick: () => {
+                    const parentNames = new Set(
+                      value
+                        .map((name) => availableItems.find((candidate) => candidate.name === name))
+                        .filter((candidate) => candidate && isSemanticParent(candidate))
+                        .map((candidate) => candidate.name)
+                    )
+                    const switchedNames = value.filter((name) => !parentNames.has(name))
+                    switchedNames.push(newParent.name)
+                    this.item.groupNames = switchedNames
+                    f7.emit('modelPickerSelectionValidated', switchedNames)
+                  }
+                }
+              ]
+            })
+            .open()
+          return
+        }
+      }
+      this.item.groupNames = value
     },
     updateLabel(event) {
       if (this.createMode && (!this.item.name || this.item.name === this.$oh.utils.normalizeLabel(this.item.label))) {

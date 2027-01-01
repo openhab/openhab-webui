@@ -28,6 +28,9 @@
         :includeItemName="includeItemName"
         :includeItemTags="includeItemTags"
         :canDragDrop="canDragDrop"
+        :filter-type="filterType"
+        :filter-group-type="filterGroupType"
+        :exclude-semantic-types="excludeSemanticTypes"
         @selected="nodeSelected"
         @clear-selected="clearSelection"
         :selected="selected"
@@ -78,6 +81,9 @@ export default {
   props: {
     rootNodes: Array,
     selected: Object,
+    filterType: [String, Array],
+    filterGroupType: [String, Array],
+    excludeSemanticTypes: [String, Array],
     includeItemName: Boolean,
     includeItemTags: Boolean,
     canDragDrop: Boolean

@@ -1,5 +1,79 @@
-import { isSemanticTag, isSemanticMetadata } from '@/components/tags/tag-helpers'
+import { isSemanticTag, isSemanticMetadata, semanticType } from '@/components/tags/tag-helpers'
 import * as api from '@/api'
+
+interface SemanticItem {
+  name: string
+  label?: string
+  tags?: string[]
+  metadata?: {
+    semantics?: {
+      value?: string
+      config?: {
+        hasLocation?: string
+        isPointOf?: string
+        isPartOf?: string
+        relatesTo?: string
+      }
+    }
+  }
+}
+
+export type SemanticType = 'Location' | 'Equipment' | 'Point' | null
+
+export function getItemSemanticType(item?: SemanticItem): SemanticType {
+  const metadataType = semanticType(item?.metadata?.semantics?.value || '')
+  if (metadataType === 'Location' || metadataType === 'Equipment' || metadataType === 'Point') return metadataType
+  return null
+}
+
+export function getSemanticParentName(item?: SemanticItem): string | undefined {
+  const config = item?.metadata?.semantics?.config
+  return config?.hasLocation || config?.isPointOf || config?.isPartOf
+}
+
+export function isSemanticParent(item?: SemanticItem): boolean {
+  const type = getItemSemanticType(item)
+  return type === 'Location' || type === 'Equipment'
+}
+
+export function getSemanticParentSelection(
+  previousNames: string[],
+  proposedNames: string[],
+  availableItems: SemanticItem[]
+): { existingParent?: SemanticItem; newParent?: SemanticItem } {
+  const previousParents = previousNames
+    .map((name) => availableItems.find((candidate) => candidate.name === name))
+    .filter((candidate): candidate is SemanticItem => !!candidate && isSemanticParent(candidate))
+  const proposedParents = proposedNames
+    .map((name) => availableItems.find((candidate) => candidate.name === name))
+    .filter((candidate): candidate is SemanticItem => !!candidate && isSemanticParent(candidate))
+  const newParent =
+    proposedParents.find((candidate) => !previousNames.includes(candidate.name || '')) ||
+    (previousParents.length === 0 && proposedParents.length > 1 ? proposedParents[1] : undefined)
+  const existingParent =
+    previousParents.find((candidate) => candidate.name !== newParent?.name) ||
+    (previousParents.length === 0 && proposedParents.length > 1 ? proposedParents[0] : undefined)
+
+  return { existingParent, newParent }
+}
+
+export function matchesSemanticFilter(item: SemanticItem | undefined, filter: string): boolean {
+  const filterType = semanticType(filter)
+  if (!filterType) return false
+
+  if (filter === filterType) {
+    if (filterType === 'Property') {
+      return semanticType(item?.metadata?.semantics?.config?.relatesTo || '') === 'Property'
+    }
+    return getItemSemanticType(item) === filterType
+  }
+
+  return item?.metadata?.semantics?.value === filter || item?.metadata?.semantics?.config?.relatesTo === filter
+}
+
+export function itemLabel(item?: SemanticItem): string | undefined {
+  return item ? (item.label ? `${item.label} (${item.name})` : item.name) : undefined
+}
 
 export function isGroupItem(item: api.EnrichedItem | api.EnrichedGroupItem | api.GroupItem): item is api.EnrichedGroupItem {
   return item.type === 'Group'

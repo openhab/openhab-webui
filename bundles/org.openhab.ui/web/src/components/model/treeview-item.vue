@@ -45,6 +45,9 @@
           :includeItemName="includeItemName"
           :includeItemTags="includeItemTags"
           :canDragDrop="canDragDrop"
+          :filter-type="filterType"
+          :filter-group-type="filterGroupType"
+          :exclude-semantic-types="excludeSemanticTypes"
           @checked="(item, check) => $emit('checked', item, check)"
           @opened="(node) => $emit('opened', node)"
           @reload="$emit('reload')" />
@@ -88,6 +91,9 @@ export default {
     selected: Object,
     includeItemName: Boolean,
     includeItemTags: Boolean,
+    filterType: [String, Array],
+    filterGroupType: [String, Array],
+    excludeSemanticTypes: [String, Array],
     canDragDrop: Boolean
   },
   emits: ['reload', 'selected', 'clear-selected', 'checked', 'opened'],

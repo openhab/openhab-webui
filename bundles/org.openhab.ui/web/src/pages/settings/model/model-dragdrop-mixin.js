@@ -23,13 +23,50 @@ export default {
     children: {
       get: function () {
         if (!this.model.children) return []
-        return [
+        const children = [
           this.model.children.locations,
           this.model.children.equipment,
           this.model.children.points,
           this.model.children.groups,
           this.model.children.items
         ].flat()
+        return children.filter((node) => {
+          if (!this.filterType && !this.filterGroupType && !this.excludeSemanticTypes) return true
+          const item = node?.item
+          if (!item) return false
+
+          if (this.excludeSemanticTypes?.length) {
+            const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
+            if (excludeSemanticTypes.some((semanticType) => item.metadata?.semantics?.value?.startsWith(semanticType))) {
+              return false
+            }
+          }
+
+          if (this.filterType?.length) {
+            const filterTypes = Array.isArray(this.filterType) ? this.filterType : [this.filterType]
+            const matchesType = filterTypes.some((filter) => {
+              if (filter === item.type) return true
+              if (filter === item.groupType) return true
+              if (filter.split(':', 1)[0] === item.type) return true
+              if (!filter.includes(':') && filter === item.type?.split(':', 1)[0]) return true
+              return false
+            })
+            if (!matchesType) return false
+          }
+
+          if (this.filterGroupType?.length && item.type === 'Group') {
+            const filterGroupTypes = Array.isArray(this.filterGroupType) ? this.filterGroupType : [this.filterGroupType]
+            if (!item.groupType) return true
+            return filterGroupTypes.some((filter) => {
+              if (filter === item.groupType) return true
+              if (filter.split(':', 1)[0] === item.groupType) return true
+              if (!filter.includes(':') && filter === item.groupType?.split(':', 1)[0]) return true
+              return false
+            })
+          }
+
+          return true
+        })
       },
       set: function (nodeList) {
         console.debug('Updating children', cloneDeep(nodeList))
@@ -196,7 +233,15 @@ export default {
       if (node?.class?.startsWith('Point')) {
         return false
       }
-      if (this.moveState.node?.class?.startsWith('Location') && node?.class?.startsWith('Equipment')) {
+      const movedClass = this.moveState.node?.class
+      const targetClass = node?.class
+      if (movedClass?.startsWith('Location') && (targetClass?.startsWith('Equipment') || targetClass?.startsWith('Point'))) {
+        return false
+      }
+      if (movedClass?.startsWith('Equipment') && targetClass?.startsWith('Point')) {
+        return false
+      }
+      if (movedClass?.startsWith('Point') && targetClass?.startsWith('Point')) {
         return false
       }
       return true

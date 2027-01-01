@@ -106,6 +106,7 @@ import ModelPickerPopup from '@/components/model/model-picker-popup.vue'
 import { nextTick } from 'vue'
 
 import * as api from '@/api'
+import { getItemSemanticType, matchesSemanticFilter } from '@/components/item/item-helpers'
 
 export default {
   props: {
@@ -118,6 +119,7 @@ export default {
     filterGroupType: [String, Array],
     filterSemantic: [String, Array],
     filterTag: [String, Array],
+    excludeSemanticTypes: [String, Array],
     required: Boolean,
     editableOnly: Boolean,
     disabled: Boolean,
@@ -171,9 +173,13 @@ export default {
       }
     },
     filteredItems() {
-      if (this.showFilterToggle && !this.filtered) return this.unfilteredItems
-
       let filteredItems = this.unfilteredItems
+      if (this.excludeSemanticTypes?.length) {
+        const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
+        filteredItems = filteredItems.filter((i) => !excludeSemanticTypes.includes(getItemSemanticType(i) || ''))
+      }
+      if (this.showFilterToggle && !this.filtered) return filteredItems
+
       if (this.editableOnly) {
         filteredItems = filteredItems.filter((i) => i.editable)
       }
@@ -250,9 +256,7 @@ export default {
     },
     filterSemanticItems(items, filterSemantic) {
       const filterSemanticArray = Array.isArray(filterSemantic) ? filterSemantic : [filterSemantic]
-      return filterSemanticArray.flatMap((f) =>
-        items.filter((i) => i.metadata?.semantics?.value?.includes(f) || i.metadata?.semantics?.config?.relatesTo?.includes(f))
-      )
+      return filterSemanticArray.flatMap((filter) => items.filter((item) => matchesSemanticFilter(item, filter)))
     },
     openPopup() {
       this.popupOpen = true
@@ -262,10 +266,11 @@ export default {
     },
     selectItem(item) {
       if (this.multiple) {
-        const idx = this.selectedValue.indexOf(item.name)
-        if (idx >= 0) this.selectedValue.splice(idx, 1)
-        else this.selectedValue.push(item.name)
-        this.$emit('input', this.selectedValue)
+        const proposedValue = [...this.selectedValue]
+        const idx = proposedValue.indexOf(item.name)
+        if (idx >= 0) proposedValue.splice(idx, 1)
+        else proposedValue.push(item.name)
+        this.$emit('input', proposedValue)
       } else {
         this.selectedValue = item ? item.name : null
         this.closePopup()
@@ -280,6 +285,17 @@ export default {
           value.map((i) => i.name)
         )
       } else {
+        this.$emit('input', value.name)
+        this.$emit('item-selected', value)
+      }
+    },
+    updateSelectionFromModelPicker(value) {
+      if (this.multiple) {
+        this.$emit(
+          'input',
+          value.map((i) => i.name)
+        )
+      } else if (value) {
         this.$emit('input', value.name)
         this.$emit('item-selected', value)
       }
@@ -306,14 +322,19 @@ export default {
             multiple: this.multiple,
             allowEmpty: true,
             popupTitle: this.label,
-            groupsOnly: this.filterType && this.filterType === 'Group',
+            groupsOnly: Array.isArray(this.filterType) ? this.filterType.includes('Group') : this.filterType === 'Group',
+            filterType: this.filterType,
+            filterGroupType: this.filterGroupType,
+            excludeSemanticTypes: this.excludeSemanticTypes,
             editableOnly: this.editableOnly
           }
         }
       )
 
+      f7.on('modelPickerSelectionChanged', this.updateSelectionFromModelPicker)
       f7.once('itemsPicked', this.updateFromModelPicker)
       f7.once('modelPickerClosed', () => {
+        f7.off('modelPickerSelectionChanged', this.updateSelectionFromModelPicker)
         f7.off('itemsPicked', this.updateFromModelPicker)
       })
     }

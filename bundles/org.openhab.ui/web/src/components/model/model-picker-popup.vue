@@ -82,6 +82,9 @@
         <model-treeview
           class="model-picker-treeview"
           :root-nodes="rootNodes"
+          :filter-type="filterType"
+          :filter-group-type="filterGroupType"
+          :exclude-semantic-types="excludeSemanticTypes"
           :includeItemName="includeItemName"
           :includeItemTags="includeItemTags"
           :selected="selectedItem"
@@ -107,6 +110,7 @@ import ModelMixin from '@/pages/settings/model/model-mixin'
 
 import { useUIOptionsStore } from '@/js/stores/useUIOptionsStore'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { getItemSemanticType } from '@/components/item/item-helpers'
 
 export default {
   mixins: [ModelMixin],
@@ -115,6 +119,9 @@ export default {
     multiple: Boolean,
     semanticOnly: Boolean,
     groupsOnly: Boolean,
+    filterType: [String, Array],
+    filterGroupType: [String, Array],
+    excludeSemanticTypes: [String, Array],
     editableOnly: Boolean,
     allowEmpty: Boolean,
     popupTitle: String,
@@ -138,10 +145,11 @@ export default {
   },
   computed: {
     rootNodes() {
+      let nodes
       if (this.semanticOnly) {
-        return [this.rootLocations, this.rootEquipment, !this.groupsOnly ? this.rootPoints : []]
+        nodes = [this.rootLocations, this.rootEquipment, !this.groupsOnly ? this.rootPoints : []].flat()
       } else {
-        return [
+        nodes = [
           this.rootLocations,
           this.rootEquipment,
           !this.groupsOnly ? this.rootPoints : [],
@@ -149,6 +157,7 @@ export default {
           !this.groupsOnly ? this.rootItems : []
         ].flat()
       }
+      return nodes.filter((node) => this.modelNodeMatchesFilter(node))
     },
     ...mapWritableState(useRuntimeStore, {
       expanded: 'modelPickerExpanded',
@@ -161,13 +170,53 @@ export default {
     })
   },
   methods: {
+    modelNodeMatchesFilter(node) {
+      const item = node?.item
+      if (!item) return false
+
+      if (this.groupsOnly && item.type !== 'Group') return false
+
+      if (this.excludeSemanticTypes?.length) {
+        const excludeSemanticTypes = Array.isArray(this.excludeSemanticTypes) ? this.excludeSemanticTypes : [this.excludeSemanticTypes]
+        if (excludeSemanticTypes.includes(getItemSemanticType(item) || '')) {
+          return false
+        }
+      }
+
+      if (this.filterType?.length) {
+        const filterTypes = Array.isArray(this.filterType) ? this.filterType : [this.filterType]
+        const matchesType = filterTypes.some((filter) => {
+          if (filter === item.type) return true
+          if (filter === item.groupType) return true
+          if (filter.split(':', 1)[0] === item.type) return true
+          if (!filter.includes(':') && filter === item.type?.split(':', 1)[0]) return true
+          return false
+        })
+        if (!matchesType) return false
+      }
+
+      if (this.filterGroupType?.length && item.type === 'Group') {
+        const filterGroupTypes = Array.isArray(this.filterGroupType) ? this.filterGroupType : [this.filterGroupType]
+        if (!item.groupType) return true
+        return filterGroupTypes.some((filter) => {
+          if (filter === item.groupType) return true
+          if (filter.split(':', 1)[0] === item.groupType) return true
+          if (!filter.includes(':') && filter === item.groupType?.split(':', 1)[0]) return true
+          return false
+        })
+      }
+
+      return true
+    },
     onOpen() {
       this.selectedItem = null
       this.initSearchbar = false
       this.checkedItems = []
+      f7.on('modelPickerSelectionValidated', this.applyValidatedSelection)
       this.load()
     },
     onClose() {
+      f7.off('modelPickerSelectionValidated', this.applyValidatedSelection)
       this.ready = false
       this.$emit('closed')
       f7.emit('modelPickerClosed')
@@ -207,12 +256,13 @@ export default {
         this.selectItem(modelItem)
       }
 
-      modelItem.checkable = this.multiple
+      modelItem.checkable = this.multiple && this.modelNodeMatchesFilter(modelItem)
       if (!this.multiple && this.value === item.name) {
         this.selectItem(modelItem)
       } else if (
         this.multiple &&
         Array.isArray(this.value) &&
+        this.modelNodeMatchesFilter(modelItem) &&
         this.value.findIndex((i) => (typeof i === 'string' ? i === item.name : i.name === item.name)) >= 0
       ) {
         modelItem.checked = true
@@ -232,6 +282,7 @@ export default {
     selectItem(item) {
       if (!this.multiple) {
         this.selectedItem = item
+        f7.emit('modelPickerSelectionChanged', item.item)
         if (this.doubleClickStarted && this.doubleClickItem === item) {
           this.pickItems()
         } else {
@@ -250,6 +301,22 @@ export default {
       } else {
         this.checkedItems.splice(this.checkedItems.indexOf(item), 1)
       }
+      f7.emit(
+        'modelPickerSelectionChanged',
+        this.checkedItems.map((checkedItem) => checkedItem.item)
+      )
+    },
+    applyValidatedSelection(names) {
+      const nameSet = new Set(names)
+      this.checkedItems = []
+      const visit = (nodes) => {
+        nodes.forEach((node) => {
+          node.checked = nameSet.has(node.item.name)
+          if (node.checked) this.checkedItems.push(node)
+          Object.values(node.children || {}).forEach((children) => visit(children))
+        })
+      }
+      visit(this.rootNodes)
     },
     changeNonSemantic() {
       this.rootGroups = []

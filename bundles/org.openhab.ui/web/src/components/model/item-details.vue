@@ -9,7 +9,7 @@
       </f7-list>
 
       <div v-if="editMode" class="padding-top">
-        <item-form :item="editedItem" :hide-type="true" :force-semantics="forceSemantics" />
+        <item-form :item="editedItem" :items="items" :hide-type="true" :force-semantics="forceSemantics" />
       </div>
       <div v-else-if="createMode" class="padding-top">
         <item-form :item="editedItem" :items="items" :createMode="true" :force-semantics="forceSemantics" />
