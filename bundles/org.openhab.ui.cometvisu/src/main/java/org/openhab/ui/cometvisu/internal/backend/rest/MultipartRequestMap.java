@@ -12,11 +12,7 @@
  */
 package org.openhab.ui.cometvisu.internal.backend.rest;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UnsupportedEncodingException;
@@ -43,7 +39,6 @@ public class MultipartRequestMap extends HashMap<String, List<Object>> {
     private static final String MULTIPART_CONFIG_ATTRIBUTE = "org.eclipse.jetty.multipartConfig";
 
     private String encoding;
-    private String tempLocation;
 
     public MultipartRequestMap(HttpServletRequest request) {
         this(request, System.getProperty("java.io.tmpdir"));
@@ -51,8 +46,6 @@ public class MultipartRequestMap extends HashMap<String, List<Object>> {
 
     public MultipartRequestMap(HttpServletRequest request, String tempLocation) {
         try {
-            this.tempLocation = tempLocation;
-
             encoding = request.getCharacterEncoding();
             if (encoding == null) {
                 try {
@@ -66,11 +59,12 @@ public class MultipartRequestMap extends HashMap<String, List<Object>> {
             // The REST servlet is registered without multipart support, so tell Jetty how to parse the parts.
             request.setAttribute(MULTIPART_CONFIG_ATTRIBUTE, new MultipartConfigElement(tempLocation));
             for (Part part : request.getParts()) {
-                String fileName = part.getSubmittedFileName();
-                if (fileName == null) {
+                if (part.getSubmittedFileName() == null) {
                     putMulti(part.getName(), getValue(part));
                 } else {
-                    processFilePart(part, fileName);
+                    // Keep the part itself. Jetty stores its content under a generated name, so nothing is written to
+                    // a path that contains the file name sent by the client.
+                    putMulti(part.getName(), part);
                 }
             }
         } catch (IOException | ServletException e) {
@@ -83,25 +77,16 @@ public class MultipartRequestMap extends HashMap<String, List<Object>> {
         return list != null ? (String) list.get(0) : null;
     }
 
-    public File getFileParameter(String name) {
+    /**
+     * Returns the uploaded file with the given field name.
+     *
+     * @param name the name of the form field
+     * @return the part, or null if the request has no file in this field. Its submitted file name is chosen by the
+     *         client and must not be used as a path.
+     */
+    public Part getFilePart(String name) {
         List<Object> list = get(name);
-        return list != null ? (File) list.get(0) : null;
-    }
-
-    private void processFilePart(Part part, String fileName) throws IOException {
-        File tempFile = new File(tempLocation, fileName);
-        tempFile.createNewFile();
-        tempFile.deleteOnExit();
-
-        try (BufferedInputStream input = new BufferedInputStream(part.getInputStream(), 8192);
-                BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(tempFile), 8192)) {
-            byte[] buffer = new byte[8192];
-            for (int length = 0; ((length = input.read(buffer)) > 0);) {
-                output.write(buffer, 0, length);
-            }
-        }
-        part.delete();
-        putMulti(part.getName(), tempFile);
+        return list != null && list.get(0) instanceof Part part ? part : null;
     }
 
     private String getValue(Part part) throws IOException {
