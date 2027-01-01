@@ -13,13 +13,14 @@
 package org.openhab.ui.cometvisu.internal.backend.rest;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.core.auth.Role;
 import org.openhab.core.io.rest.RESTConstants;
 import org.openhab.core.io.rest.RESTResource;
@@ -46,6 +47,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.Part;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -129,14 +131,14 @@ public class FsResource implements RESTResource {
             // The multipart fields "file" and "force" are read from the servlet request, Jersey cannot inject them
             // without a multipart provider.
             MultipartRequestMap map = new MultipartRequestMap(request);
-            File file = map.getFileParameter("file");
+            Part file = map.getFilePart("file");
             boolean force = Boolean.parseBoolean(map.getStringParameter("force"));
-            target = new MountedFile(Paths.get(path, file.getName()).toString());
+            target = new MountedFile(Paths.get(path, getFileName(file)).toString());
             File folder = target.toFile().toPath().getParent().toFile();
             if (!target.exists() || force) {
                 if (!target.isReadonlyMount() && folder.canWrite()) {
-                    try {
-                        FsUtil.getInstance().saveFile(target.toFile(), new FileInputStream(file), hash);
+                    try (InputStream content = file.getInputStream()) {
+                        FsUtil.getInstance().saveFile(target.toFile(), content, hash);
                         return Response.ok().build();
                     } catch (FileOperationException e) {
                         return FsUtil.createErrorResponse(e);
@@ -152,6 +154,22 @@ public class FsResource implements RESTResource {
         } catch (FileOperationException e1) {
             return FsUtil.createErrorResponse(e1);
         }
+    }
+
+    /**
+     * Returns the name for an uploaded file. The client chooses the submitted name, so only its last segment is used.
+     */
+    private static String getFileName(@Nullable Part part) throws FileOperationException {
+        if (part == null) {
+            throw new FileOperationException("no file in the request", Status.BAD_REQUEST);
+        }
+        String submittedName = part.getSubmittedFileName();
+        String name = submittedName
+                .substring(Math.max(submittedName.lastIndexOf('/'), submittedName.lastIndexOf('\\')) + 1);
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
+            throw new FileOperationException("file name not allowed", Status.FORBIDDEN);
+        }
+        return name;
     }
 
     @DELETE
