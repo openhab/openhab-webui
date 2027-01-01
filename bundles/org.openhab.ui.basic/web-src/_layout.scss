@@ -478,13 +478,13 @@
 	&__title {
 		margin: 0;
 		padding-left: variables.$form-row-desktop-padding + variables.$mdl-grid-spacing;
+		padding-top: 10px;
+		padding-bottom: 10px;
+		line-height: 20px;
 		width: 100%;
 		box-sizing: border-box;
 		font-size: 14px;
 		font-weight: 600;
-		line-height: 20px;
-		padding-top: 10px;
-		padding-bottom: 10px;
 		html.ui-layout-condensed & {
 			padding-left: variables.$form-row-desktop-padding-condensed + variables.$mdl-grid-spacing;
 			padding-top: 8px;
