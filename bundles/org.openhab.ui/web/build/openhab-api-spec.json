@@ -67,7 +67,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/module-types/{moduleTypeUID}": {
@@ -108,7 +113,12 @@
           "404": {
             "description": "Module Type corresponding to the given UID does not found."
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/rules": {
@@ -963,7 +973,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/templates/{templateUID}": {
@@ -1004,7 +1019,12 @@
           "404": {
             "description": "Template corresponding to the given UID does not found."
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/actions/{thingUID}/{actionUid}": {
@@ -2477,8 +2497,8 @@
             "description": "Target format",
             "schema": {
               "type": "string",
-              "enum": ["application/vnd.openhab.dsl.rule", "application/yaml"],
-              "default": "application/yaml"
+              "default": "application/yaml",
+              "enum": ["application/vnd.openhab.dsl.rule", "application/yaml"]
             }
           }
         ],
@@ -2634,8 +2654,8 @@
             "description": "Decides what to include in serialized rules and rule templates",
             "schema": {
               "type": "string",
-              "enum": ["Normal", "Include all", "Stub only", "Strip template"],
-              "default": "Normal"
+              "default": "Normal",
+              "enum": ["Normal", "Include all", "Stub only", "Strip template"]
             }
           }
         ],
@@ -2688,6 +2708,9 @@
           },
           "400": {
             "description": "Invalid JSON data."
+          },
+          "406": {
+            "description": "Accept header missing or not acceptable."
           },
           "415": {
             "description": "Unsupported media type."
@@ -2753,6 +2776,9 @@
           "404": {
             "description": "One or more items not found in registry."
           },
+          "406": {
+            "description": "Accept header missing or not acceptable."
+          },
           "415": {
             "description": "Unsupported media type."
           }
@@ -2776,8 +2802,8 @@
             "description": "Decides what to include in serialized rule templates",
             "schema": {
               "type": "string",
-              "enum": ["Normal", "Include all"],
-              "default": "Normal"
+              "default": "Normal",
+              "enum": ["Normal", "Include all"]
             }
           }
         ],
@@ -2809,6 +2835,9 @@
           "404": {
             "description": "One or more rule templates not found in the registry."
           },
+          "406": {
+            "description": "Accept header missing or not acceptable."
+          },
           "415": {
             "description": "Unsupported media type."
           },
@@ -2835,8 +2864,8 @@
             "description": "Decides what to include in serialized rules",
             "schema": {
               "type": "string",
-              "enum": ["Normal", "Include all", "Stub only", "Strip template"],
-              "default": "Normal"
+              "default": "Normal",
+              "enum": ["Normal", "Include all", "Stub only", "Strip template"]
             }
           }
         ],
@@ -2873,6 +2902,9 @@
           },
           "404": {
             "description": "One or more rules not found in the registry."
+          },
+          "406": {
+            "description": "Accept header missing or not acceptable."
           },
           "415": {
             "description": "Unsupported media type."
@@ -2941,6 +2973,9 @@
           "404": {
             "description": "One or more semantic tags not found in registry."
           },
+          "406": {
+            "description": "Accept header missing or not acceptable."
+          },
           "415": {
             "description": "Unsupported media type."
           }
@@ -2990,6 +3025,9 @@
           },
           "404": {
             "description": "One or more sitemaps not found in registry."
+          },
+          "406": {
+            "description": "Accept header missing or not acceptable."
           },
           "415": {
             "description": "Unsupported media type."
@@ -3051,6 +3089,9 @@
           },
           "404": {
             "description": "One or more things not found in registry."
+          },
+          "406": {
+            "description": "Accept header missing or not acceptable."
           },
           "415": {
             "description": "Unsupported media type."
@@ -3426,7 +3467,7 @@
           {
             "name": "metadata",
             "in": "query",
-            "description": "metadata selector - a comma separated list or a regular expression (returns all if no value given)",
+            "description": "metadata selector - a comma (or |) separated list of namespaces, which may use the wildcard ., the quantifiers ?, * and + and the anchors ^ and $ (returns all if no value given)",
             "schema": {
               "type": "string",
               "default": ".*"
@@ -3478,6 +3519,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Unsupported metadata selector"
           },
           "404": {
             "description": "Item not found"
@@ -3685,7 +3729,7 @@
           {
             "name": "metadata",
             "in": "query",
-            "description": "metadata selector - a comma separated list or a regular expression (returns all if no value given)",
+            "description": "metadata selector - a comma (or |) separated list of namespaces, which may use the wildcard ., the quantifiers ?, * and + and the anchors ^ and $ (returns all if no value given)",
             "schema": {
               "type": "string",
               "default": ".*"
@@ -3748,6 +3792,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Unsupported metadata selector"
           }
         }
       },
@@ -6110,7 +6157,12 @@
           "404": {
             "description": "Thing type not found."
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/": {
@@ -6515,7 +6567,12 @@
           "404": {
             "description": "Sitemap not found"
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/sitemaps/events/{subscriptionid}/*": {
@@ -6657,7 +6714,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "oauth2": ["admin"]
+          }
+        ]
       }
     },
     "/events/states": {
@@ -6675,7 +6737,8 @@
     "/events": {
       "get": {
         "tags": ["events"],
-        "summary": "Get all events.",
+        "summary": "Get events.",
+        "description": "Clients without the administrator role only receive Item, web audio and Channel trigger events, and the events of their own chat conversations and those of clients without credentials.",
         "operationId": "getEvents",
         "parameters": [
           {
@@ -7152,7 +7215,7 @@
             "description": "conversation id",
             "required": true,
             "schema": {
-              "pattern": "[a-zA-Z_0-9-]+",
+              "pattern": "[a-zA-Z_0-9-]{1,128}",
               "type": "string"
             }
           },
@@ -7195,7 +7258,7 @@
             "description": "conversation id",
             "required": true,
             "schema": {
-              "pattern": "[a-zA-Z_0-9-]+",
+              "pattern": "[a-zA-Z_0-9-]{1,128}",
               "type": "string"
             }
           },
@@ -7330,7 +7393,7 @@
       },
       "post": {
         "tags": ["voice"],
-        "summary": "Sends a text to the default human language interpreter.",
+        "summary": "Sends a text to the default human language interpreter(s).",
         "operationId": "interpretTextByDefaultInterpreter",
         "parameters": [
           {
@@ -7344,7 +7407,7 @@
           {
             "name": "conversation",
             "in": "query",
-            "description": "Conversation id",
+            "description": "Conversation id, if not blank it must match [a-zA-Z_0-9-]{1,128}; if absent or blank, the conversation is not persisted",
             "schema": {
               "type": "string"
             }
@@ -7401,7 +7464,7 @@
             }
           },
           "400": {
-            "description": "interpretation exception occurs"
+            "description": "Invalid conversation id or owner, or interpretation exception occurs"
           },
           "404": {
             "description": "No human language interpreter was found, or the caller may not use the conversations of the owner."
@@ -7501,7 +7564,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or interpretation exception occurs"
+            "description": "Invalid request, invalid conversation id or owner, or interpretation exception occurs"
           },
           "404": {
             "description": "No human language interpreter was found, or the caller may not use the conversations of the owner."
@@ -7526,7 +7589,7 @@
           {
             "name": "conversation",
             "in": "query",
-            "description": "Conversation id",
+            "description": "Conversation id, if not blank it must match [a-zA-Z_0-9-]{1,128}; if absent or blank, the conversation is not persisted",
             "schema": {
               "type": "string"
             }
@@ -7593,7 +7656,7 @@
             }
           },
           "400": {
-            "description": "interpretation exception occurs"
+            "description": "Invalid conversation id or owner, or interpretation exception occurs"
           },
           "404": {
             "description": "No human language interpreter was found, or the caller may not use the conversations of the owner."
@@ -8451,13 +8514,13 @@
       "Module": {
         "type": "object",
         "properties": {
-          "typeUID": {
+          "id": {
             "type": "string"
           },
           "label": {
             "type": "string"
           },
-          "id": {
+          "typeUID": {
             "type": "string"
           },
           "description": {
@@ -9150,33 +9213,6 @@
       "JsonArray": {
         "type": "object",
         "properties": {
-          "asFloat": {
-            "type": "number",
-            "format": "float"
-          },
-          "asNumber": {
-            "type": "number"
-          },
-          "asByte": {
-            "type": "string",
-            "format": "byte"
-          },
-          "asCharacter": {
-            "type": "string"
-          },
-          "asBigDecimal": {
-            "type": "number"
-          },
-          "asBigInteger": {
-            "type": "integer"
-          },
-          "asShort": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "asString": {
-            "type": "string"
-          },
           "empty": {
             "type": "boolean"
           },
@@ -9195,6 +9231,33 @@
           "asBoolean": {
             "type": "boolean"
           },
+          "asFloat": {
+            "type": "number",
+            "format": "float"
+          },
+          "asNumber": {
+            "type": "number"
+          },
+          "asByte": {
+            "type": "string",
+            "format": "byte"
+          },
+          "asCharacter": {
+            "type": "string"
+          },
+          "asBigDecimal": {
+            "type": "number"
+          },
+          "asBigInteger": {
+            "type": "integer"
+          },
+          "asShort": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "asString": {
+            "type": "string"
+          },
           "jsonObject": {
             "type": "boolean"
           },
@@ -9213,17 +9276,36 @@
           "asJsonPrimitive": {
             "$ref": "#/components/schemas/JsonPrimitive"
           },
-          "jsonNull": {
-            "type": "boolean"
-          },
           "asJsonNull": {
             "$ref": "#/components/schemas/JsonNull"
+          },
+          "jsonNull": {
+            "type": "boolean"
           }
         }
       },
       "JsonElement": {
         "type": "object",
         "properties": {
+          "asDouble": {
+            "type": "number",
+            "format": "double"
+          },
+          "asInt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "asLong": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asBoolean": {
+            "type": "boolean"
+          },
+          "asFloat": {
+            "type": "number",
+            "format": "float"
+          },
           "jsonObject": {
             "type": "boolean"
           },
@@ -9241,13 +9323,6 @@
           },
           "asJsonPrimitive": {
             "$ref": "#/components/schemas/JsonPrimitive"
-          },
-          "asFloat": {
-            "type": "number",
-            "format": "float"
-          },
-          "jsonNull": {
-            "type": "boolean"
           },
           "asJsonNull": {
             "$ref": "#/components/schemas/JsonNull"
@@ -9272,29 +9347,36 @@
             "type": "integer",
             "format": "int32"
           },
+          "jsonNull": {
+            "type": "boolean"
+          },
           "asString": {
             "type": "string"
-          },
-          "asDouble": {
-            "type": "number",
-            "format": "double"
-          },
-          "asInt": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "asLong": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "asBoolean": {
-            "type": "boolean"
           }
         }
       },
       "JsonNull": {
         "type": "object",
         "properties": {
+          "asDouble": {
+            "type": "number",
+            "format": "double"
+          },
+          "asInt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "asLong": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asBoolean": {
+            "type": "boolean"
+          },
+          "asFloat": {
+            "type": "number",
+            "format": "float"
+          },
           "jsonObject": {
             "type": "boolean"
           },
@@ -9312,13 +9394,6 @@
           },
           "asJsonPrimitive": {
             "$ref": "#/components/schemas/JsonPrimitive"
-          },
-          "asFloat": {
-            "type": "number",
-            "format": "float"
-          },
-          "jsonNull": {
-            "type": "boolean"
           },
           "asJsonNull": {
             "$ref": "#/components/schemas/JsonNull"
@@ -9343,23 +9418,11 @@
             "type": "integer",
             "format": "int32"
           },
+          "jsonNull": {
+            "type": "boolean"
+          },
           "asString": {
             "type": "string"
-          },
-          "asDouble": {
-            "type": "number",
-            "format": "double"
-          },
-          "asInt": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "asLong": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "asBoolean": {
-            "type": "boolean"
           }
         }
       },
@@ -9369,6 +9432,25 @@
           "empty": {
             "type": "boolean"
           },
+          "asDouble": {
+            "type": "number",
+            "format": "double"
+          },
+          "asInt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "asLong": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asBoolean": {
+            "type": "boolean"
+          },
+          "asFloat": {
+            "type": "number",
+            "format": "float"
+          },
           "jsonObject": {
             "type": "boolean"
           },
@@ -9386,13 +9468,6 @@
           },
           "asJsonPrimitive": {
             "$ref": "#/components/schemas/JsonPrimitive"
-          },
-          "asFloat": {
-            "type": "number",
-            "format": "float"
-          },
-          "jsonNull": {
-            "type": "boolean"
           },
           "asJsonNull": {
             "$ref": "#/components/schemas/JsonNull"
@@ -9417,9 +9492,17 @@
             "type": "integer",
             "format": "int32"
           },
+          "jsonNull": {
+            "type": "boolean"
+          },
           "asString": {
             "type": "string"
-          },
+          }
+        }
+      },
+      "JsonPrimitive": {
+        "type": "object",
+        "properties": {
           "asDouble": {
             "type": "number",
             "format": "double"
@@ -9434,12 +9517,10 @@
           },
           "asBoolean": {
             "type": "boolean"
-          }
-        }
-      },
-      "JsonPrimitive": {
-        "type": "object",
-        "properties": {
+          },
+          "boolean": {
+            "type": "boolean"
+          },
           "number": {
             "type": "boolean"
           },
@@ -9447,12 +9528,6 @@
             "type": "number",
             "format": "float"
           },
-          "boolean": {
-            "type": "boolean"
-          },
-          "string": {
-            "type": "boolean"
-          },
           "asNumber": {
             "type": "number"
           },
@@ -9473,23 +9548,11 @@
             "type": "integer",
             "format": "int32"
           },
+          "string": {
+            "type": "boolean"
+          },
           "asString": {
             "type": "string"
-          },
-          "asDouble": {
-            "type": "number",
-            "format": "double"
-          },
-          "asInt": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "asLong": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "asBoolean": {
-            "type": "boolean"
           },
           "jsonObject": {
             "type": "boolean"
@@ -9509,11 +9572,11 @@
           "asJsonPrimitive": {
             "$ref": "#/components/schemas/JsonPrimitive"
           },
-          "jsonNull": {
-            "type": "boolean"
-          },
           "asJsonNull": {
             "$ref": "#/components/schemas/JsonNull"
+          },
+          "jsonNull": {
+            "type": "boolean"
           }
         }
       },
@@ -11529,9 +11592,6 @@
               }
             }
           },
-          "uid": {
-            "type": "string"
-          },
           "tags": {
             "uniqueItems": true,
             "type": "array",
@@ -11548,6 +11608,9 @@
           },
           "editable": {
             "type": "boolean"
+          },
+          "uid": {
+            "type": "string"
           }
         }
       },
@@ -11593,9 +11656,6 @@
               }
             }
           },
-          "uid": {
-            "type": "string"
-          },
           "tags": {
             "uniqueItems": true,
             "type": "array",
@@ -11609,6 +11669,9 @@
           "timestamp": {
             "type": "string",
             "format": "date-time"
+          },
+          "uid": {
+            "type": "string"
           }
         }
       },
@@ -11741,7 +11804,7 @@
           },
           "conversationId": {
             "type": "string",
-            "description": "Conversation ID for multi-turn context"
+            "description": "Conversation ID for multi-turn context, if not blank it must match [a-zA-Z_0-9-]{1,128}; if absent or blank, the conversation is not persisted"
           },
           "conversationOwner": {
             "type": "string",
