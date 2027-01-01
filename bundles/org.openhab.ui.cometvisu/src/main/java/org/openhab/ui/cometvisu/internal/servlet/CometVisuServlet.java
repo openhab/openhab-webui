@@ -44,6 +44,8 @@ import java.util.regex.Pattern;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.core.OpenHAB;
+import org.openhab.core.auth.AuthenticationException;
+import org.openhab.core.auth.Role;
 import org.openhab.core.items.Item;
 import org.openhab.core.items.ItemNotFoundException;
 import org.openhab.core.items.events.ItemEventFactory;
@@ -72,6 +74,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.SecurityContext;
 
 /**
  * Servlet for CometVisu files
@@ -193,9 +196,31 @@ public class CometVisuServlet extends HttpServlet {
             // do not deliver the hidden php
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
         } else if (path.endsWith(rssLogPath)) {
+            if (!hasUserRole(req)) {
+                resp.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
             processRssLogRequest(requestedFile, req, resp);
         } else {
             processStaticRequest(requestedFile, req, resp, true);
+        }
+    }
+
+    /**
+     * Checks whether a request has the user or the administrator role, from its credentials or from the implicit user
+     * role, as the REST API does for reading and commanding items. The filter of the REST API does not run for this
+     * servlet. The token may also be passed in the "accessToken" query parameter, as for the charts.
+     */
+    private boolean hasUserRole(HttpServletRequest request) {
+        try {
+            SecurityContext securityContext = cometVisuApp.getAuthFilter().getSecurityContext(request, true);
+            return securityContext != null
+                    && (securityContext.isUserInRole(Role.USER) || securityContext.isUserInRole(Role.ADMIN));
+        } catch (AuthenticationException | IOException | IllegalArgumentException e) {
+            // Basic credentials that are not valid Base64 cause an IllegalArgumentException
+            logger.debug("Refusing request from {} with invalid credentials: {}", request.getRemoteAddr(),
+                    e.getMessage());
+            return false;
         }
     }
 
