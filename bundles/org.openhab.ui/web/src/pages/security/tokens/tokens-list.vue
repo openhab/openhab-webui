@@ -1,5 +1,5 @@
 <template>
-  <f7-page class="tokens-list-page" @page:beforein="loadTokens">
+  <f7-page class="tokens-list-page" @page:afterin="loadTokens">
     <f7-navbar>
       <oh-nav-content
         :title="t('tokens.title')"

@@ -12,6 +12,11 @@ describe('serverErrorMessage', () => {
     expect(await serverErrorMessage(error, 'fallback')).toBe('Cannot delete your own account.')
   })
 
+  it('escapes the message', async () => {
+    const error = apiError(404, JSON.stringify({ error: { message: 'User not found: <b>' } }))
+    expect(await serverErrorMessage(error, 'fallback')).toBe('User not found: &lt;b&gt;')
+  })
+
   it('returns the fallback without a message', async () => {
     expect(await serverErrorMessage(apiError(500, 'not json'), 'fallback')).toBe('fallback')
     expect(await serverErrorMessage(apiError(400, '{}'), 'fallback')).toBe('fallback')

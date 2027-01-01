@@ -188,7 +188,7 @@ async function createUser() {
       }
     })
     showToast(t('users.create.success'))
-    props.f7router.navigate(`/security/users/${name}`, { reloadCurrent: false })
+    props.f7router.navigate(`/security/users/${encodeURIComponent(name)}`, { reloadCurrent: false })
   } catch (error) {
     if (error instanceof ApiError && error.response.status === 409) {
       showToast(t('users.error.conflict'))

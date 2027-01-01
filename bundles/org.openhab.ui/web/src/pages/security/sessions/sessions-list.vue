@@ -1,5 +1,5 @@
 <template>
-  <f7-page class="sessions-list-page" @page:beforein="loadSessions">
+  <f7-page class="sessions-list-page" @page:afterin="loadSessions">
     <f7-navbar>
       <oh-nav-content
         :title="t('sessions.title')"

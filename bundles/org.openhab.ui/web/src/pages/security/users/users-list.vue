@@ -1,5 +1,5 @@
 <template>
-  <f7-page class="users-list-page" @page:beforein="loadUsers">
+  <f7-page class="users-list-page" @page:afterin="loadUsers">
     <f7-navbar>
       <oh-nav-content
         :title="t('users.title')"
@@ -82,7 +82,7 @@
             @click.ctrl="ctrlClick($event, user)"
             @click.meta="ctrlClick($event, user)"
             @click.exact="click($event, user)"
-            :link="`/security/users/${user.name}`"
+            :link="`/security/users/${encodeURIComponent(user.name)}`"
             :title="user.name"
             :after="user.roles.join(', ')">
           </f7-list-item>
@@ -220,7 +220,7 @@ function click(event: Event, user: UserDTO) {
   if (showCheckboxes.value) {
     toggleItemCheck(user.name)
   } else {
-    props.f7router.navigate(`/security/users/${user.name}`)
+    props.f7router.navigate(`/security/users/${encodeURIComponent(user.name)}`)
   }
 }
 
