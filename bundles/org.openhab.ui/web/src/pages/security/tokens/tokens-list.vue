@@ -110,10 +110,6 @@
             </f7-swipeout-actions>
           </f7-list-item>
         </f7-list>
-
-        <f7-block v-if="hasMore" class="text-align-center">
-          <f7-button fill @click="loadMore">{{ t('tokens.loadMore') }}</f7-button>
-        </f7-block>
       </f7-col>
     </f7-block>
   </f7-page>
@@ -130,8 +126,6 @@ import { client } from '@/api/client.gen'
 import { showToast } from '@/js/dialog-promises'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
 import { useDebounceFn } from '@vueuse/core'
-
-const PAGE_SIZE = 25
 
 interface AdminTokenDTO {
   user: string
@@ -158,8 +152,8 @@ const tokens = ref<AdminTokenDTO[]>([])
 const selectedItems = ref<string[]>([])
 const showCheckboxes = ref(false)
 const filterUser = ref('')
-const hasMore = ref(false)
-// set when the first page failed to load, a retry is offered instead of Load more
+
+// set when the list failed to load, a retry is offered instead
 const loadFailed = ref(false)
 // set when a reload is asked for while a request is running
 let reloadRequested = false
@@ -194,12 +188,12 @@ function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString(runtimeStore.locale || 'default')
 }
 
-function tokensQuery(pageNumber: number): Record<string, string | number> {
-  const query: Record<string, string | number> = {
+// The whole list is loaded. There are few API tokens per installation, and paging by offset over a list that
+// changes while it is open repeats or skips rows.
+function tokensQuery(): Record<string, string> {
+  const query: Record<string, string> = {
     orderby: 'createdTime',
-    order: 'desc',
-    pagelength: PAGE_SIZE,
-    page: pageNumber
+    order: 'desc'
   }
   if (filterUser.value.trim()) {
     query.user = filterUser.value.trim()
@@ -223,14 +217,12 @@ async function loadTokens() {
   loading.value = true
   tokens.value = []
   selectedItems.value = []
-  hasMore.value = false
   loadFailed.value = false
 
   try {
-    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(0) })
+    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery() })
     const data = (response.data as AdminTokenDTO[]) || []
     tokens.value = data
-    hasMore.value = data.length === PAGE_SIZE
   } catch (error) {
     console.error('Failed to load tokens:', error)
     loadFailed.value = true
@@ -255,29 +247,6 @@ function onFilterClear() {
 const debouncedLoad = useDebounceFn(() => {
   loadTokens()
 }, 300)
-
-async function loadMore() {
-  if (loading.value) return
-  loading.value = true
-
-  try {
-    // The server pages by offset. Rows revoked here shift the rest forward, so ask for the page that holds
-    // the next unseen row and drop the rows that are already shown.
-    const nextPage = Math.floor(tokens.value.length / PAGE_SIZE)
-    const response = await client.get({ url: '/auth/users/apitokens', query: tokensQuery(nextPage) })
-    const data = (response.data as AdminTokenDTO[]) || []
-    // entries can move between pages while the list is open, don't show them twice
-    const shown = new Set(tokens.value.map(tokenKey))
-    tokens.value = [...tokens.value, ...data.filter((entry) => !shown.has(tokenKey(entry)))]
-    hasMore.value = data.length === PAGE_SIZE
-  } catch (error) {
-    console.error('Failed to load more tokens:', error)
-    showToast(t('tokens.load.error'))
-  } finally {
-    loading.value = false
-    loadAgainIfRequested()
-  }
-}
 
 function toggleCheck() {
   showCheckboxes.value = !showCheckboxes.value

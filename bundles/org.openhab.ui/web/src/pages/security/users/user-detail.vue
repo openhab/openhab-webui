@@ -121,7 +121,7 @@
             <f7-block-footer v-else class="padding-horizontal">
               <template v-if="sessionsFailed">
                 {{ t('userDetail.sessions.error') }}
-                <f7-link @click="loadUserData">{{ $t('dialogs.retry') }}</f7-link>
+                <f7-link @click="reloadSessions">{{ $t('dialogs.retry') }}</f7-link>
               </template>
               <template v-else>{{ t('userDetail.sessions.empty') }}</template>
             </f7-block-footer>
@@ -165,7 +165,7 @@
             <f7-block-footer v-else class="padding-horizontal">
               <template v-if="tokensFailed">
                 {{ t('userDetail.tokens.error') }}
-                <f7-link @click="loadUserData">{{ $t('dialogs.retry') }}</f7-link>
+                <f7-link @click="reloadTokens">{{ $t('dialogs.retry') }}</f7-link>
               </template>
               <template v-else>{{ t('userDetail.tokens.empty') }}</template>
             </f7-block-footer>
@@ -320,6 +320,27 @@ async function loadUserData() {
     showToast(t('users.error.generic'))
   } finally {
     loading.value = false
+  }
+}
+
+// The retries load only the list that failed, so role checkboxes changed meanwhile are kept.
+async function reloadSessions() {
+  try {
+    const response = await client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } })
+    sessions.value = (response.data as UserSessionDTO[]) || []
+    sessionsFailed.value = false
+  } catch {
+    showToast(t('userDetail.sessions.error'))
+  }
+}
+
+async function reloadTokens() {
+  try {
+    const response = await client.get({ url: '/auth/users/{userId}/apitokens', path: { userId: props.userId } })
+    tokens.value = (response.data as UserTokenDTO[]) || []
+    tokensFailed.value = false
+  } catch {
+    showToast(t('userDetail.tokens.error'))
   }
 }
 
