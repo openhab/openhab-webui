@@ -7,6 +7,7 @@ body[data-theme="light"] {
 	--body-bg: #f5f5f5;
 	--container-bg: #fff;
 	--container-text-color: #616161;
+	--frame-header-bg: #f5f5f5;
 	--switch-off-track-bg: rgba(0,0,0,.26);
 	--switch-on-track-bg: #9fa8da;
 	--slider-upper-bg: rgba(0,0,0,.26);
@@ -25,6 +26,7 @@ body[data-theme="dark"] {
 	--body-bg: #181818;
 	--container-bg: #232323;
 	--container-text-color: #c0c0c0;
+	--frame-header-bg: #303030;
 	--switch-off-track-bg: rgba(255,255,255,.26);
 	--switch-on-track-bg: #9fa8da;
 	--slider-upper-bg: rgba(255,255,255,.26);
@@ -73,6 +75,8 @@ body {
 .mdl-form__frame-header {
 	border-bottom: 1px solid #ccc;
 	border-bottom: 1px solid var(--border-color, #ccc);
+	background-color: #f5f5f5;
+	background-color: var(--frame-header-bg, #f5f5f5);
 }
 
 .mdl-form__row--header,

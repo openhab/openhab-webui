@@ -479,13 +479,16 @@
 		margin: 0;
 		width: 100%;
 		box-sizing: border-box;
-		padding-left: variables.$form-row-desktop-padding + variables.$mdl-grid-spacing;
-		padding-top: 25px;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 20px;
+		padding-left: variables.$form-row-desktop-padding;
+		padding-top: 10px;
 		padding-bottom: 10px;
 		html.ui-layout-condensed & {
-			padding-left: variables.$form-row-desktop-padding-condensed + variables.$mdl-grid-spacing;
-			padding-top: 15px;
-			padding-bottom: 5px;
+			padding-left: variables.$form-row-desktop-padding-condensed;
+			padding-top: 8px;
+			padding-bottom: 8px;
 		}
 		@media screen and (max-width: variables.$layout-tablet-size-threshold) {
 			padding-left: variables.$form-row-mobile-padding + variables.$mdl-grid-spacing;
@@ -534,6 +537,8 @@
 		width: 100%;
 		box-sizing: border-box;
 		border-bottom: 1px solid variables.$item-separator-color;
+		display: flex;
+		align-items: center;
 	}
 	&__webview,
 	&__video {
