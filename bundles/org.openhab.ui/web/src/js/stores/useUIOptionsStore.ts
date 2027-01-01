@@ -44,6 +44,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
 
   const hideChatInput = ref<boolean>(localStorage.getItem('openhab.ui:theme.home.hidechatinput') === 'true')
   const hideChatMenu = ref<boolean>(localStorage.getItem('openhab.ui:theme.hidechatmenu') === 'true')
+  const hideNotificationsIcon = ref<boolean>(localStorage.getItem('openhab.ui:theme.hidenotificationsicon') === 'true')
 
   const disableHideBarsOnScroll = ref<boolean>(localStorage.getItem('openhab.ui:theme.disablehidebarsonscroll') === 'true')
 
@@ -205,6 +206,10 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     localStorage.setItem('openhab.ui:theme.hidechatmenu', newValue.toString())
   })
 
+  watch(hideNotificationsIcon, (newValue) => {
+    localStorage.setItem('openhab.ui:theme.hidenotificationsicon', newValue.toString())
+  })
+
   watch(disableHideBarsOnScroll, (newValue) => {
     localStorage.setItem('openhab.ui:theme.disablehidebarsonscroll', newValue.toString())
   })
@@ -350,6 +355,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
       disablePageTransitionAnimation: disablePageTransitionAnimation.value,
       hideChatInput: hideChatInput.value,
       hideChatMenu: hideChatMenu.value,
+      hideNotificationsIcon: hideNotificationsIcon.value,
       disableHideBarsOnScroll: disableHideBarsOnScroll.value,
       webAudio: webAudio.value,
       visibleBreakpointDisabled: visibleBreakpointDisabled.value
@@ -369,6 +375,7 @@ export const useUIOptionsStore = defineStore('uiOptions', () => {
     disablePageTransitionAnimation,
     hideChatInput,
     hideChatMenu,
+    hideNotificationsIcon,
     disableHideBarsOnScroll,
     webAudio,
     visibleBreakpointDisabled,
