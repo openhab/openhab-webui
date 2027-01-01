@@ -23,6 +23,7 @@ import java.util.Set;
 
 import org.openhab.core.config.core.ConfigurableService;
 import org.openhab.core.events.EventPublisher;
+import org.openhab.core.io.rest.auth.AuthFilter;
 import org.openhab.core.items.ItemRegistry;
 import org.openhab.core.persistence.PersistenceService;
 import org.openhab.core.persistence.QueryablePersistenceService;
@@ -78,6 +79,8 @@ public class CometVisuApp {
 
     private EventPublisher eventPublisher;
 
+    private AuthFilter authFilter;
+
     private CometVisuServlet servlet;
 
     protected static Map<String, QueryablePersistenceService> persistenceServices = new HashMap<>();
@@ -109,6 +112,19 @@ public class CometVisuApp {
 
     public EventPublisher getEventPublisher() {
         return this.eventPublisher;
+    }
+
+    @Reference
+    protected void setAuthFilter(AuthFilter authFilter) {
+        this.authFilter = authFilter;
+    }
+
+    protected void unsetAuthFilter(AuthFilter authFilter) {
+        this.authFilter = null;
+    }
+
+    public AuthFilter getAuthFilter() {
+        return authFilter;
     }
 
     @Reference(cardinality = ReferenceCardinality.MULTIPLE, policy = ReferencePolicy.DYNAMIC)
