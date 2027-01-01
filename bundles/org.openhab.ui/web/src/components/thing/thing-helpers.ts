@@ -1,6 +1,9 @@
 import ThingStatusLabels from '@/assets/i18n/thing-status/en.json'
 import * as api from '@/api'
 
+export const THING_ID_PATTERN: string = '[A-Za-z0-9_][A-Za-z0-9_\\-]*'
+const thingIdRegex = new RegExp(`^${THING_ID_PATTERN}$`)
+
 // Applies to Thing statusInfo.description containing a pattern of
 // http(s)://[YOUROPENHAB]:[YOURPORT]/path
 const linkRegex = /^(?<pretext>.*)http[^:]*:\/\/[^/]?YOUROPENHAB[^/]?:[^/]?YOURPORT[^/]?\/(?<path>\S+)(?<posttext>.*)$/
@@ -48,7 +51,7 @@ export function thingStatusDescription(statusInfo: api.ThingStatusInfo) {
  * @returns {string} The error message if either the ID or the UID are invalid, or an empty string if they are valid.
  */
 export function validateThingUID(uid: string, id: string, things: api.Thing[] = []) {
-  if (!/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(id)) {
+  if (!thingIdRegex.test(id)) {
     return 'Required. Must not start with a dash. A-Z,a-z,0-9,_,- only'
   } else if (things && things.some((thing) => thing.UID === uid)) {
     return `A Thing with '${uid}' UID already exists`

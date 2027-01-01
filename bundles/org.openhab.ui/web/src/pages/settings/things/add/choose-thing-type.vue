@@ -44,7 +44,7 @@
               v-for="entry in scanResults"
               :key="entry.thingUID"
               :link="true"
-              @click="openEntryActions(entry)"
+              @click="openInboxEntry(entry)"
               media-item
               :title="entry.label"
               :subtitle="entry.representationProperty ? entry.properties[entry.representationProperty] : ''"
@@ -88,6 +88,8 @@
         </f7-block>
       </f7-col>
     </f7-block>
+
+    <inbox-entry-popup ref="inboxEntryPopup" :f7router :things="things" />
   </f7-page>
 </template>
 
@@ -105,14 +107,14 @@ import { nextTick } from 'vue'
 import { f7, theme } from 'framework7-vue'
 
 import ConfigSheet from '@/components/config/config-sheet.vue'
-import ThingInboxMixin from '@/pages/settings/things/thing-inbox-mixin'
+import InboxEntryPopup from '@/components/thing/inbox-entry-popup.vue'
 
 import { showToast } from '@/js/dialog-promises'
 
 export default {
-  mixins: [ThingInboxMixin],
   components: {
-    ConfigSheet
+    ConfigSheet,
+    InboxEntryPopup
   },
   props: {
     bindingId: String,
@@ -126,7 +128,7 @@ export default {
       ready: false,
       loading: false,
       initSearchbar: false,
-      things: [], // This is needed for Thing UID validation via validateThingUID (in thing-inbox-mixin.js)
+      things: [],
       thingTypes: [],
       discoverySupported: false,
       inputSupported: null,
@@ -141,6 +143,9 @@ export default {
     }
   },
   methods: {
+    openInboxEntry(entry) {
+      this.$refs.inboxEntryPopup.openEntryActions(entry, this.loadInbox)
+    },
     onPageBeforeOut() {
       if (this.intervalId) {
         clearInterval(this.intervalId)
@@ -265,28 +270,6 @@ export default {
         .catch((e) => {
           throw new Error('Failed to load inbox: ' + e)
         })
-    },
-    openEntryActions(entry) {
-      let actions = f7.actions.create({
-        convertToPopover: true,
-        closeOnEscape: true,
-        buttons: [
-          [
-            {
-              text: entry.label,
-              label: true
-            }
-          ],
-          [
-            this.entryActionsAddAsThingButton(entry, this.loadInbox),
-            this.entryActionsCopyThingDefinitionButton(entry),
-            this.entryActionsIgnoreButton(entry, this.loadInbox)
-          ],
-          [this.entryActionsRemoveButton(entry, this.loadInbox)]
-        ]
-      })
-
-      actions.open()
     },
     approveAll() {
       f7.dialog.confirm('Add all discovered Things?', 'Add Things', () => {

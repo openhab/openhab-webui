@@ -15,7 +15,7 @@
               input-id="input"
               required
               validate
-              pattern="[A-Za-z0-9_][A-Za-z0-9_\-]*"
+              :pattern="thingIdPattern"
               error-message="Required. Must not start with a dash. A-Z,a-z,0-9,_,- only"
               @input="channel.id = $event.target.value">
               <template #inner>
@@ -93,6 +93,7 @@
 
 <script>
 import WrappedListOutput from '@/components/util/wrapped-list-output.vue'
+import { THING_ID_PATTERN } from '@/components/thing/thing-helpers'
 
 export default {
   props: {
@@ -103,6 +104,11 @@ export default {
   },
   components: {
     WrappedListOutput
+  },
+  data() {
+    return {
+      thingIdPattern: THING_ID_PATTERN
+    }
   }
 }
 </script>
