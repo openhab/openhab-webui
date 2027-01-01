@@ -69,6 +69,12 @@
                 :value="passwordForm.confirmPassword"
                 @input="passwordForm.confirmPassword = $event.target.value"
                 autocomplete="new-password" />
+              <f7-list-item
+                checkbox
+                :title="t('users.password.endSessions')"
+                :footer="t('users.password.endSessions.footer')"
+                :checked="passwordForm.endSessions"
+                @change="onEndSessionsChange($event)" />
             </f7-list>
             <f7-list>
               <f7-list-button color="blue" @click="changePassword">
@@ -268,7 +274,8 @@ const tokensFailed = ref(false)
 
 const passwordForm = reactive({
   newPassword: '',
-  confirmPassword: ''
+  confirmPassword: '',
+  endSessions: false
 })
 
 // --- Methods ---
@@ -350,19 +357,60 @@ async function changePassword() {
   }
 
   const newPassword = passwordForm.newPassword
+  const endSessions = passwordForm.endSessions
   try {
     await client.put({
       url: '/auth/users/{userId}/password',
       path: { userId: props.userId },
       body: { newPassword }
     })
-    showToast(t('users.password.success'))
     // keep what was typed while the request ran
     if (passwordForm.newPassword === newPassword) passwordForm.newPassword = ''
     if (passwordForm.confirmPassword === newPassword) passwordForm.confirmPassword = ''
-  } catch {
-    showToast(t('users.error.generic'))
+  } catch (error) {
+    showToast(await serverErrorMessage(error, t('users.error.generic')))
+    return
   }
+
+  if (!endSessions) {
+    showToast(t('users.password.success'))
+    return
+  }
+  const failed = await endAllSessions()
+  showToast(failed === 0 ? t('users.password.success.signedOut') : t('users.password.success.notSignedOut'))
+}
+
+function onEndSessionsChange(event: Event) {
+  passwordForm.endSessions = (event.target as HTMLInputElement).checked
+}
+
+/**
+ * Ends every session the user has now, e.g. after someone else learned the password. API tokens are left alone,
+ * and an access token that was already issued stays valid until it expires.
+ *
+ * @returns the number of sessions that could not be ended
+ */
+async function endAllSessions(): Promise<number> {
+  let current: UserSessionDTO[]
+  try {
+    const response = await client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } })
+    current = (response.data as UserSessionDTO[]) || []
+  } catch {
+    return 1
+  }
+  let failed = 0
+  for (const session of current) {
+    try {
+      await client.delete({
+        url: '/auth/users/{userId}/sessions/{sessionId}',
+        path: { userId: props.userId, sessionId: session.sessionId }
+      })
+      sessions.value = sessions.value.filter((s) => s.sessionId !== session.sessionId)
+    } catch {
+      failed++
+    }
+  }
+  return failed
 }
 
 function showSwipeout(ev: Event) {
