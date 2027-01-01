@@ -2951,8 +2951,13 @@ export const getUiTiles = <ThrowOnError extends boolean = false>(options?: Optio
 export const deleteConversationById = <ThrowOnError extends boolean = false>(parameters: {
     id: string;
     messageId?: number;
+    owner?: string;
 }, options?: Options<never, ThrowOnError>): RequestResult<DeleteConversationByIdResponses, DeleteConversationByIdErrors, ThrowOnError, 'data'> => {
-    const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'id' }, { in: 'query', key: 'messageId' }] }]);
+    const params = buildClientParams([parameters], [{ args: [
+                { in: 'path', key: 'id' },
+                { in: 'query', key: 'messageId' },
+                { in: 'query', key: 'owner' }
+            ] }]);
     return (options?.client ?? client).delete<DeleteConversationByIdResponses, DeleteConversationByIdErrors, ThrowOnError, 'data'>({
         responseStyle: 'data',
         url: '/voice/conversations/{id}',
@@ -2966,8 +2971,9 @@ export const deleteConversationById = <ThrowOnError extends boolean = false>(par
  */
 export const getConversationById = <ThrowOnError extends boolean = false>(parameters: {
     id: string;
+    owner?: string;
 }, options?: Options<never, ThrowOnError>): RequestResult<GetConversationByIdResponses, GetConversationByIdErrors, ThrowOnError, 'data'> => {
-    const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'id' }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'id' }, { in: 'query', key: 'owner' }] }]);
     return (options?.client ?? client).get<GetConversationByIdResponses, GetConversationByIdErrors, ThrowOnError, 'data'>({
         responseStyle: 'data',
         url: '/voice/conversations/{id}',
@@ -3022,6 +3028,7 @@ export const getVoiceInterpreters = <ThrowOnError extends boolean = false>(param
 export const interpretTextByDefaultInterpreter = <ThrowOnError extends boolean = false>(parameters: {
     'Accept-Language'?: string;
     conversation?: string;
+    owner?: string;
     llmTools?: Array<string>;
     locationItem?: string;
     body: string;
@@ -3029,6 +3036,7 @@ export const interpretTextByDefaultInterpreter = <ThrowOnError extends boolean =
     const params = buildClientParams([parameters], [{ args: [
                 { in: 'headers', key: 'Accept-Language' },
                 { in: 'query', key: 'conversation' },
+                { in: 'query', key: 'owner' },
                 { in: 'query', key: 'llmTools' },
                 { in: 'query', key: 'locationItem' },
                 { key: 'body', map: 'body' }
@@ -3099,6 +3107,7 @@ export const interpretText = <ThrowOnError extends boolean = false>(parameters: 
     'Accept-Language'?: string;
     ids: string;
     conversation?: string;
+    owner?: string;
     llmTools?: Array<string>;
     locationItem?: string;
     body: string;
@@ -3107,6 +3116,7 @@ export const interpretText = <ThrowOnError extends boolean = false>(parameters: 
                 { in: 'headers', key: 'Accept-Language' },
                 { in: 'path', key: 'ids' },
                 { in: 'query', key: 'conversation' },
+                { in: 'query', key: 'owner' },
                 { in: 'query', key: 'llmTools' },
                 { in: 'query', key: 'locationItem' },
                 { key: 'body', map: 'body' }
@@ -3126,7 +3136,7 @@ export const interpretText = <ThrowOnError extends boolean = false>(parameters: 
 };
 
 /**
- * Get the metadata of all conversations.
+ * Get the metadata of the caller's conversations and those of clients without credentials, or of all conversations for administrators.
  */
 export const listConversations = <ThrowOnError extends boolean = false>(options?: Options<never, ThrowOnError>): RequestResult<ListConversationsResponses, unknown, ThrowOnError, 'data'> => (options?.client ?? client).get<ListConversationsResponses, unknown, ThrowOnError, 'data'>({
     responseStyle: 'data',

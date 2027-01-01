@@ -18,6 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.core.i18n.LocaleProvider;
 import org.openhab.core.i18n.TranslationProvider;
 import org.openhab.core.items.Item;
@@ -29,6 +30,7 @@ import org.openhab.core.library.types.PercentType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.sitemap.Input;
 import org.openhab.core.sitemap.Widget;
+import org.openhab.core.transform.util.ItemDisplayStateUtil;
 import org.openhab.core.types.State;
 import org.openhab.core.types.UnDefType;
 import org.openhab.core.ui.items.ItemUIRegistry;
@@ -225,7 +227,7 @@ public class InputRenderer extends AbstractWidgetRenderer {
         if (value.isBlank()) {
             State state = itemUIRegistry.getState(w);
             if (state != null && !(state instanceof UnDefType)) {
-                value = state.toString();
+                value = escapeHtml(state.toString());
             } else {
                 value = "-";
             }
@@ -261,8 +263,17 @@ public class InputRenderer extends AbstractWidgetRenderer {
         return unit;
     }
 
-    private String getPrefix(Widget w) {
+    /*
+     * The prefix and postfix are shown on the page, so they must only come from the format part of the pattern.
+     * The rest of a transformation pattern can be the script of an inline transformation.
+     */
+    private @Nullable String getPatternWithoutTransformation(Widget w) {
         String pattern = itemUIRegistry.getFormatPattern(w);
+        return pattern == null ? null : ItemDisplayStateUtil.withoutTransformation(pattern);
+    }
+
+    private String getPrefix(Widget w) {
+        String pattern = getPatternWithoutTransformation(w);
         if (pattern == null) {
             return "";
         }
@@ -278,7 +289,7 @@ public class InputRenderer extends AbstractWidgetRenderer {
     }
 
     private String getPostfix(Widget w) {
-        String pattern = itemUIRegistry.getFormatPattern(w);
+        String pattern = getPatternWithoutTransformation(w);
         if (pattern == null) {
             return "";
         }

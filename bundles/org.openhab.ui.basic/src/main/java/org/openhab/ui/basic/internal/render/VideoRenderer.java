@@ -99,14 +99,15 @@ public class VideoRenderer extends AbstractWidgetRenderer {
             String mediaType;
             if (encoding != null && encoding.toLowerCase().contains("hls")) {
                 // For HTTP Live Stream we don't proxy the URL and we set the appropriate media type
-                url = (state instanceof StringType) ? state.toString() : videoWidget.getUrl();
+                url = escapeHtml((state instanceof StringType) ? state.toString() : videoWidget.getUrl());
                 mediaType = "type=\"application/vnd.apple.mpegurl\"";
             } else {
                 url = "../proxy?sitemap=" + sitemap + "&widgetId=" + widgetId;
                 mediaType = "";
             }
-            snippet = snippet.replace("%url%", url);
             snippet = snippet.replace("%media_type%", mediaType);
+            // The address can come from an item's state, so it goes in after every other placeholder.
+            snippet = snippet.replace("%url%", url);
         }
         sb.append(snippet);
         return List.of();

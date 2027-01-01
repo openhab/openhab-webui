@@ -111,7 +111,7 @@ public class SelectionRenderer extends AbstractWidgetRenderer {
         snippet = snippet.replace("%rows%", rowSB.toString());
         snippet = snippet.replace("%value_map%", escapeHtml(jsonObject.toString()));
         snippet = snippet.replace("%label_header%", getLabel(w));
-        snippet = snippet.replace("%value_header%", mappingLabel != null ? mappingLabel : getValue(w));
+        snippet = snippet.replace("%value_header%", mappingLabel != null ? escapeHtml(mappingLabel) : getValue(w));
 
         // Process the color tags
         snippet = processColor(w, snippet);
@@ -136,11 +136,6 @@ public class SelectionRenderer extends AbstractWidgetRenderer {
             }
         }
 
-        String widgetItemName = w.getItem();
-        rowSnippet = rowSnippet.replace("%item%", widgetItemName != null ? widgetItemName : "");
-        rowSnippet = rowSnippet.replace("%cmd%", escapeHtml(command));
-        rowSnippet = rowSnippet.replace("%label%", escapeHtml(label));
-
         State compareMappingState = state;
         if (state instanceof QuantityType) { // convert the item state to the command value for proper
                                              // comparison and "checked" attribute calculation
@@ -153,6 +148,12 @@ public class SelectionRenderer extends AbstractWidgetRenderer {
         } else {
             rowSnippet = rowSnippet.replace("%checked%", "");
         }
+
+        // The command and label can come from an add-on, so they go in after the other placeholders of the row.
+        String widgetItemName = w.getItem();
+        rowSnippet = rowSnippet.replace("%item%", widgetItemName != null ? widgetItemName : "");
+        rowSnippet = rowSnippet.replace("%cmd%", escapeHtml(command));
+        rowSnippet = rowSnippet.replace("%label%", escapeHtml(label));
 
         rowSB.append(rowSnippet);
 

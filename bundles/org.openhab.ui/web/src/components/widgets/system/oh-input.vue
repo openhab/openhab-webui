@@ -6,7 +6,7 @@
       :type="type"
       v-bind="config"
       :style="{ width: '100%', ...config.style }"
-      :value="(type && type.indexOf('date') === 0) || type === 'time' ? valueForDatepicker : value"
+      :value="inputValue"
       :calendar-params="calendarParams"
       :step="config.step ? config.step : 'any'"
       @focus="listenForEnterKey"
@@ -50,6 +50,7 @@
 
 <script>
 import dayjs from 'dayjs'
+import DOMPurify from 'dompurify'
 
 import { computed } from 'vue'
 import { useWidgetContext } from '@/components/widgets/useWidgetContext'
@@ -101,6 +102,14 @@ export default {
     },
     type() {
       return this.config.type || getDefaultInputType(this.item?.type) || 'text'
+    },
+    inputValue() {
+      if ((this.type && this.type.indexOf('date') === 0) || this.type === 'time') return this.valueForDatepicker
+      // The text editor shows its value as HTML, and any user can set the item's state.
+      if (this.type === 'texteditor' && typeof this.value === 'string') {
+        return DOMPurify.sanitize(this.value, { FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea'] })
+      }
+      return this.value
     },
     /**
      * The unit from the stateDescription pattern (if `useDisplayState` is enabled) or the item's unit symbol.
