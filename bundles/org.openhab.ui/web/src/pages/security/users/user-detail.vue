@@ -69,13 +69,11 @@
                 :value="passwordForm.confirmPassword"
                 @input="passwordForm.confirmPassword = $event.target.value"
                 autocomplete="new-password" />
-              <f7-list-item
-                checkbox
-                :title="t('users.password.endSessions')"
-                :footer="t('users.password.endSessions.footer')"
-                :checked="passwordForm.endSessions"
-                @change="onEndSessionsChange($event)" />
             </f7-list>
+            <f7-block-footer class="padding-horizontal">
+              {{ t('users.password.note') }}
+              <template v-if="isOwnAccount">{{ t('users.password.note.self') }}</template>
+            </f7-block-footer>
             <f7-list>
               <f7-list-button color="blue" @click="changePassword">
                 {{ t('users.changePassword') }}
@@ -229,7 +227,7 @@
 
 <script setup lang="ts">
 // --- Constants/Store/Types ---
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { Router } from 'framework7'
 import { f7 } from 'framework7-vue'
 import escape from 'lodash/escape'
@@ -238,6 +236,7 @@ import { loadLocaleMessages } from '@/js/i18n'
 import { client } from '@/api/client.gen'
 import { showToast, showConfirmDialog } from '@/js/dialog-promises'
 import { useRuntimeStore } from '@/js/stores/useRuntimeStore'
+import { useUserStore } from '@/js/stores/useUserStore'
 import { serverErrorMessage } from '../error-message'
 
 interface UserDTO {
@@ -270,6 +269,7 @@ const { t, mergeLocaleMessage } = useI18n({ useScope: 'local' })
 loadLocaleMessages('security', mergeLocaleMessage)
 
 const runtimeStore = useRuntimeStore()
+const userStore = useUserStore()
 
 // --- State/Data ---
 const loading = ref(false)
@@ -288,9 +288,11 @@ let tokensVersion = 0
 
 const passwordForm = reactive({
   newPassword: '',
-  confirmPassword: '',
-  endSessions: false
+  confirmPassword: ''
 })
+
+// a password change also ends the session of the admin who changes their own password
+const isOwnAccount = computed(() => userStore.user?.name === props.userId)
 
 // --- Methods ---
 function setSessions(list: UserSessionDTO[]) {
@@ -420,7 +422,6 @@ async function changePassword() {
   }
 
   const newPassword = passwordForm.newPassword
-  const endSessions = passwordForm.endSessions
   try {
     await client.put({
       url: '/auth/users/{userId}/password',
@@ -435,47 +436,11 @@ async function changePassword() {
     return
   }
 
-  if (!endSessions) {
-    showToast(t('users.password.success'))
-    return
-  }
-  const failed = await endAllSessions()
-  showToast(failed === 0 ? t('users.password.success.signedOut') : t('users.password.success.notSignedOut'))
-}
-
-function onEndSessionsChange(event: Event) {
-  passwordForm.endSessions = (event.target as HTMLInputElement).checked
-}
-
-/**
- * Ends every session the user has now, e.g. after someone else learned the password. API tokens are left alone,
- * and an access token that was already issued stays valid until it expires.
- *
- * @returns the number of sessions that could not be ended
- */
-async function endAllSessions(): Promise<number> {
-  let current: UserSessionDTO[]
-  try {
-    const response = await client.get({ url: '/auth/users/{userId}/sessions', path: { userId: props.userId } })
-    current = (response.data as UserSessionDTO[]) || []
-    setSessions(current)
-    sessionsFailed.value = false
-  } catch {
-    return 1
-  }
-  let failed = 0
-  for (const session of current) {
-    try {
-      await client.delete({
-        url: '/auth/users/{userId}/sessions/{sessionId}',
-        path: { userId: props.userId, sessionId: session.sessionId }
-      })
-      setSessions(sessions.value.filter((s) => s.sessionId !== session.sessionId))
-    } catch {
-      failed++
-    }
-  }
-  return failed
+  showToast(t('users.password.success'))
+  // the server ended all sessions of the user; dropping the shown ones also drops the answer of a retry started before
+  setSessions([])
+  sessionsFailed.value = false
+  await reloadSessions()
 }
 
 function showSwipeout(ev: Event) {
