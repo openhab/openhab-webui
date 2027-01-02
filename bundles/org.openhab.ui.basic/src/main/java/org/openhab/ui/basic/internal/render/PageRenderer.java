@@ -278,29 +278,26 @@ public class PageRenderer extends AbstractWidgetRenderer {
 
     public CharSequence renderSettings() throws RenderException {
         StringBuilder sb = new StringBuilder();
+        StringBuilder appearance = new StringBuilder();
+        StringBuilder layout = new StringBuilder();
+        StringBuilder icons = new StringBuilder();
+        StringBuilder charts = new StringBuilder();
+        StringBuilder audio = new StringBuilder();
 
         StringBuilder buttons = new StringBuilder();
         buildButton(localizeText("@text/ui.config.basic.theme.option.auto"), "", buttons);
         buildButton(localizeText("@text/ui.config.basic.theme.option.bright"), "light", buttons);
         buildButton(localizeText("@text/ui.config.basic.theme.option.dark"), "dark", buttons);
 
-        sb.append(getSnippet("setting_buttons")
+        appearance.append(getSnippet("setting_buttons")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.theme.label")))
                 .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.theme.description")))
                 .replace("%key%", "openhab.ui:theme.dark").replace("%default%", "")
                 .replace("%buttons%", buttons.toString()));
 
-        renderSwitchSetting(localizeText("@text/ui.config.basic.condensedLayout.label"),
-                localizeText("@text/ui.config.basic.condensedLayout.description"), "condensedLayout",
-                "openhab.ui.basic:condensedLayout", "enabled", "disabled", false, sb);
-
-        renderSwitchSetting(localizeText("@text/ui.config.basic.biggerFontSize.label"),
-                localizeText("@text/ui.config.basic.biggerFontSize.description"), "biggerFontSize",
-                "openhab.ui.basic:biggerFontSize", "enabled", "disabled", false, sb);
-
         renderSwitchSetting(localizeText("@text/ui.config.basic.adjustedColors.label"),
                 localizeText("@text/ui.config.basic.adjustedColors.description"), "adjustedColors",
-                "openhab.ui.basic:adjustedColors", "enabled", "disabled", true, sb);
+                "openhab.ui.basic:adjustedColors", "enabled", "disabled", true, appearance);
 
         buttons = new StringBuilder();
         buildButton(escapeHtml(localizeText("@text/ui.config.basic.buttonRadius.option.square")), "", buttons);
@@ -308,7 +305,7 @@ public class PageRenderer extends AbstractWidgetRenderer {
         buildButton(escapeHtml(localizeText("@text/ui.config.basic.buttonRadius.option.fullyRounded")), "fully-rounded",
                 buttons);
 
-        sb.append(getSnippet("setting_buttons")
+        appearance.append(getSnippet("setting_buttons")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.buttonRadius.label")))
                 .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.buttonRadius.description")))
                 .replace("%key%", "openhab.ui.basic:buttonRadius").replace("%default%", "")
@@ -318,17 +315,29 @@ public class PageRenderer extends AbstractWidgetRenderer {
         buildButton(escapeHtml(localizeText("@text/ui.config.basic.switchStyle.option.classic")), "", buttons);
         buildButton(escapeHtml(localizeText("@text/ui.config.basic.switchStyle.option.pill")), "pill", buttons);
 
-        sb.append(getSnippet("setting_buttons")
+        appearance.append(getSnippet("setting_buttons")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.switchStyle.label")))
                 .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.switchStyle.description")))
                 .replace("%key%", "openhab.ui.basic:switchStyle").replace("%default%", "")
                 .replace("%buttons%", buttons.toString()));
 
+        renderSwitchSetting(localizeText("@text/ui.config.basic.condensedLayout.label"),
+                localizeText("@text/ui.config.basic.condensedLayout.description"), "condensedLayout",
+                "openhab.ui.basic:condensedLayout", "enabled", "disabled", false, layout);
+
+        renderSwitchSetting(localizeText("@text/ui.config.basic.biggerFontSize.label"),
+                localizeText("@text/ui.config.basic.biggerFontSize.description"), "biggerFontSize",
+                "openhab.ui.basic:biggerFontSize", "enabled", "disabled", false, layout);
+
+        renderSwitchSetting(localizeText("@text/ui.config.basic.capitalizeValues.label"),
+                localizeText("@text/ui.config.basic.capitalizeValues.description"), "capitalizeValues",
+                "openhab.ui.basic:capitalizeValues", "enabled", "disabled", false, layout);
+
         buttons = new StringBuilder();
         buildButton("1", "1", buttons);
         buildButton("2", "", buttons);
 
-        sb.append(getSnippet("setting_buttons")
+        layout.append(getSnippet("setting_buttons")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.nbColumnsTablet.label")))
                 .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.nbColumnsTablet.description")))
                 .replace("%key%", "openhab.ui.basic:nbColumnsTablet").replace("%default%", "")
@@ -339,24 +348,20 @@ public class PageRenderer extends AbstractWidgetRenderer {
         buildButton("2", "2", buttons);
         buildButton("3", "", buttons);
 
-        sb.append(getSnippet("setting_buttons")
+        layout.append(getSnippet("setting_buttons")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.nbColumnsDesktop.label")))
                 .replace("%description%",
                         escapeHtml(localizeText("@text/ui.config.basic.nbColumnsDesktop.description")))
                 .replace("%key%", "openhab.ui.basic:nbColumnsDesktop").replace("%default%", "")
                 .replace("%buttons%", buttons.toString()));
 
-        renderSwitchSetting(localizeText("@text/ui.config.basic.capitalizeValues.label"),
-                localizeText("@text/ui.config.basic.capitalizeValues.description"), "capitalizeValues",
-                "openhab.ui.basic:capitalizeValues", "enabled", "disabled", false, sb);
-
         renderSwitchSetting(localizeText("@text/ui.config.basic.enableIcons.label"),
                 localizeText("@text/ui.config.basic.enableIcons.description"), "icons", "openhab.ui.basic:icons",
-                "enabled", "disabled", true, sb);
+                "enabled", "disabled", true, icons);
 
         renderSwitchSetting(localizeText("@text/ui.config.basic.enableIconify.label"),
                 localizeText("@text/ui.config.basic.enableIconify.description"), "iconify", "openhab.ui.basic:iconify",
-                "enabled", "disabled", true, sb);
+                "enabled", "disabled", true, icons);
 
         StringBuilder rows = new StringBuilder();
         JsonObject jsonObject = new JsonObject();
@@ -365,7 +370,7 @@ public class PageRenderer extends AbstractWidgetRenderer {
             buildRow("chartSize", localizeText("@text/ui.config.basic.chartSize.option." + val), val, rows, jsonObject);
         }
 
-        sb.append(getSnippet("setting_selection")
+        charts.append(getSnippet("setting_selection")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.chartSize.label")))
                 .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.chartSize.description")))
                 .replace("%key%", "openhab.ui.basic:chartSize").replace("%default%", "")
@@ -378,7 +383,7 @@ public class PageRenderer extends AbstractWidgetRenderer {
             buildRow("chartDPI", localizeText("@text/ui.config.basic.chartDPI.option." + val), val, rows, jsonObject);
         }
 
-        sb.append(getSnippet("setting_selection")
+        charts.append(getSnippet("setting_selection")
                 .replace("%label%", escapeHtml(localizeText("@text/ui.config.basic.chartDPI.label")))
                 .replace("%description%", escapeHtml(localizeText("@text/ui.config.basic.chartDPI.description")))
                 .replace("%key%", "openhab.ui.basic:chartDPI").replace("%default%", "")
@@ -386,15 +391,29 @@ public class PageRenderer extends AbstractWidgetRenderer {
 
         renderSwitchSetting(localizeText("@text/ui.config.basic.webAudio.label"),
                 localizeText("@text/ui.config.basic.webAudio.description"), "webAudio", "openhab.ui:webaudio.enable",
-                "true", "false", false, sb);
+                "true", "false", false, audio);
+
+        sb.append(renderSettingsFrame("@text/ui.config.basic.preferences.appearance", appearance));
+        sb.append(renderSettingsFrame("@text/ui.config.basic.preferences.layout", layout));
+        sb.append(renderSettingsFrame("@text/ui.config.basic.preferences.icons", icons));
+        sb.append(renderSettingsFrame("@text/ui.config.basic.preferences.charts", charts));
+        sb.append(renderSettingsFrame("@text/ui.config.basic.preferences.audio", audio));
 
         return getSnippet("main_static") //
                 .replace("%title%", localizeText("@text/preferences.title")) //
-                .replace("%htmlclass%", "") //
+                .replace("%htmlclass%", "basicui-preferences") //
                 .replace("%relpath%", "../") //
                 .replace("%script%", "settings.js") //
                 .replace("%navigation%", "navigation-page") //
                 .replace("%content%", sb.toString());
+    }
+
+    private StringBuilder renderSettingsFrame(String titleKey, StringBuilder children) throws RenderException {
+        return new StringBuilder(getSnippet("frame") //
+                .replace("%widget_id%", "") //
+                .replace("%label%", escapeHtml(localizeText(titleKey))) //
+                .replace("%frame_class%", "") //
+                .replace("%children%", children.toString()));
     }
 
     private void buildButton(String label, String cmd, StringBuilder buttons) throws RenderException {

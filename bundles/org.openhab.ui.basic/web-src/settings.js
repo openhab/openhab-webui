@@ -417,6 +417,24 @@
 		smarthome.UI.upgradeComponents();
 		smarthome.UI.initControls();
 
+		var
+			iconsControl = document.querySelector("[data-storage-key=\"openhab.ui.basic:icons\"]"),
+			iconifyControl = document.querySelector("[data-storage-key=\"openhab.ui.basic:iconify\"]");
+
+		if (iconsControl && iconifyControl) {
+			var
+				iconsInput = iconsControl.querySelector("input[type=checkbox]"),
+				iconifyInput = iconifyControl.querySelector("input[type=checkbox]"),
+				updateIconifyAvailability = function() {
+					iconifyInput.disabled = !iconsInput.checked;
+					iconifyControl.classList.toggle("is-disabled", !iconsInput.checked);
+					iconifyControl.setAttribute("aria-disabled", iconsInput.checked ? "false" : "true");
+				};
+
+			iconsInput.addEventListener("change", updateIconifyAvailability);
+			updateIconifyAvailability();
+		}
+
 		document.querySelector(o.backButton).addEventListener("click", function() {
 			location.href = location.href.replace("\/basicui\/app\/settings", "/basicui/app");
 		});
@@ -428,6 +446,9 @@
 		function handleStorageEvent(event) {
 			smarthome.UI.updateLocalSetting(event.key);
 			smarthome.UI.updateControlLocalSetting(event.key);
+			if (event.key === "openhab.ui.basic:icons" && typeof updateIconifyAvailability !== "undefined") {
+				updateIconifyAvailability();
+			}
 		}
 
 		if (window.matchMedia) {
