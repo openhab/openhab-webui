@@ -138,9 +138,9 @@ export type RuleStatusInfo = {
 };
 
 export type Module = {
-    typeUID: string;
-    label: string;
     id: string;
+    label: string;
+    typeUID: string;
     description: string;
     configuration: Configuration;
 };
@@ -384,38 +384,41 @@ export type SerializabilityResults = {
 };
 
 export type JsonArray = {
-    asFloat: number;
-    asNumber: number;
-    asByte: string;
-    asCharacter: string;
-    asBigDecimal: number;
-    asBigInteger: number;
-    asShort: number;
-    asString: string;
     empty: boolean;
     asDouble: number;
     asInt: number;
     asLong: number;
     asBoolean: boolean;
+    asFloat: number;
+    asNumber: number;
+    asByte: string;
+    asCharacter: string;
+    asBigDecimal: number;
+    asBigInteger: number;
+    asShort: number;
+    asString: string;
     jsonObject: boolean;
     jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
     asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
-    jsonNull: boolean;
     asJsonNull: JsonNull;
+    jsonNull: boolean;
 };
 
 export type JsonElement = {
+    asDouble: number;
+    asInt: number;
+    asLong: number;
+    asBoolean: boolean;
+    asFloat: number;
     jsonObject: boolean;
     jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
     asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
-    asFloat: number;
-    jsonNull: boolean;
     asJsonNull: JsonNull;
     asNumber: number;
     asByte: string;
@@ -423,22 +426,22 @@ export type JsonElement = {
     asBigDecimal: number;
     asBigInteger: number;
     asShort: number;
+    jsonNull: boolean;
     asString: string;
-    asDouble: number;
-    asInt: number;
-    asLong: number;
-    asBoolean: boolean;
 };
 
 export type JsonNull = {
+    asDouble: number;
+    asInt: number;
+    asLong: number;
+    asBoolean: boolean;
+    asFloat: number;
     jsonObject: boolean;
     jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
     asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
-    asFloat: number;
-    jsonNull: boolean;
     asJsonNull: JsonNull;
     asNumber: number;
     asByte: string;
@@ -446,23 +449,23 @@ export type JsonNull = {
     asBigDecimal: number;
     asBigInteger: number;
     asShort: number;
+    jsonNull: boolean;
     asString: string;
-    asDouble: number;
-    asInt: number;
-    asLong: number;
-    asBoolean: boolean;
 };
 
 export type JsonObject = {
     empty: boolean;
+    asDouble: number;
+    asInt: number;
+    asLong: number;
+    asBoolean: boolean;
+    asFloat: number;
     jsonObject: boolean;
     jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
     asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
-    asFloat: number;
-    jsonNull: boolean;
     asJsonNull: JsonNull;
     asNumber: number;
     asByte: string;
@@ -470,37 +473,34 @@ export type JsonObject = {
     asBigDecimal: number;
     asBigInteger: number;
     asShort: number;
+    jsonNull: boolean;
     asString: string;
-    asDouble: number;
-    asInt: number;
-    asLong: number;
-    asBoolean: boolean;
 };
 
 export type JsonPrimitive = {
+    asDouble: number;
+    asInt: number;
+    asLong: number;
+    asBoolean: boolean;
+    boolean: boolean;
     number: boolean;
     asFloat: number;
-    boolean: boolean;
-    string: boolean;
     asNumber: number;
     asByte: string;
     asCharacter: string;
     asBigDecimal: number;
     asBigInteger: number;
     asShort: number;
+    string: boolean;
     asString: string;
-    asDouble: number;
-    asInt: number;
-    asLong: number;
-    asBoolean: boolean;
     jsonObject: boolean;
     jsonArray: boolean;
     jsonPrimitive: boolean;
     asJsonObject: JsonObject;
     asJsonArray: JsonArray;
     asJsonPrimitive: JsonPrimitive;
-    jsonNull: boolean;
     asJsonNull: JsonNull;
+    jsonNull: boolean;
 };
 
 export type StringList = Array<string>;
@@ -1191,11 +1191,11 @@ export type EnrichedRootUiComponent = {
     slots?: {
         [key: string]: Array<UiComponent>;
     };
-    uid: string;
     tags: Array<string>;
     props: ConfigDescription;
     timestamp?: string;
     editable?: boolean;
+    uid: string;
 };
 
 export type UiComponent = {
@@ -1216,10 +1216,10 @@ export type RootUiComponent = {
     slots?: {
         [key: string]: Array<UiComponent>;
     };
-    uid: string;
     tags: Array<string>;
     props: ConfigDescription;
     timestamp?: string;
+    uid: string;
 };
 
 export type Tile = {
@@ -1274,7 +1274,7 @@ export type InterpretationRequest = {
      */
     interpreters?: Array<string>;
     /**
-     * Conversation ID for multi-turn context
+     * Conversation ID for multi-turn context, if not blank it must match [a-zA-Z_0-9-]{1,128}; if absent or blank, the conversation is not persisted
      */
     conversationId?: string;
     /**
@@ -3147,6 +3147,10 @@ export type CreateErrors = {
      */
     400: unknown;
     /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
+    /**
      * Unsupported media type.
      */
     415: unknown;
@@ -3186,6 +3190,10 @@ export type CreateFileFormatForItemsErrors = {
      */
     404: unknown;
     /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
+    /**
      * Unsupported media type.
      */
     415: unknown;
@@ -3220,6 +3228,10 @@ export type CreateFileFormatForRuleTemplatesErrors = {
      * One or more rule templates not found in the registry.
      */
     404: unknown;
+    /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
     /**
      * Unsupported media type.
      */
@@ -3259,6 +3271,10 @@ export type CreateFileFormatForRulesErrors = {
      * One or more rules not found in the registry.
      */
     404: unknown;
+    /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
     /**
      * Unsupported media type.
      */
@@ -3303,6 +3319,10 @@ export type CreateFileFormatForSemanticTagsErrors = {
      */
     404: unknown;
     /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
+    /**
      * Unsupported media type.
      */
     415: unknown;
@@ -3332,6 +3352,10 @@ export type CreateFileFormatForSitemapsErrors = {
      * One or more sitemaps not found in registry.
      */
     404: unknown;
+    /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
     /**
      * Unsupported media type.
      */
@@ -3367,6 +3391,10 @@ export type CreateFileFormatForThingsErrors = {
      * One or more things not found in registry.
      */
     404: unknown;
+    /**
+     * Accept header missing or not acceptable.
+     */
+    406: unknown;
     /**
      * Unsupported media type.
      */
@@ -3673,7 +3701,7 @@ export type GetItemByNameData = {
     };
     query?: {
         /**
-         * metadata selector - a comma separated list or a regular expression (returns all if no value given)
+         * metadata selector - a comma (or |) separated list of namespaces, which may use the wildcard ., the quantifiers ?, * and + and the anchors ^ and $ (returns all if no value given)
          */
         metadata?: string;
         /**
@@ -3689,6 +3717,10 @@ export type GetItemByNameData = {
 };
 
 export type GetItemByNameErrors = {
+    /**
+     * Unsupported metadata selector
+     */
+    400: unknown;
     /**
      * Item not found
      */
@@ -3816,7 +3848,7 @@ export type GetItemsData = {
          */
         tags?: string;
         /**
-         * metadata selector - a comma separated list or a regular expression (returns all if no value given)
+         * metadata selector - a comma (or |) separated list of namespaces, which may use the wildcard ., the quantifiers ?, * and + and the anchors ^ and $ (returns all if no value given)
          */
         metadata?: string;
         /**
@@ -3837,6 +3869,13 @@ export type GetItemsData = {
         staticDataOnly?: boolean;
     };
     url: '/items';
+};
+
+export type GetItemsErrors = {
+    /**
+     * Unsupported metadata selector
+     */
+    400: unknown;
 };
 
 export type GetItemsResponses = {
@@ -6430,7 +6469,7 @@ export type InterpretTextByDefaultInterpreterData = {
     path?: never;
     query?: {
         /**
-         * Conversation id
+         * Conversation id, if not blank it must match [a-zA-Z_0-9-]{1,128}; if absent or blank, the conversation is not persisted
          */
         conversation?: string;
         /**
@@ -6451,7 +6490,7 @@ export type InterpretTextByDefaultInterpreterData = {
 
 export type InterpretTextByDefaultInterpreterErrors = {
     /**
-     * interpretation exception occurs
+     * Invalid conversation id or owner, or interpretation exception occurs
      */
     400: unknown;
     /**
@@ -6525,7 +6564,7 @@ export type InterpretJsonData = {
 
 export type InterpretJsonErrors = {
     /**
-     * Invalid request or interpretation exception occurs
+     * Invalid request, invalid conversation id or owner, or interpretation exception occurs
      */
     400: unknown;
     /**
@@ -6562,7 +6601,7 @@ export type InterpretTextData = {
     };
     query?: {
         /**
-         * Conversation id
+         * Conversation id, if not blank it must match [a-zA-Z_0-9-]{1,128}; if absent or blank, the conversation is not persisted
          */
         conversation?: string;
         /**
@@ -6583,7 +6622,7 @@ export type InterpretTextData = {
 
 export type InterpretTextErrors = {
     /**
-     * interpretation exception occurs
+     * Invalid conversation id or owner, or interpretation exception occurs
      */
     400: unknown;
     /**
