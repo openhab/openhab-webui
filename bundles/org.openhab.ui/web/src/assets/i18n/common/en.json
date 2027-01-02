@@ -13,6 +13,7 @@
   "dialogs.enable": "Enable",
   "dialogs.regenerate": "Regenerate",
   "dialogs.reload": "Reload",
+  "cacheRecovery.repaired": "Damaged app files were replaced. Reload to use them.",
   "dialogs.reset": "Reset",
   "dialogs.retry": "Try Again",
   "dialogs.showAll": "Show All",
