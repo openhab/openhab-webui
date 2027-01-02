@@ -31,6 +31,20 @@ describe('menu.state', () => {
     expect(menu.sections[2]!.title).toBe('Administration')
   })
 
+  it('lists Security between the Add-on Store and Developer Tools when the server has it', () => {
+    const admin = input().admin!
+    const withSecurity = buildMenuState(
+      input({
+        admin: { ...admin, security: { ...link('/security/', 'Security'), children: [link('/security/users/', 'Users')] } }
+      })
+    )
+    expect(withSecurity.sections[2]!.items.map((i) => i.id)).toEqual(['/settings/', '/addons/', '/security/', '/developer/'])
+    expect(withSecurity.sections[2]!.items[2]!.children!.map((i) => i.id)).toEqual(['/security/users/'])
+
+    const withoutSecurity = buildMenuState(input({ admin: { ...admin, security: null } }))
+    expect(withoutSecurity.sections[2]!.items.map((i) => i.id)).toEqual(['/settings/', '/addons/', '/developer/'])
+  })
+
   it('leaves out chat when the user hid it', () => {
     const menu = buildMenuState(input({ chat: null }))
     expect(menu.sections.map((s) => s.id)).toEqual(['pages', 'settings', 'about', 'account'])

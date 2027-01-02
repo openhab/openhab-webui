@@ -18,6 +18,8 @@ export interface MenuInput {
     title: string
     settings: MenuLink & { children: MenuLink[]; more: MenuLink[] }
     addons: MenuLink & { children: MenuLink[] }
+    /** Null or left out when the server has no user management. */
+    security?: (MenuLink & { children: MenuLink[] }) | null
     developer: MenuLink & { children: MenuLink[]; more: MenuLink[] }
   } | null
   about: MenuLink
@@ -63,12 +65,11 @@ export function buildMenuState(input: MenuInput): MenuState {
   if (input.pages.length) sections.push({ id: 'pages', items: input.pages.map((p) => item(p, url)) })
   if (input.chat) sections.push({ id: 'chat', items: [item(input.chat, url)] })
   if (input.admin) {
-    const { title, settings, addons, developer } = input.admin
-    sections.push({
-      id: 'settings',
-      title,
-      items: [sectionItem(settings, url), sectionItem(addons, url), sectionItem(developer, url)]
-    })
+    const { title, settings, addons, security, developer } = input.admin
+    const items = [sectionItem(settings, url), sectionItem(addons, url)]
+    if (security) items.push(sectionItem(security, url))
+    items.push(sectionItem(developer, url))
+    sections.push({ id: 'settings', title, items })
   }
   sections.push({ id: 'about', items: [item(input.about, url)] })
   if (input.account && 'user' in input.account) {
