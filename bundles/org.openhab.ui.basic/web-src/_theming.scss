@@ -7,6 +7,8 @@ body[data-theme="light"] {
 	--body-bg: #f5f5f5;
 	--container-bg: #fff;
 	--container-text-color: #616161;
+	--frame-header-bg: #f5f5f5;
+	--frame-divider-color: #ddd;
 	--switch-off-track-bg: rgba(0,0,0,.26);
 	--switch-on-track-bg: #9fa8da;
 	--slider-upper-bg: rgba(0,0,0,.26);
@@ -25,6 +27,8 @@ body[data-theme="dark"] {
 	--body-bg: #181818;
 	--container-bg: #232323;
 	--container-text-color: #c0c0c0;
+	--frame-header-bg: #303030;
+	--frame-divider-color: #454545;
 	--switch-off-track-bg: rgba(255,255,255,.26);
 	--switch-on-track-bg: #9fa8da;
 	--slider-upper-bg: rgba(255,255,255,.26);
@@ -56,21 +60,53 @@ body {
 	color: var(--container-text-color, #616161) !important;
 }
 
+@media screen and (min-width: variables.$layout-mobile-size-threshold + 1px) {
+	.mdl-form {
+		border: 1px solid #ccc;
+		border: 1px solid var(--border-color, #ccc);
+	}
+}
+
 .mdl-form__row {
-	border-bottom: 1px solid #ccc;
-	border-bottom: 1px solid var(--border-color, #ccc);
+	border-bottom: 1px solid #ddd;
+	border-bottom: 1px solid var(--frame-divider-color, #ddd);
 	color: #616161 !important;
 	color: var(--container-text-color, #616161) !important;
 }
 
-.mdl-form__row--header,
 .mdl-form__row--setting {
+	border-bottom: 1px solid #ddd;
+	border-bottom: 1px solid var(--frame-divider-color, #ddd);
+
+	&:last-child {
+		border-bottom: none;
+	}
+
+	&:nth-last-child(2):nth-child(even) {
+		border-bottom: 1px solid #ddd;
+		border-bottom: 1px solid var(--frame-divider-color, #ddd);
+	}
+}
+
+.mdl-form__frame-header {
+	border-bottom: 1px solid #ddd;
+	border-bottom: 1px solid var(--frame-divider-color, #ddd);
+	background-color: #f5f5f5;
+	background-color: var(--frame-header-bg, #f5f5f5);
+}
+
+.mdl-form__row--header {
 	border-bottom: none;
 }
 
 .mdl-switch .mdl-switch__track {
 	background: rgba(0,0,0,.26);
 	background: var(--switch-off-track-bg, rgba(0,0,0,.26));
+}
+
+.mdl-switch.is-disabled .mdl-switch__track,
+.mdl-switch.is-disabled .mdl-switch__thumb {
+	opacity: 0.6;
 }
 
 .mdl-switch.is-checked .mdl-switch__track {

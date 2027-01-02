@@ -2,8 +2,6 @@
 	<span class="mdl-form__label">
 		%label%
 	</span>
-	<span class="mdl-form__value">
-	</span>
 	<div
 		class="mdl-form__control mdl-form__selection"
 		data-control-type="selection"
@@ -11,6 +9,7 @@
 		data-default-value="%default%"
 		data-value-map="%value_map%"
 	>
+		<span class="mdl-form__value"></span>
 		<!-- arrow_drop_down -->
 		<i class="material-icons">&#xE5C5;</i>
 		<script type="text/html" class="mdl-form__selection-rows">
@@ -19,7 +18,7 @@
 			</div>
 		</script>
 	</div>
-</div>
-<div class="mdl-form__row mdl-form__row--setting-descr mdl-cell mdl-cell--12-col">
-	%description%
+	<span class="mdl-form__setting-description">
+		%description%
+	</span>
 </div>

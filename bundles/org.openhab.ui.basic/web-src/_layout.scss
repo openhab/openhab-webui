@@ -67,8 +67,25 @@
 	}
 }
 
+html.basicui-preferences .page-static__content {
+	@media screen and (min-width: variables.$layout-mobile-size-threshold + 1px) {
+		max-width: 840px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	@media screen and (max-width: variables.$layout-mobile-size-threshold) {
+		padding: 0;
+	}
+}
+
 .mdl-form {
 	padding: 0;
+	@media screen and (min-width: variables.$layout-mobile-size-threshold + 1px) {
+		border-radius: 8px;
+		border: 1px solid variables.$item-separator-color;
+		overflow: hidden;
+	}
 	@media screen and (max-width: variables.$layout-mobile-size-threshold) {
 		margin-top: 0;
 		margin-left: 0;
@@ -124,21 +141,91 @@
 				padding-right: variables.$mdl-grid-spacing + 16px;
 			}
 		}
-		&--setting {
-			height: variables.$form-row-desktop-height-condensed;
-			border-bottom: none;
-			html.ui-bigger-font & {
-				font-size: 18px;
-			}
-		}
-		&--setting-descr {
-			white-space: normal;
-			height: 100%;
-			font-size: 11px;
-			html.ui-bigger-font & {
-				font-size: 15px;
-			}
-		}
+    &--setting {
+      // Layout & box model
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 20px;
+      align-items: start;
+      height: auto;
+      min-height: variables.$form-row-desktop-height-condensed;
+      padding: 10px 0;
+      box-sizing: border-box;
+      white-space: normal;
+      border-bottom: 1px solid variables.$item-separator-color;
+
+      html.ui-bigger-font & {
+        font-size: 18px;
+      }
+
+      // Row dividers
+      &:last-child {
+        border-bottom: none;
+      }
+      &:nth-last-child(2):nth-child(even) {
+        border-bottom: 1px solid variables.$item-separator-color;
+      }
+
+      // Children
+      .mdl-form__label {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+      }
+
+      .mdl-form__setting-description {
+        grid-column: 1;
+        grid-row: 2;
+        padding-left: variables.$form-row-desktop-padding;
+        box-sizing: border-box;
+        font-size: 11px;
+
+        html.ui-bigger-font & {
+          font-size: 15px;
+        }
+        html.ui-layout-condensed & {
+          padding-left: variables.$form-row-desktop-padding-condensed;
+        }
+      }
+
+      .mdl-form__control {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: start;
+      }
+
+      // Tablet & smaller: override MDL .mdl-cell margins so dividers span edge-to-edge
+      @media screen and (max-width: variables.$layout-tablet-size-threshold) {
+        width: 100%;
+        margin: 0;
+        padding-left: variables.$mdl-grid-spacing;
+        padding-right: variables.$mdl-grid-spacing;
+
+        .mdl-form__setting-description {
+          padding-left: variables.$form-row-mobile-padding;
+
+          html.ui-layout-condensed & {
+            padding-left: variables.$form-row-mobile-padding-condensed;
+          }
+        }
+      }
+
+      // Mobile: full-width descriptions & stack button groups underneath
+      @media screen and (max-width: variables.$layout-mobile-size-threshold) {
+        .mdl-form__setting-description {
+          grid-column: 1 / -1;
+        }
+        .mdl-form__buttons {
+          grid-column: 1 / -1;
+          grid-row: 3;
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 4px;
+          margin-top: 4px;
+        }
+      }
+    }
 		&--hidden {
 			display: none;
 		}
@@ -412,6 +499,10 @@
 	&__selection {
 		padding-top: 3px;
 		padding-left: 6px;
+		.mdl-form__row--setting & {
+			display: inline-flex;
+			align-items: center;
+		}
 		&-rows {
 			display: none;
 		}
@@ -473,12 +564,17 @@
 	&__title {
 		margin: 0;
 		padding-left: variables.$form-row-desktop-padding + variables.$mdl-grid-spacing;
-		padding-top: 25px;
+		padding-top: 10px;
 		padding-bottom: 10px;
+		line-height: 20px;
+		width: 100%;
+		box-sizing: border-box;
+		font-size: 14px;
+		font-weight: 600;
 		html.ui-layout-condensed & {
 			padding-left: variables.$form-row-desktop-padding-condensed + variables.$mdl-grid-spacing;
-			padding-top: 15px;
-			padding-bottom: 5px;
+			padding-top: 8px;
+			padding-bottom: 8px;
 		}
 		@media screen and (max-width: variables.$layout-tablet-size-threshold) {
 			padding-left: variables.$form-row-mobile-padding + variables.$mdl-grid-spacing;
@@ -523,6 +619,13 @@
 		flex-grow: 0;
 		text-overflow: ellipsis;
 	}
+	&__frame-header {
+		width: 100%;
+		box-sizing: border-box;
+		border-bottom: 1px solid variables.$item-separator-color;
+		display: flex;
+		align-items: center;
+	}
 	&__webview,
 	&__video {
 		padding-left: 0px;
@@ -552,7 +655,7 @@
 		width: 100%;
 	}
 	&--no-label {
-		.mdl-form__title {
+		.mdl-form__frame-header {
 			display: none;
 		}
 	}

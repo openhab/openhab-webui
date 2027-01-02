@@ -3155,6 +3155,31 @@
 		_t.notification = document.querySelector(o.notify);
 		_t.iconifyScript = null;
 
+		_t.updateIconifyLoading = function() {
+			var
+				oldValue = _t.iconify,
+				iconsEnabled = window.localStorage.getItem("openhab.ui.basic:icons") !== "disabled",
+				iconifyEnabled = window.localStorage.getItem("openhab.ui.basic:iconify") === null ||
+						window.localStorage.getItem("openhab.ui.basic:iconify") === "enabled",
+				newValue = iconsEnabled && iconifyEnabled,
+				id;
+
+			_t.iconify = newValue;
+			if (oldValue !== newValue) {
+				if (newValue && _t.iconifyScript === null) {
+					_t.iconifyScript = _t.root.createElement("script");
+					_t.iconifyScript.src = "iconify/iconify-icon.min.js";
+					_t.root.head.appendChild(_t.iconifyScript);
+				} else if (!newValue && _t.iconifyScript !== null) {
+					_t.root.head.removeChild(_t.iconifyScript);
+					_t.iconifyScript = null;
+				}
+				for (id in smarthome.dataModel) {
+					smarthome.dataModel[id].applyLocalSettings();
+				}
+			}
+		};
+
 		_t.escapeHtml = function(text) {
 			var
 				escapedText = text,
@@ -3213,26 +3238,11 @@
 				if (newValue === null || newValue === "enabled") {
 					_t.root.documentElement.classList.add("ui-icons-enabled");
 				}
+				_t.updateIconifyLoading();
 			}
 
 			if (param === null || param === "openhab.ui.basic:iconify") {
-				oldValue = _t.iconify;
-				newValue = window.localStorage.getItem("openhab.ui.basic:iconify") === null ||
-						window.localStorage.getItem("openhab.ui.basic:iconify") === "enabled";
-				_t.iconify = newValue;
-				if (oldValue !== newValue) {
-					if (newValue && _t.iconifyScript === null) {
-						_t.iconifyScript = _t.root.createElement("script");
-						_t.iconifyScript.src = "iconify/iconify-icon.min.js";
-						_t.root.head.appendChild(_t.iconifyScript);
-					} else if (!newValue && _t.iconifyScript !== null) {
-						_t.root.head.removeChild(_t.iconifyScript);
-						_t.iconifyScript = null;
-					}
-					for (id in smarthome.dataModel) {
-						smarthome.dataModel[id].applyLocalSettings();
-					}
-				}
+				_t.updateIconifyLoading();
 			}
 
 			if (param === null || param === "openhab.ui.basic:biggerFontSize") {
