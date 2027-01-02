@@ -23,6 +23,7 @@ const ItemEditPage = () => import('@/pages/settings/items/item-edit.vue')
 const ItemMetadataEditPage = () => import('@/pages/settings/items/metadata/item-metadata-edit.vue')
 const ItemsAddFromTextualDefinition = () => import('@/pages/settings/items/parser/items-add-from-textual-definition.vue')
 
+const BackupsPage = () => import('@/pages/settings/backups/backups.vue')
 const HealthOverviewPage = () => import('@/pages/settings/health/health-overview.vue')
 const HealthOrphanLinksPage = () => import('@/pages/settings/health/health-orphanlinks.vue')
 const HealthSemanticsPage = () => import('@/pages/settings/health/health-semantics.vue')
@@ -335,6 +336,11 @@ export default [
             async: loadAsync(TransformationsEditPage, ({ to }) => (to.params.transformationId === 'add' ? { createMode: true } : {}))
           }
         ]
+      },
+      {
+        path: 'backups/',
+        beforeEnter: [enforceAdminForRoute],
+        async: loadAsync(BackupsPage)
       },
       {
         path: 'health/',
